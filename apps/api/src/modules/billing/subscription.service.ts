@@ -2,7 +2,7 @@ import { STARTER_PLAN } from '@dispenco/types';
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisCacheService } from '../cache/redis-cache.service';
-import { SubscriptionStatus } from '@prisma/client';
+import { Prisma, SubscriptionStatus } from '@prisma/client';
 
 @Injectable()
 export class SubscriptionService {
@@ -129,10 +129,11 @@ export class SubscriptionService {
    */
   async extendSubscriptionPeriod(
     tenantId: string,
-    days = 30,
-    options?: { existingInvoiceId?: string; createInvoice?: boolean },
+    days?: number,
+    options?: { existingInvoiceId?: string; createInvoice?: boolean; tx?: Prisma.TransactionClient },
   ) {
-    const sub = await this.prisma.subscription.findUnique({
+    const db = options?.tx ?? this.prisma;
+    const sub = await db.subscription.findUnique({
       where: { tenantId },
       include: { plan: true },
     });
@@ -141,6 +142,7 @@ export class SubscriptionService {
       throw new NotFoundException('Subscription record not found');
     }
 
+    const extensionDays = days ?? (sub.plan.intervalDays || 30);
     const now = new Date();
     // Base renewal off max(now, currentPeriodEnd or trialEndsAt) so early payers do not lose days
     const baseDate = sub.currentPeriodEnd && sub.currentPeriodEnd > now
@@ -148,9 +150,9 @@ export class SubscriptionService {
       : (sub.trialEndsAt > now ? sub.trialEndsAt : now);
 
     const newPeriodEnd = new Date(baseDate);
-    newPeriodEnd.setDate(newPeriodEnd.getDate() + days);
+    newPeriodEnd.setDate(newPeriodEnd.getDate() + extensionDays);
 
-    const updated = await this.prisma.subscription.update({
+    const updated = await db.subscription.update({
       where: { tenantId },
       data: {
         status: SubscriptionStatus.ACTIVE,
@@ -170,13 +172,13 @@ export class SubscriptionService {
       const randomSuffix = Math.floor(100000 + Math.random() * 900000);
       const invoiceNumber = `INV-${new Date().getFullYear()}-${randomSuffix}`;
 
-      await this.prisma.subscriptionInvoice.create({
+      await db.subscriptionInvoice.create({
         data: {
           subscriptionId: sub.id,
           tenantId,
           invoiceNumber,
           amountMinor: sub.plan.priceMinor,
-          currency: STARTER_PLAN.currency,
+          currency: sub.plan.currency || STARTER_PLAN.currency,
           status: 'PAID',
           periodStart: baseDate,
           periodEnd: newPeriodEnd,
@@ -186,7 +188,9 @@ export class SubscriptionService {
       });
     }
 
-    await this.cache.invalidateTenantConfig(tenantId, 'subscription');
+    if (!options?.tx) {
+      await this.cache.invalidateTenantConfig(tenantId, 'subscription');
+    }
 
     return updated;
   }
