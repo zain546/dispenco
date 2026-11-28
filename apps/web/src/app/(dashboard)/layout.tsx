@@ -48,6 +48,8 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { StoreSwitcher } from '@/components/store-switcher';
 import { ConnectivityIndicator } from '@/components/layout/connectivity-indicator';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { PrivacyToggle } from '@/components/layout/privacy-toggle';
+import { PrivacyProvider } from '@/context/privacy-context';
 import { AiAssistantWidget } from '@/components/layout/ai-assistant-widget';
 import { SubscriptionBanner } from '@/components/subscription-banner';
 import { cn } from '@/lib/utils';
@@ -259,7 +261,7 @@ export default function DashboardLayout({
   };
 
   return (
-    <ProtectedRoute><TooltipProvider delayDuration={100}>
+    <ProtectedRoute><TooltipProvider delayDuration={100}><PrivacyProvider>
       <div className="flex h-screen w-full overflow-hidden bg-background">
         {/* Desktop Collapsible Sidebar (Hidden on Mobile/Tablet < lg) */}
         <aside
@@ -452,6 +454,7 @@ export default function DashboardLayout({
             </div>
 
             <div className="flex items-center gap-1 sm:gap-2 text-xs text-muted-foreground shrink-0">
+              <PrivacyToggle />
               <ThemeToggle />
               <NotificationBell />
               <ConnectivityIndicator />
@@ -469,6 +472,6 @@ export default function DashboardLayout({
         </div>
       </div>
       <SignOutDialog {...dialogProps} />
-    </TooltipProvider></ProtectedRoute>
+    </PrivacyProvider></TooltipProvider></ProtectedRoute>
   );
 }

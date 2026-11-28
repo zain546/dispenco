@@ -2,20 +2,41 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon, EyeOff } from 'lucide-react';
+import { usePrivacyMode } from '@/context/privacy-context';
 
 export interface StatCardProps {
   label?: string;
   title?: string;
   value: React.ReactNode;
   caption?: React.ReactNode;
+  maskedCaption?: React.ReactNode;
   icon?: LucideIcon;
   variant?: 'default' | 'destructive' | 'success' | 'warning';
   isLoading?: boolean;
+  isSensitive?: boolean;
   className?: string;
 }
 
-function renderValue(value: React.ReactNode) {
+function renderValue(value: React.ReactNode, isMasked = false) {
+  if (isMasked) {
+    if (typeof value === 'string') {
+      const match = value.match(/^([+-]?)\s*([A-Z]{3})\s*([+-]?)(.+)$/);
+      if (match) {
+        const sign = match[1] || match[3] || '';
+        const code = match[2];
+        const prefix = sign ? `${sign}${code}` : code;
+        return (
+          <span className="inline-flex flex-wrap items-baseline gap-x-1.5 break-words select-none font-mono">
+            <span className="text-xs font-normal tracking-normal text-muted-foreground shrink-0">{prefix}</span>
+            <span className="tracking-widest font-bold text-muted-foreground/80">••••••</span>
+          </span>
+        );
+      }
+    }
+    return <span className="tracking-widest font-bold text-muted-foreground/80 select-none font-mono">••••••</span>;
+  }
+
   if (typeof value === 'string') {
     const match = value.match(/^([+-]?)\s*([A-Z]{3})\s*([+-]?)(.+)$/);
     if (match) {
@@ -39,12 +60,16 @@ export function StatCard({
   title,
   value,
   caption,
+  maskedCaption,
   icon: Icon,
   variant = 'default',
   isLoading = false,
+  isSensitive = false,
   className,
 }: StatCardProps) {
+  const { isPrivacyMode } = usePrivacyMode();
   const displayLabel = label || title || '';
+  const isMasked = isSensitive && isPrivacyMode;
 
   const iconBgClass = {
     default: 'bg-muted/80 text-muted-foreground border-border/40',
@@ -60,10 +85,12 @@ export function StatCard({
     warning: 'bg-warning',
   }[variant];
 
+  const effectiveCaption = isMasked && maskedCaption !== undefined ? maskedCaption : caption;
+
   return (
     <Card
       className={cn(
-        'rounded-2xl border-border/80 bg-card hover:border-border transition-all duration-200 shadow-xs',
+        'rounded-2xl border-border/80 bg-card hover:border-border transition-all duration-200 shadow-xs relative overflow-hidden',
         className
       )}
     >
@@ -84,9 +111,19 @@ export function StatCard({
               {displayLabel}
             </p>
           </div>
-          {variant !== 'default' && (
-            <span className={cn('size-1.5 rounded-full shrink-0', statusDotClass)} />
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isMasked && (
+              <span
+                className="inline-flex items-center text-muted-foreground/60 text-[10px]"
+                title="Hidden by counter privacy mode"
+              >
+                <EyeOff className="size-3" />
+              </span>
+            )}
+            {variant !== 'default' && (
+              <span className={cn('size-1.5 rounded-full shrink-0', statusDotClass)} />
+            )}
+          </div>
         </div>
 
         {isLoading ? (
@@ -97,11 +134,11 @@ export function StatCard({
         ) : (
           <div className="space-y-1 min-w-0">
             <div className="text-xl xs:text-2xl sm:text-3xl font-semibold tracking-tight text-foreground tabular-nums leading-none break-words">
-              {renderValue(value)}
+              {renderValue(value, isMasked)}
             </div>
-            {caption && (
+            {effectiveCaption && (
               <div className="text-micro text-muted-foreground/90 leading-tight">
-                {caption}
+                {effectiveCaption}
               </div>
             )}
           </div>

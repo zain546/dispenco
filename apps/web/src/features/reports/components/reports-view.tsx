@@ -30,6 +30,8 @@ import {
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PrivacyToggle } from '@/components/layout/privacy-toggle';
+import { usePrivacyMode } from '@/context/privacy-context';
 import { formatCurrency, formatNumber, formatDateTime } from '@/lib/format';
 import { salesApi, SaleDetailResponse, ReturnRecord } from '@/features/sales/services/sales-api';
 import { downloadThermalReceiptPdf, downloadA4TaxInvoicePdf } from '@/features/sales/utils/invoice-pdf-generator';
@@ -177,6 +179,7 @@ function WhatsAppIcon({ className = 'size-3.5 shrink-0' }: { className?: string 
 export function ReportsView() {
   const { activeStoreId, activeStore, isAllStores, setActiveStoreId, isStoreReady } = useStore();
   const { user } = useAuth();
+  const { isPrivacyMode } = usePrivacyMode();
   const [preset, setPreset] = useState<PresetRange>('30d');
   const [groupBy, setGroupBy] = useState<'day' | 'week' | 'month'>('day');
   const [startDate, setStartDate] = useState<string>('');
@@ -681,6 +684,7 @@ export function ReportsView() {
                 <WhatsAppIcon className="size-3.5 shrink-0" />
                 <span>WhatsApp</span>
               </Button>
+              <PrivacyToggle className="size-9 bg-card hover:bg-muted border border-border/80 text-foreground shadow-2xs cursor-pointer" />
               <Button
                 variant="outline"
                 size="icon"
@@ -883,6 +887,7 @@ export function ReportsView() {
               caption="Gross completed sales"
               icon={DollarSign}
               variant="success"
+              isSensitive
               isLoading={loading}
             />
             <StatCard
@@ -895,8 +900,16 @@ export function ReportsView() {
                   <span className="whitespace-nowrap">Cost: {formatCurrency(totalCost)}</span>
                 </div>
               }
+              maskedCaption={
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground/60 font-mono">
+                  <span className="whitespace-nowrap">••% margin</span>
+                  <span>•</span>
+                  <span className="whitespace-nowrap">Cost: ••••••</span>
+                </div>
+              }
               icon={totalProfit >= 0 ? TrendingUp : TrendingDown}
               variant={totalProfit >= 0 ? 'success' : 'destructive'}
+              isSensitive
               isLoading={loading}
             />
             <StatCard
@@ -911,6 +924,7 @@ export function ReportsView() {
               value={formatCurrency(summary?.averageOrderValue ?? 0)}
               caption="Average spend per sale"
               icon={Wallet}
+              isSensitive
               isLoading={loading}
             />
             <StatCard
@@ -1129,7 +1143,7 @@ export function ReportsView() {
                         <Tooltip
                           cursor={{ stroke: 'var(--border)', strokeDasharray: '3 3' }}
                           formatter={(val: unknown, name?: unknown) => [
-                            formatCurrency(Number(val || 0)),
+                            isPrivacyMode ? 'PKR ••••••' : formatCurrency(Number(val || 0)),
                             name === 'profit' ? 'Net Profit' : 'Sales Revenue',
                           ]}
                           labelFormatter={(label) => `Date: ${label}`}
@@ -1182,7 +1196,7 @@ export function ReportsView() {
                         <Tooltip
                           cursor={{ fill: 'var(--muted)', opacity: 0.25 }}
                           formatter={(val: unknown, name?: unknown) => [
-                            formatCurrency(Number(val || 0)),
+                            isPrivacyMode ? 'PKR ••••••' : formatCurrency(Number(val || 0)),
                             name === 'profit' ? 'Net Profit' : 'Sales Revenue',
                           ]}
                           labelFormatter={(label) => `Date: ${label}`}
