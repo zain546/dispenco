@@ -54,7 +54,7 @@ function renderMaskedValue(value: React.ReactNode) {
       {currency && (
         <span className="text-xs font-normal tracking-normal text-muted-foreground">{currency}</span>
       )}
-      <span className="text-[0.72em] font-mono font-medium tracking-[0.16em] text-muted-foreground/70 translate-y-[0.14em]">
+      <span className="text-[0.78em] font-mono font-semibold tracking-[0.16em] text-foreground translate-y-[0.12em]">
         {PRIVACY_MASK}
       </span>
     </span>

@@ -31,7 +31,7 @@ export function SensitiveValue({
       aria-label="Hidden"
       title="Hidden by privacy mode"
       className={cn(
-        'inline-block select-none font-mono font-medium tracking-[0.14em] text-muted-foreground/70 translate-y-[0.08em] no-underline',
+        'inline-block select-none font-mono font-semibold tracking-[0.14em] translate-y-[0.08em] no-underline',
         maskClassName
       )}
     >
