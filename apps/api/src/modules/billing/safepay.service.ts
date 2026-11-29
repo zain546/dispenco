@@ -227,7 +227,7 @@ export class SafepayService {
     payload?: any,
     headers?: { eventId?: string; eventType?: string },
   ) {
-    const eventType = payload?.event || payload?.type || headers?.eventType;
+    const eventType = payload?.event || payload?.type || payload?.webhook_event_type;
     if (!eventType) throw new BadRequestException('Missing webhook event type');
 
     // Verify signature in production
