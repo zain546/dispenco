@@ -6,6 +6,7 @@ const STORAGE_KEY = 'dispenco_privacy_mode';
 
 interface PrivacyContextType {
   isPrivacyMode: boolean;
+  isInitialized: boolean;
   togglePrivacyMode: () => void;
   setPrivacyMode: (value: boolean) => void;
   maskAmount: (formattedStr: string, customMask?: string) => string;
@@ -15,10 +16,9 @@ const PrivacyContext = createContext<PrivacyContextType | undefined>(undefined);
 
 export function PrivacyProvider({ children }: { children: React.ReactNode }) {
   const [isPrivacyMode, setIsPrivacyModeState] = useState<boolean>(false);
-  const [isMounted, setIsMounted] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    setIsMounted(true);
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved !== null) {
@@ -26,6 +26,8 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // localStorage may fail in restricted/incognito frames
+    } finally {
+      setIsInitialized(true);
     }
   }, []);
 
@@ -68,10 +70,13 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [togglePrivacyMode]);
 
+  // Fail closed until saved preference is loaded so SSR and first paint match without flashing sensitive data
+  const effectivePrivacyMode = isInitialized ? isPrivacyMode : true;
+
   // Helper to mask formatted financial values while preserving currency prefixes if desired
   const maskAmount = useCallback(
-    (formattedStr: string, customMask = '••••••'): string => {
-      if (!isPrivacyMode) return formattedStr;
+    (formattedStr: string, customMask = '****'): string => {
+      if (!effectivePrivacyMode) return formattedStr;
       // Match patterns like "PKR 12,345.67", "$123.45", "-PKR 50.00"
       const match = formattedStr.match(/^([+-]?\s*[A-Z]{3}|\$|£|€)?\s*(.+)$/);
       if (match && match[1]) {
@@ -79,13 +84,14 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
       }
       return customMask;
     },
-    [isPrivacyMode]
+    [effectivePrivacyMode]
   );
 
   return (
     <PrivacyContext.Provider
       value={{
-        isPrivacyMode: isMounted ? isPrivacyMode : false,
+        isPrivacyMode: effectivePrivacyMode,
+        isInitialized,
         togglePrivacyMode,
         setPrivacyMode,
         maskAmount,
@@ -98,6 +104,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
 
 const defaultContextValue: PrivacyContextType = {
   isPrivacyMode: false,
+  isInitialized: true,
   togglePrivacyMode: () => {},
   setPrivacyMode: () => {},
   maskAmount: (val: string) => val,
