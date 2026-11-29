@@ -283,18 +283,33 @@ export class SafepayService {
         include: { subscription: { include: { plan: true } } },
       });
 
-      if (invoice && invoice.status !== 'PAID') {
+      const needsExtensionRecovery =
+        invoice?.status === 'PAID' &&
+        (!invoice.subscription?.currentPeriodEnd ||
+          invoice.subscription.currentPeriodEnd < invoice.periodEnd);
+
+      if (invoice && (invoice.status !== 'PAID' || needsExtensionRecovery)) {
         const settled = await this.prisma.$transaction(async (tx) => {
-          const updated = await tx.subscriptionInvoice.updateMany({
-            where: { id: invoice.id, status: { not: 'PAID' } },
-            data: {
-              status: 'PAID',
-              paidAt: new Date(),
-              providerPaymentRef: paymentRef || tracker,
-            },
-          });
-          if (updated.count === 0) {
-            return false;
+          if (invoice.status !== 'PAID') {
+            const updated = await tx.subscriptionInvoice.updateMany({
+              where: { id: invoice.id, status: { not: 'PAID' } },
+              data: {
+                status: 'PAID',
+                paidAt: new Date(),
+                providerPaymentRef: paymentRef || tracker,
+              },
+            });
+            if (updated.count === 0) {
+              return false;
+            }
+          } else {
+            const currentSub = await tx.subscription.findUnique({
+              where: { tenantId: invoice.tenantId },
+              select: { currentPeriodEnd: true },
+            });
+            if (currentSub?.currentPeriodEnd && currentSub.currentPeriodEnd >= invoice.periodEnd) {
+              return false;
+            }
           }
 
           await this.subscriptionService.extendSubscriptionPeriod(
