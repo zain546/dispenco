@@ -39,9 +39,9 @@ export function PrivacyToggle({ className }: { className?: string }) {
           aria-label={label}
           aria-pressed={isPrivacyMode}
           className={cn(
-            'size-8.5 rounded-lg cursor-pointer transition-colors',
+            'size-8 sm:size-8.5 rounded-lg cursor-pointer transition-colors hover:bg-muted/60',
             isPrivacyMode
-              ? 'text-primary bg-primary/10 hover:bg-primary/15 hover:text-primary'
+              ? 'text-primary hover:text-primary'
               : 'text-muted-foreground hover:text-foreground',
             className
           )}

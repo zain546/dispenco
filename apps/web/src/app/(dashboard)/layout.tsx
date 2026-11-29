@@ -396,8 +396,8 @@ export default function DashboardLayout({
         {/* Main Content Container */}
         <div className="flex-1 flex flex-col h-full min-w-0 bg-background overflow-hidden">
           {/* Top Header */}
-          <header className="h-14 bg-background/80 backdrop-blur-md border-b border-border/70 flex items-center justify-between px-3 sm:px-6 shrink-0 gap-2 z-20">
-            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[calc(100%-115px)] sm:max-w-none">
+          <header className="h-14 bg-background/80 backdrop-blur-md border-b border-border/70 flex items-center justify-between px-3 sm:px-6 shrink-0 gap-3 z-20">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               {/* Mobile Drawer Trigger (Visible on < lg) */}
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>

@@ -4,7 +4,7 @@ import React from 'react';
 import { usePrivacyMode } from '@/context/privacy-context';
 import { cn } from '@/lib/utils';
 
-export const PRIVACY_MASK = '••••';
+export const PRIVACY_MASK = '****';
 
 /**
  * Renders a financial value, or a subtle fixed-width mask when Privacy Mode is on.
@@ -31,7 +31,7 @@ export function SensitiveValue({
       aria-label="Hidden"
       title="Hidden by privacy mode"
       className={cn(
-        'inline-block select-none font-normal tracking-[0.18em] text-muted-foreground/60 no-underline',
+        'inline-block select-none font-mono font-medium tracking-[0.14em] text-muted-foreground/70 translate-y-[0.08em] no-underline',
         maskClassName
       )}
     >
