@@ -30,7 +30,7 @@ import {
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { PrivacyToggle } from '@/components/layout/privacy-toggle';
+import { SensitiveValue } from '@/components/ui/sensitive-value';
 import { usePrivacyMode } from '@/context/privacy-context';
 import { formatCurrency, formatNumber, formatDateTime } from '@/lib/format';
 import { salesApi, SaleDetailResponse, ReturnRecord } from '@/features/sales/services/sales-api';
@@ -684,7 +684,6 @@ export function ReportsView() {
                 <WhatsAppIcon className="size-3.5 shrink-0" />
                 <span>WhatsApp</span>
               </Button>
-              <PrivacyToggle className="size-9 bg-card hover:bg-muted border border-border/80 text-foreground shadow-2xs cursor-pointer" />
               <Button
                 variant="outline"
                 size="icon"
@@ -900,14 +899,8 @@ export function ReportsView() {
                   <span className="whitespace-nowrap">Cost: {formatCurrency(totalCost)}</span>
                 </div>
               }
-              maskedCaption={
-                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground/60 font-mono">
-                  <span className="whitespace-nowrap">••% margin</span>
-                  <span>•</span>
-                  <span className="whitespace-nowrap">Cost: ••••••</span>
-                </div>
-              }
-              icon={totalProfit >= 0 ? TrendingUp : TrendingDown}
+              maskedCaption="Margin and cost hidden"
+              icon={isPrivacyMode || totalProfit >= 0 ? TrendingUp : TrendingDown}
               variant={totalProfit >= 0 ? 'success' : 'destructive'}
               isSensitive
               isLoading={loading}
@@ -998,13 +991,13 @@ export function ReportsView() {
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right font-bold text-foreground tabular-nums">
-                              {formatCurrency(s.totalRevenue)}
+                              <SensitiveValue>{formatCurrency(s.totalRevenue)}</SensitiveValue>
                             </td>
                             <td className="px-4 py-3 text-right font-bold text-success tabular-nums">
-                              {formatCurrency(sProfit)}
+                              <SensitiveValue>{formatCurrency(sProfit)}</SensitiveValue>
                             </td>
                             <td className="px-4 py-3 text-right font-semibold text-muted-foreground tabular-nums">
-                              {sMargin.toFixed(1)}%
+                              <SensitiveValue>{sMargin.toFixed(1)}%</SensitiveValue>
                             </td>
                             <td className="px-4 py-3 text-right">
                               <div className="flex items-center justify-end gap-2">
@@ -1138,12 +1131,12 @@ export function ReportsView() {
                         <YAxis
                           tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                           axisLine={{ stroke: 'var(--border)' }}
-                          tickFormatter={(v) => `PKR ${v}`}
+                          tickFormatter={(v) => (isPrivacyMode ? '' : `PKR ${v}`)}
                         />
                         <Tooltip
                           cursor={{ stroke: 'var(--border)', strokeDasharray: '3 3' }}
                           formatter={(val: unknown, name?: unknown) => [
-                            isPrivacyMode ? 'PKR ••••••' : formatCurrency(Number(val || 0)),
+                            isPrivacyMode ? 'Hidden' : formatCurrency(Number(val || 0)),
                             name === 'profit' ? 'Net Profit' : 'Sales Revenue',
                           ]}
                           labelFormatter={(label) => `Date: ${label}`}
@@ -1191,12 +1184,12 @@ export function ReportsView() {
                         <YAxis
                           tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                           axisLine={{ stroke: 'var(--border)' }}
-                          tickFormatter={(v) => `PKR ${v}`}
+                          tickFormatter={(v) => (isPrivacyMode ? '' : `PKR ${v}`)}
                         />
                         <Tooltip
                           cursor={{ fill: 'var(--muted)', opacity: 0.25 }}
                           formatter={(val: unknown, name?: unknown) => [
-                            isPrivacyMode ? 'PKR ••••••' : formatCurrency(Number(val || 0)),
+                            isPrivacyMode ? 'Hidden' : formatCurrency(Number(val || 0)),
                             name === 'profit' ? 'Net Profit' : 'Sales Revenue',
                           ]}
                           labelFormatter={(label) => `Date: ${label}`}
@@ -1234,7 +1227,7 @@ export function ReportsView() {
               </div>
               <div className="mt-2">
                 <div className="text-base sm:text-lg font-bold text-foreground tabular-nums">
-                  {formatCurrency(reportData?.summary?.paymentBreakdown?.cash?.amount ?? 0)}
+                  <SensitiveValue>{formatCurrency(reportData?.summary?.paymentBreakdown?.cash?.amount ?? 0)}</SensitiveValue>
                 </div>
                 <div className="text-micro text-muted-foreground mt-0.5">
                   {reportData?.summary?.paymentBreakdown?.cash?.count ?? 0} {reportData?.summary?.paymentBreakdown?.cash?.count === 1 ? 'sale' : 'sales'} collected
@@ -1251,7 +1244,7 @@ export function ReportsView() {
               </div>
               <div className="mt-2">
                 <div className="text-base sm:text-lg font-bold text-foreground tabular-nums">
-                  {formatCurrency(reportData?.summary?.paymentBreakdown?.digital?.amount ?? 0)}
+                  <SensitiveValue>{formatCurrency(reportData?.summary?.paymentBreakdown?.digital?.amount ?? 0)}</SensitiveValue>
                 </div>
                 <div className="text-micro text-muted-foreground mt-0.5">
                   {reportData?.summary?.paymentBreakdown?.digital?.count ?? 0} {reportData?.summary?.paymentBreakdown?.digital?.count === 1 ? 'sale' : 'sales'} processed
@@ -1268,7 +1261,7 @@ export function ReportsView() {
               </div>
               <div className="mt-2">
                 <div className="text-base sm:text-lg font-bold text-foreground tabular-nums">
-                  {formatCurrency(reportData?.summary?.paymentBreakdown?.credit?.amount ?? 0)}
+                  <SensitiveValue>{formatCurrency(reportData?.summary?.paymentBreakdown?.credit?.amount ?? 0)}</SensitiveValue>
                 </div>
                 <div className="text-micro text-muted-foreground mt-0.5">
                   {reportData?.summary?.paymentBreakdown?.credit?.count ?? 0} {reportData?.summary?.paymentBreakdown?.credit?.count === 1 ? 'receipt' : 'receipts'} debited
@@ -1285,10 +1278,10 @@ export function ReportsView() {
               </div>
               <div className="mt-2">
                 <div className="text-base sm:text-lg font-bold text-destructive tabular-nums">
-                  -{formatCurrency(reportData?.summary?.totalReturns ?? 0)}
+                  <SensitiveValue>-{formatCurrency(reportData?.summary?.totalReturns ?? 0)}</SensitiveValue>
                 </div>
                 <div className="text-micro text-muted-foreground mt-0.5">
-                  Discounts: {formatCurrency(reportData?.summary?.totalDiscount ?? 0)}
+                  Discounts: <SensitiveValue>{formatCurrency(reportData?.summary?.totalDiscount ?? 0)}</SensitiveValue>
                 </div>
               </div>
             </div>
@@ -1635,7 +1628,7 @@ export function ReportsView() {
                               <td className="py-3 px-4 text-right tabular-nums whitespace-nowrap">
                                 {tx.discountAmount && tx.discountAmount > 0 ? (
                                   <span className="font-semibold text-success">
-                                    -{formatCurrency(tx.discountAmount)}
+                                    -<SensitiveValue>{formatCurrency(tx.discountAmount)}</SensitiveValue>
                                   </span>
                                 ) : (
                                   <span className="text-muted-foreground/60">—</span>
@@ -1645,19 +1638,19 @@ export function ReportsView() {
                               <td className="py-3 px-4 text-right font-bold text-foreground tabular-nums text-xs whitespace-nowrap">
                                 {tx.status === 'RETURNED' || (tx.paymentMethod?.includes('RETURN') && !tx.paymentMethod?.includes('PARTIAL')) ? (
                                   <span className="line-through text-muted-foreground/75" title="Fully Returned / Refunded">
-                                    {formatCurrency(tx.totalAmount)}
+                                    <SensitiveValue>{formatCurrency(tx.totalAmount)}</SensitiveValue>
                                   </span>
                                 ) : tx.status === 'PARTIAL_RETURN' || tx.isPartiallyReturned || tx.paymentMethod?.includes('PARTIAL') ? (
                                   <div className="flex flex-col items-end leading-tight">
-                                    <span>{formatCurrency(tx.totalAmount)}</span>
+                                    <SensitiveValue>{formatCurrency(tx.totalAmount)}</SensitiveValue>
                                     {tx.totalRefunded && tx.totalRefunded > 0 ? (
                                       <span className="text-micro font-medium text-amber-600 dark:text-amber-400">
-                                        (-{formatCurrency(tx.totalRefunded)} ret)
+                                        (-<SensitiveValue>{formatCurrency(tx.totalRefunded)}</SensitiveValue> ret)
                                       </span>
                                     ) : null}
                                   </div>
                                 ) : (
-                                  formatCurrency(tx.totalAmount)
+                                  <SensitiveValue>{formatCurrency(tx.totalAmount)}</SensitiveValue>
                                 )}
                               </td>
 
@@ -1846,25 +1839,27 @@ export function ReportsView() {
                                 {formatNumber(item.totalQuantity)}
                               </td>
                               <td className="py-3 px-4 text-right font-bold text-foreground tabular-nums whitespace-nowrap">
-                                {formatCurrency(item.totalRevenue)}
+                                <SensitiveValue>{formatCurrency(item.totalRevenue)}</SensitiveValue>
                               </td>
                               <td className="py-3 px-4 text-right text-muted-foreground tabular-nums whitespace-nowrap">
-                                {formatCurrency(itemCost)}
+                                <SensitiveValue>{formatCurrency(itemCost)}</SensitiveValue>
                               </td>
                               <td className="py-3 px-4 text-right font-bold text-success tabular-nums whitespace-nowrap">
-                                {formatCurrency(itemProfit)}
+                                <SensitiveValue>{formatCurrency(itemProfit)}</SensitiveValue>
                               </td>
                               <td className="py-3 px-4 text-right whitespace-nowrap">
                                 <span
                                   className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-micro font-bold tabular-nums ${
-                                    itemMargin >= 20
+                                    isPrivacyMode
+                                      ? 'bg-muted/60 text-muted-foreground'
+                                      : itemMargin >= 20
                                       ? 'bg-success/10 text-success'
                                       : itemMargin >= 0
                                       ? 'bg-warning/10 text-warning'
                                       : 'bg-destructive/10 text-destructive'
                                   }`}
                                 >
-                                  {itemMargin.toFixed(1)}%
+                                  <SensitiveValue>{itemMargin.toFixed(1)}%</SensitiveValue>
                                 </span>
                               </td>
                             </tr>

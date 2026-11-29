@@ -15,12 +15,10 @@ import { useInventoryAggregation } from '@/features/inventory/hooks/use-inventor
 import { reportsApi } from '@/features/reports/services/reports-api';
 import { queryKeys } from '@/lib/query-keys';
 import { useStore } from '@/context/store-context';
-import { usePrivacyMode } from '@/context/privacy-context';
 import { formatCurrency, formatNumber } from '@/lib/format';
 
 export function DashboardMetrics() {
   const { activeStoreId, isAllStores, isStoreReady } = useStore();
-  const { isPrivacyMode } = usePrivacyMode();
   const storeIdParam = !isAllStores && activeStoreId ? activeStoreId : undefined;
 
   const todayStr = useMemo(() => {
@@ -112,13 +110,7 @@ export function DashboardMetrics() {
               </div>
             )
           }
-          maskedCaption={
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground/60 font-mono">
-              <span className="whitespace-nowrap">••% margin</span>
-              <span>•</span>
-              <span className="whitespace-nowrap">Cost: ••••••</span>
-            </div>
-          }
+          maskedCaption={todaySales.count === 0 ? undefined : 'Margin and cost hidden'}
           icon={TrendingUp}
           variant={todaySales.profit >= 0 ? 'default' : 'destructive'}
           isSensitive
@@ -163,12 +155,7 @@ export function DashboardMetrics() {
               ? `Cost val: ${formatCurrency(metrics.totalPurchaseCost)}`
               : `${formatNumber(metrics.stockedCount)} stocked in store`
           }
-          maskedCaption={
-            metrics.totalPurchaseCost > 0
-              ? 'Cost val: ••••••'
-              : `${formatNumber(metrics.stockedCount)} stocked in store`
-          }
-          isSensitive={metrics.totalPurchaseCost > 0}
+          maskedCaption={metrics.totalPurchaseCost > 0 ? 'Stock value hidden' : undefined}
           icon={PackageCheck}
           variant="default"
           isLoading={isLoading}
