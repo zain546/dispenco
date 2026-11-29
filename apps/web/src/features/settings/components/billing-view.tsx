@@ -117,23 +117,50 @@ export function BillingView() {
     const paymentStatus = searchParams.get('payment_status') || searchParams.get('status');
     const tracker = searchParams.get('beacon') || searchParams.get('tracker');
 
+    if (paymentStatus === 'cancelled' || paymentStatus === 'canceled') {
+      toast.info('Payment was cancelled. No charges were made.');
+      router.replace('/settings?tab=billing');
+      return;
+    }
+
     if (paymentStatus === 'pending' || paymentStatus === 'success' || paymentStatus === 'completed') {
-      if (tracker) {
-        verifySessionMutation.mutate(tracker, {
-          onSuccess: () => {
-            toast.success('Payment completed successfully! Subscription extended by 30 days.');
-            router.replace('/settings?tab=billing');
-          },
-          onError: () => {
-            refetch();
-            router.replace('/settings?tab=billing');
-          },
-        });
-      } else {
+      if (!tracker) {
         toast.info('Check your subscription status below. Payment confirmation is not available yet.');
         refetch();
         router.replace('/settings?tab=billing');
+        return;
       }
+
+      let cancelled = false;
+      const maxAttempts = 6;
+
+      const pollVerification = async (attempt: number) => {
+        if (cancelled) return;
+        try {
+          await verifySessionMutation.mutateAsync(tracker);
+          if (cancelled) return;
+          toast.success('Payment completed successfully! Subscription extended by 30 days.');
+          router.replace('/settings?tab=billing');
+        } catch (err: any) {
+          if (cancelled) return;
+          const status = err?.response?.status;
+          if (status === 409 && attempt < maxAttempts) {
+            if (attempt === 1) {
+              toast.info('Confirming your payment with Safepay...');
+            }
+            setTimeout(() => pollVerification(attempt + 1), 2500);
+            return;
+          }
+          toast.info('Payment is still being confirmed by Safepay. Your subscription will update shortly.');
+          refetch();
+          router.replace('/settings?tab=billing');
+        }
+      };
+
+      pollVerification(1);
+      return () => {
+        cancelled = true;
+      };
     }
   }, []);
 

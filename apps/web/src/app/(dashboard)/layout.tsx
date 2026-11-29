@@ -48,6 +48,8 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { StoreSwitcher } from '@/components/store-switcher';
 import { ConnectivityIndicator } from '@/components/layout/connectivity-indicator';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { PrivacyToggle } from '@/components/layout/privacy-toggle';
+import { PrivacyProvider } from '@/context/privacy-context';
 import { AiAssistantWidget } from '@/components/layout/ai-assistant-widget';
 import { SubscriptionBanner } from '@/components/subscription-banner';
 import { cn } from '@/lib/utils';
@@ -71,7 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
     items: [
-      { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: null, shortcut: 'Alt+H' },
+      { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: null, shortcut: 'Alt+1' },
     ],
   },
   {
@@ -123,7 +125,7 @@ export default function DashboardLayout({
     }
   }, []);
 
-  // Global shortcuts to quickly navigate between core views (F2 -> POS, Alt+H -> Dashboard)
+  // Global shortcuts to quickly navigate between core views (F2 -> POS, Alt+1 -> Dashboard)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       // F2 -> jump to POS Counter from anywhere
@@ -135,8 +137,14 @@ export default function DashboardLayout({
         return;
       }
 
-      // Alt+H -> jump to Dashboard Overview from anywhere
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'h' || e.key === 'H')) {
+      // Alt+1 -> jump to Dashboard Overview from anywhere
+      const isAltOnly =
+        e.altKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        (!e.ctrlKey || e.getModifierState('AltGraph'));
+
+      if (isAltOnly && (e.code === 'Digit1' || e.key === '1')) {
         if (pathname === '/dashboard') return;
         if (!user || !canAccessPage('/dashboard', user)) return;
         e.preventDefault();
@@ -259,7 +267,7 @@ export default function DashboardLayout({
   };
 
   return (
-    <ProtectedRoute><TooltipProvider delayDuration={100}>
+    <ProtectedRoute><TooltipProvider delayDuration={100}><PrivacyProvider>
       <div className="flex h-screen w-full overflow-hidden bg-background">
         {/* Desktop Collapsible Sidebar (Hidden on Mobile/Tablet < lg) */}
         <aside
@@ -394,8 +402,8 @@ export default function DashboardLayout({
         {/* Main Content Container */}
         <div className="flex-1 flex flex-col h-full min-w-0 bg-background overflow-hidden">
           {/* Top Header */}
-          <header className="h-14 bg-background/80 backdrop-blur-md border-b border-border/70 flex items-center justify-between px-3 sm:px-6 shrink-0 gap-2 z-20">
-            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[calc(100%-115px)] sm:max-w-none">
+          <header className="h-14 bg-background/80 backdrop-blur-md border-b border-border/70 flex items-center justify-between px-3 sm:px-6 shrink-0 gap-3 z-20">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               {/* Mobile Drawer Trigger (Visible on < lg) */}
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
@@ -452,6 +460,7 @@ export default function DashboardLayout({
             </div>
 
             <div className="flex items-center gap-1 sm:gap-2 text-xs text-muted-foreground shrink-0">
+              <PrivacyToggle />
               <ThemeToggle />
               <NotificationBell />
               <ConnectivityIndicator />
@@ -469,6 +478,6 @@ export default function DashboardLayout({
         </div>
       </div>
       <SignOutDialog {...dialogProps} />
-    </TooltipProvider></ProtectedRoute>
+    </PrivacyProvider></TooltipProvider></ProtectedRoute>
   );
 }

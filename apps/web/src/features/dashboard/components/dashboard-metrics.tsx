@@ -88,6 +88,7 @@ export function DashboardMetrics() {
           caption={todaySales.count === 0 ? 'No sales recorded yet' : `${formatNumber(todaySales.count)} completed receipts`}
           icon={DollarSign}
           variant="default"
+          isSensitive
           isLoading={isLoading}
           className="h-full flex-1"
         />
@@ -109,8 +110,10 @@ export function DashboardMetrics() {
               </div>
             )
           }
+          maskedCaption={todaySales.count === 0 ? undefined : 'Margin and cost hidden'}
           icon={TrendingUp}
           variant={todaySales.profit >= 0 ? 'default' : 'destructive'}
+          isSensitive
           isLoading={isLoading}
           className="h-full flex-1"
         />
@@ -152,6 +155,7 @@ export function DashboardMetrics() {
               ? `Cost val: ${formatCurrency(metrics.totalPurchaseCost)}`
               : `${formatNumber(metrics.stockedCount)} stocked in store`
           }
+          maskedCaption={metrics.totalPurchaseCost > 0 ? 'Stock value hidden' : undefined}
           icon={PackageCheck}
           variant="default"
           isLoading={isLoading}

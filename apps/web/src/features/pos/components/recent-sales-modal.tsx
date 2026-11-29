@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SaleResponse, ReturnRecord, salesApi } from '@/features/sales/services/sales-api';
 import { formatCurrency, formatDateTime } from '@/lib/format';
+import { SensitiveValue } from '@/components/ui/sensitive-value';
 import { getErrorMessage } from '@/lib/errors';
 import { downloadThermalReceiptPdf, downloadA4TaxInvoicePdf } from '../utils/pos-receipt-pdf';
 import { CreateReturnModal } from '@/features/sales/components/create-return-modal';
@@ -225,7 +226,7 @@ export function RecentSalesModal({
                               ? 'line-through text-muted-foreground/60'
                               : 'text-foreground'
                           }`}>
-                            {formatCurrency(sale.totalAmount)}
+                            <SensitiveValue>{formatCurrency(sale.totalAmount)}</SensitiveValue>
                             {isReturned && (
                               <span className="text-micro text-rose-500 font-normal ml-1.5 no-underline">
                                 (Refunded)
@@ -233,7 +234,7 @@ export function RecentSalesModal({
                             )}
                             {isPartiallyReturned && typeof sale.totalRefunded === 'number' && sale.totalRefunded > 0 && (
                               <span className="text-micro text-amber-500 font-normal ml-1.5 no-underline">
-                                (-{formatCurrency(sale.totalRefunded)})
+                                (-<SensitiveValue>{formatCurrency(sale.totalRefunded)}</SensitiveValue>)
                               </span>
                             )}
                           </p>

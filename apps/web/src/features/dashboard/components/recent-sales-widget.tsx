@@ -25,6 +25,7 @@ import { salesApi, SaleResponse } from '@/features/sales/services/sales-api';
 import { useRecentSales } from '@/features/sales/hooks/use-sales-queries';
 import { downloadThermalReceiptPdf } from '@/features/sales/utils/invoice-pdf-generator';
 import { useStore } from '@/context/store-context';
+import { SensitiveValue } from '@/components/ui/sensitive-value';
 import { formatCurrency } from '@/lib/format';
 import { toast } from 'sonner';
 
@@ -212,7 +213,7 @@ export function RecentSalesWidget() {
                       <span className={`text-xs font-semibold tabular-nums ${
                         s.status === 'RETURNED' ? 'line-through text-muted-foreground/60' : 'text-foreground'
                       }`}>
-                        {formatCurrency(s.totalAmount)}
+                        <SensitiveValue>{formatCurrency(s.totalAmount)}</SensitiveValue>
                       </span>
                       <Button
                         variant="ghost"
@@ -291,7 +292,7 @@ export function RecentSalesWidget() {
                       <td className={`py-2.5 px-4 text-right font-semibold tabular-nums ${
                         s.status === 'RETURNED' ? 'line-through text-muted-foreground/60' : 'text-foreground'
                       }`}>
-                        {formatCurrency(s.totalAmount)}
+                        <SensitiveValue>{formatCurrency(s.totalAmount)}</SensitiveValue>
                       </td>
 
                       <td className="py-2.5 px-4 text-right">

@@ -39,10 +39,15 @@ export class BillingController {
   async safepayWebhook(
     @Req() req: any,
     @Body() body: any,
-    @Headers('x-sfpy-signature') signature?: string
+    @Headers('x-sfpy-signature') signature?: string,
+    @Headers('x-sfpy-event-id') eventId?: string,
+    @Headers('x-sfpy-event-type') eventType?: string,
   ) {
     const rawBody = req.rawBody?.toString('utf8') || '';
-    return this.safepayService.handleWebhook(rawBody, signature, body);
+    return this.safepayService.handleWebhook(rawBody, signature, body, {
+      eventId,
+      eventType,
+    });
   }
 
   @Post('mock-renew')
