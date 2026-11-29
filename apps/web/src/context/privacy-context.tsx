@@ -59,7 +59,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
         !e.shiftKey &&
         (!e.ctrlKey || e.getModifierState('AltGraph'));
 
-      if (isAltOnly && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V')) {
+      if (!e.repeat && isAltOnly && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V')) {
         e.preventDefault();
         togglePrivacyMode();
       }
