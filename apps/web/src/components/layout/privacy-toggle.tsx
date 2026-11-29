@@ -52,7 +52,7 @@ export function PrivacyToggle({ className }: { className?: string }) {
       <TooltipContent side="bottom" className="text-xs font-medium flex items-center gap-1.5">
         <span>{label}</span>
         <kbd className="px-1 py-0.5 rounded text-[10px] font-mono text-muted-foreground bg-muted border border-border/50">
-          Alt+P
+          Alt+V
         </kbd>
       </TooltipContent>
     </Tooltip>

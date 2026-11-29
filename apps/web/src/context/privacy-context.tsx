@@ -50,10 +50,16 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Keyboard shortcut Alt + P to toggle privacy mode globally
+  // Keyboard shortcut Alt + V to toggle privacy mode globally
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'p' || e.key === 'P')) {
+      const isAltOnly =
+        e.altKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        (!e.ctrlKey || e.getModifierState('AltGraph'));
+
+      if (isAltOnly && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V')) {
         e.preventDefault();
         togglePrivacyMode();
       }

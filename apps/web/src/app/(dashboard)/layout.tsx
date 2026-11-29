@@ -73,7 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
     items: [
-      { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: null, shortcut: 'Alt+H' },
+      { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, permission: null, shortcut: 'Alt+1' },
     ],
   },
   {
@@ -125,7 +125,7 @@ export default function DashboardLayout({
     }
   }, []);
 
-  // Global shortcuts to quickly navigate between core views (F2 -> POS, Alt+H -> Dashboard)
+  // Global shortcuts to quickly navigate between core views (F2 -> POS, Alt+1 -> Dashboard)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       // F2 -> jump to POS Counter from anywhere
@@ -137,8 +137,14 @@ export default function DashboardLayout({
         return;
       }
 
-      // Alt+H -> jump to Dashboard Overview from anywhere
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'h' || e.key === 'H')) {
+      // Alt+1 -> jump to Dashboard Overview from anywhere
+      const isAltOnly =
+        e.altKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        (!e.ctrlKey || e.getModifierState('AltGraph'));
+
+      if (isAltOnly && (e.code === 'Digit1' || e.key === '1')) {
         if (pathname === '/dashboard') return;
         if (!user || !canAccessPage('/dashboard', user)) return;
         e.preventDefault();
