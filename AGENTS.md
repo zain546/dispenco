@@ -113,7 +113,7 @@ Every public page in `src/app/(marketing)/` must be optimized both for tradition
 
 2. **Mandatory Pre-Completion Checklist**:
    Before concluding any task that adds, renames, or updates public routes:
-   - [ ] **Sitemap Sync**: Verify `apps/web/src/app/sitemap.ts` (served at `/sitemap.xml`) includes every new or modified public route with appropriate `changeFrequency` and `priority`.
+   - [ ] **Sitemap Sync**: Verify `apps/web/src/app/sitemap.ts` (served at `/sitemap.xml`) includes every new or modified public route with appropriate `lastModified`, `changeFrequency`, and `priority`, and remove the corresponding `CORE_ROUTES` entry whenever a core route is renamed or deleted.
    - [ ] **ESLint Check**: Run `pnpm --filter @dispenco/web lint` (which validates Next.js Core Web Vitals, accessibility, and strict TypeScript rules across `(marketing)`, `components/marketing`, `sitemap.ts`, and `robots.ts`) and confirm 0 errors/warnings.
    - [ ] **TypeScript Check**: Run `pnpm --filter @dispenco/web typecheck` (or `pnpm typecheck` after building `@dispenco/types` and `@dispenco/utils`) and confirm 0 errors.
    - [ ] **Production Build Check**: Run `pnpm --filter @dispenco/web build` (or `pnpm build:web` from root) and verify all static/dynamic routes compile cleanly without Next.js build errors.

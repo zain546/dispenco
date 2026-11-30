@@ -76,7 +76,7 @@ const softwareSchema = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'Dispenco',
-  applicationCategory: 'WebApplication',
+  applicationCategory: 'BusinessApplication',
   applicationSubCategory: 'Pharmacy Inventory & POS Billing Software',
   operatingSystem: 'Web, Windows, Android, iOS',
   url: marketingConfig.url,
