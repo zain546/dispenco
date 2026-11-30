@@ -9,7 +9,7 @@ import {
 import { marketingConfig } from './config';
 import { SectionHeading } from './shared';
 
-const questions = [
+export const faqQuestions = [
   {
     question: 'How is my pharmacy’s data protected?',
     answer:
@@ -79,7 +79,7 @@ export function Faq() {
           collapsible
           className="marketing-faq overflow-visible rounded-none border-0 lg:col-span-3"
         >
-          {questions.map((item, index) => (
+          {faqQuestions.map((item, index) => (
             <AccordionItem
               key={item.question}
               value={`question-${index}`}

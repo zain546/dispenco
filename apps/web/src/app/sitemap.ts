@@ -2,30 +2,78 @@ import type { MetadataRoute } from 'next';
 import { marketingConfig } from '@/components/marketing/config';
 import { supportArticles } from '@/components/marketing/support-content';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
+const CORE_ROUTES: Array<{
+  path: string;
+  lastModified: string;
+  changeFrequency: NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>;
+  priority: number;
+}> = [
+  {
+    path: '',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 1.0,
+  },
+  {
+    path: '/features/pharmacy-pos-billing',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.9,
+  },
+  {
+    path: '/features/batch-expiry-tracking',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.9,
+  },
+  {
+    path: '/features/customer-khata-ledger',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.9,
+  },
+  {
+    path: '/support',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  },
+  {
+    path: '/contact',
+    lastModified: '2026-11-30',
+    changeFrequency: 'monthly',
+    priority: 0.7,
+  },
+  {
+    path: '/privacy',
+    lastModified: '2026-11-30',
+    changeFrequency: 'yearly',
+    priority: 0.4,
+  },
+  {
+    path: '/terms',
+    lastModified: '2026-11-30',
+    changeFrequency: 'yearly',
+    priority: 0.4,
+  },
+];
 
-  return [
-    {
-      url: marketingConfig.url,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 1.0,
-    },
-    ...[
-      '/features/batch-expiry-tracking',
-      '/features/pharmacy-pos-billing',
-      '/features/customer-khata-ledger',
-      '/contact',
-      '/support',
-      '/privacy',
-      '/terms',
-      ...supportArticles.map(({ slug }) => `/support/${slug}`),
-    ].map((path) => ({
+export default function sitemap(): MetadataRoute.Sitemap {
+  const staticEntries: MetadataRoute.Sitemap = CORE_ROUTES.map(
+    ({ path, lastModified, changeFrequency, priority }) => ({
       url: `${marketingConfig.url}${path}`,
-      lastModified,
-      changeFrequency: path.startsWith('/features/') ? ('weekly' as const) : ('monthly' as const),
-      priority: path.startsWith('/features/') ? 0.9 : path.startsWith('/support/') ? 0.7 : 0.6,
-    })),
-  ];
+      lastModified: new Date(lastModified),
+      changeFrequency,
+      priority,
+    }),
+  );
+
+  const supportEntries: MetadataRoute.Sitemap = supportArticles.map(({ slug }) => ({
+    url: `${marketingConfig.url}/support/${slug}`,
+    lastModified: new Date('2026-11-30'),
+    changeFrequency: 'monthly',
+    priority: 0.7,
+  }));
+
+  return [...staticEntries, ...supportEntries];
 }
