@@ -1,21 +1,31 @@
 import type { Metadata } from 'next';
+import { STARTER_PLAN } from '@dispenco/types';
 import { marketingConfig } from '@/components/marketing/config';
 import { Hero } from '@/components/marketing/hero';
 import { TrustStrip } from '@/components/marketing/trust-strip';
 import { Features } from '@/components/marketing/features';
 import { HowItWorks } from '@/components/marketing/how-it-works';
 import { Pricing } from '@/components/marketing/pricing';
-import { Faq } from '@/components/marketing/faq';
+import { Faq, faqQuestions } from '@/components/marketing/faq';
 import { FinalCta } from '@/components/marketing/final-cta';
 
-const title = 'Dispenco — Pharmacy Inventory & Billing Software in Pakistan';
+const title = 'Dispenco — Pharmacy Inventory & POS Billing Software in Pakistan';
 const description =
-  'Run your pharmacy, not your paperwork. Track batches and expiry dates, bill faster, and manage stock, purchases, and multiple stores with Dispenco.';
+  'Run your pharmacy, not your paperwork. Barcode & offline POS billing, FEFO expiry tracking, and Khata ledger for pharmacies in Pakistan. 30-day free trial.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(marketingConfig.url),
   title,
   description,
+  keywords: [
+    'pharmacy software in Pakistan',
+    'medical store POS billing software',
+    'medicine expiry tracking software',
+    'FEFO batch tracking pharmacy',
+    'pharmacy Khata ledger software',
+    'offline pharmacy POS Pakistan',
+    'Dispenco',
+  ],
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
@@ -67,69 +77,70 @@ const softwareSchema = {
   '@type': 'SoftwareApplication',
   name: 'Dispenco',
   applicationCategory: 'BusinessApplication',
+  applicationSubCategory: 'Pharmacy Inventory & POS Billing Software',
   operatingSystem: 'Web, Windows, Android, iOS',
   url: marketingConfig.url,
   image: `${marketingConfig.url}/brand/dispenco-logo.png`,
   publisher: { '@id': `${marketingConfig.url}/#organization` },
   description,
-  inLanguage: 'en',
-  offers: {
-    '@type': 'Offer',
-    price: '1500',
-    priceCurrency: 'PKR',
-    priceValidUntil: '2027-12-31',
-    availability: 'https://schema.org/InStock',
-    seller: { '@id': `${marketingConfig.url}/#organization` },
-  },
+  inLanguage: 'en-PK',
+  offers: [
+    {
+      '@type': 'Offer',
+      name: `${STARTER_PLAN.trialDays}-Day Free Trial`,
+      price: String(STARTER_PLAN.trialPricePkr),
+      priceCurrency: STARTER_PLAN.currency,
+      availability: 'https://schema.org/InStock',
+      url: `${marketingConfig.url}${marketingConfig.trialHref}`,
+      eligibleDuration: {
+        '@type': 'QuantitativeValue',
+        value: STARTER_PLAN.trialDays,
+        unitCode: 'DAY',
+      },
+      seller: { '@id': `${marketingConfig.url}/#organization` },
+    },
+    {
+      '@type': 'Offer',
+      name: `${STARTER_PLAN.name} Plan (Monthly)`,
+      price: String(STARTER_PLAN.monthlyPkr),
+      priceCurrency: STARTER_PLAN.currency,
+      priceValidUntil: '2027-12-31',
+      availability: 'https://schema.org/InStock',
+      url: `${marketingConfig.url}/#pricing`,
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: String(STARTER_PLAN.monthlyPkr),
+        priceCurrency: STARTER_PLAN.currency,
+        billingDuration: 1,
+        unitCode: 'MON',
+      },
+      seller: { '@id': `${marketingConfig.url}/#organization` },
+    },
+  ],
   featureList: [
     'FEFO batch and expiry date tracking',
-    'Instant barcode POS billing and receipts',
-    'Customer Khata ledger accounting',
+    'Fast barcode and keyboard POS billing with thermal receipts',
+    'Offline POS billing resilience with automatic sync',
+    'Digital Khata and customer credit ledger',
     'Stock purchase orders and supplier balances',
-    'Multi-branch transfer and chain management',
-    'AI invoice and receipt scanning',
+    'Multi-branch chain management and inter-store stock transfers',
+    'Excel and CSV catalog import',
     'Daily sales and gross profit analytics',
-    'Offline POS billing protection',
+    'Safepay digital subscription payments in PKR',
   ],
 };
 
 const faqSchema = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: [
-    {
-      '@type': 'Question',
-      name: 'How does batch and expiry tracking work in Dispenco?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Dispenco uses First-Expiry-First-Out (FEFO) automated batch prioritization. When dispensing, the system automatically selects the nearest-expiry batch to prevent unsellable expired medicine losses.',
-      },
+  mainEntity: faqQuestions.map(({ question, answer }) => ({
+    '@type': 'Question',
+    name: question,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: answer,
     },
-    {
-      '@type': 'Question',
-      name: 'Can I import my existing medicine catalog and stock?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Yes. You can import your complete medicine stock list via CSV or Excel, or use Dispenco’s built-in AI invoice scanner to digitize distributor stock delivery sheets directly.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'What happens if the internet connection drops during peak rush hours?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Dispenco features offline POS resilience. Sales continue to be recorded locally in your browser storage and automatically sync to your database as soon as connection is restored.',
-      },
-    },
-    {
-      '@type': 'Question',
-      name: 'Does Dispenco work with thermal receipt printers and barcode scanners?',
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: 'Yes. Dispenco works seamlessly with standard USB and Bluetooth barcode scanners (1D & 2D) as well as 80mm and 58mm thermal receipt printers.',
-      },
-    },
-  ],
+  })),
 };
 
 export default function MarketingPage() {
