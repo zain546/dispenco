@@ -27,6 +27,7 @@ export function PublicPage({
   title,
   description,
   actions,
+  aside,
   children,
   backHref = '/',
   backLabel = 'Back to home',
@@ -37,6 +38,7 @@ export function PublicPage({
   title: string;
   description: string;
   actions?: ReactNode;
+  aside?: ReactNode;
   children: ReactNode;
   backHref?: string;
   backLabel?: string;
@@ -62,20 +64,28 @@ export function PublicPage({
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           {backLabel}
         </Link>
-        <header className={cn('max-w-2xl', compactHeader ? 'mb-8 md:mb-9' : 'mb-12')}>
-          <p className="marketing-eyebrow mb-3 text-overline text-primary dark:text-primary-foreground">
-            {eyebrow}
-          </p>
-          <h1
-            id="public-page-title"
-            className="text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl"
-          >
-            {title}
-          </h1>
-          <p className="mt-4 text-base leading-7 text-pretty text-muted-foreground md:text-lg">
-            {description}
-          </p>
-          {actions && <div className="mt-6">{actions}</div>}
+        <header
+          className={cn(
+            aside ? 'grid items-center gap-8 lg:grid-cols-12 lg:gap-10' : 'max-w-2xl',
+            compactHeader ? 'mb-8 md:mb-9' : 'mb-12',
+          )}
+        >
+          <div className={aside ? 'lg:col-span-7' : undefined}>
+            <p className="marketing-eyebrow mb-3 text-overline text-primary dark:text-primary-foreground">
+              {eyebrow}
+            </p>
+            <h1
+              id="public-page-title"
+              className="text-4xl leading-tight font-semibold tracking-tight text-balance md:text-5xl"
+            >
+              {title}
+            </h1>
+            <p className="mt-4 text-base leading-7 text-pretty text-muted-foreground md:text-lg">
+              {description}
+            </p>
+            {actions && <div className="mt-6">{actions}</div>}
+          </div>
+          {aside && <div className="lg:col-span-5">{aside}</div>}
         </header>
         {children}
       </div>

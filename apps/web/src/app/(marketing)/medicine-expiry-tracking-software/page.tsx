@@ -37,6 +37,7 @@ export const metadata: Metadata = {
 
 const config: CommercialLandingConfig = {
   path: pagePath,
+  preview: 'expiry',
   eyebrow: 'Medicine Expiry Tracking Software',
   title: 'Stop Dead-Stock Losses with Automated FEFO Batch & Expiry Tracking',
   description:

@@ -37,6 +37,7 @@ export const metadata: Metadata = {
 
 const config: CommercialLandingConfig = {
   path: pagePath,
+  preview: 'pos',
   eyebrow: 'Pharmacy POS Software in Pakistan',
   title: 'Fast Barcode & Offline Pharmacy POS Built for Peak Counter Rush Hours',
   description:

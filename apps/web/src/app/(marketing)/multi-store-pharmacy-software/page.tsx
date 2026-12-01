@@ -37,6 +37,7 @@ export const metadata: Metadata = {
 
 const config: CommercialLandingConfig = {
   path: pagePath,
+  preview: 'multi-store',
   eyebrow: 'Multi-Store Pharmacy Management Software',
   title: 'Run Every Pharmacy Branch from One Clear Owner Dashboard',
   description:

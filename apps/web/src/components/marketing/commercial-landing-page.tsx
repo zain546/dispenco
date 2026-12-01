@@ -17,6 +17,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { marketingConfig } from './config';
+import { LandingHeroPreview, type LandingPreviewKind } from './landing-previews';
 import { PublicPage } from './public-page';
 import { CtaButtons } from './shared';
 import { SpotlightCard, SpotlightGrid } from './spotlight-card';
@@ -46,6 +47,7 @@ export interface LandingRelatedLink {
 
 export interface CommercialLandingConfig {
   path: string;
+  preview: LandingPreviewKind;
   eyebrow: string;
   title: string;
   description: string;
@@ -166,6 +168,7 @@ export function CommercialLandingPage({ config }: { config: CommercialLandingCon
         title={config.title}
         description={config.description}
         actions={<CtaButtons />}
+        aside={<LandingHeroPreview kind={config.preview} />}
         compactHeader
       >
         <div className="space-y-14">

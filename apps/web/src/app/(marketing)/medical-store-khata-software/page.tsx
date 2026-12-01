@@ -37,6 +37,7 @@ export const metadata: Metadata = {
 
 const config: CommercialLandingConfig = {
   path: pagePath,
+  preview: 'khata',
   eyebrow: 'Medical Store Khata & Credit Software',
   title: 'Replace Paper Udhaar Registers with a Clear Digital Pharmacy Khata',
   description:
