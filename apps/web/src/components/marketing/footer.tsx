@@ -14,8 +14,18 @@ const columns = [
     ],
   },
   {
+    title: 'Solutions',
+    links: [
+      { label: 'Pharmacy POS Pakistan', href: '/pharmacy-pos-software-pakistan' },
+      { label: 'Expiry Tracking', href: '/medicine-expiry-tracking-software' },
+      { label: 'Medical Store Khata', href: '/medical-store-khata-software' },
+      { label: 'Multi-Store Software', href: '/multi-store-pharmacy-software' },
+    ],
+  },
+  {
     title: 'Company',
     links: [
+      { label: 'Blog', href: '/blog' },
       { label: 'Contact us', href: marketingConfig.contactHref },
       {
         label: 'Help & support',
@@ -56,7 +66,7 @@ export function Footer() {
               <ArrowUpRight className="marketing-arrow size-3 shrink-0" aria-hidden="true" />
             </a>
           </div>
-          <div className="grid grid-cols-3 gap-5">
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             {columns.map((column) => (
               <div key={column.title}>
                 <h2 className="mb-5 text-xs font-semibold">{column.title}</h2>
