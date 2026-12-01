@@ -10,7 +10,7 @@ import { marketingConfig } from '@/components/marketing/config';
 const pagePath = '/multi-store-pharmacy-software';
 const title = 'Multi-Store Pharmacy Management Software | Dispenco';
 const description =
-  'Manage multiple pharmacy branches from one dashboard in Pakistan. Track inter-store stock transfers (Main Store to Branch 02), role permissions, and real-time mobile profit/margin analytics.';
+  'Multi-store pharmacy management software in Pakistan. Track Main Store to Branch 02 stock transfers and live mobile profit margins in one view.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(marketingConfig.url),

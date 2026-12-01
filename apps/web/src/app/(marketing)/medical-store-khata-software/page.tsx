@@ -10,7 +10,7 @@ import { marketingConfig } from '@/components/marketing/config';
 const pagePath = '/medical-store-khata-software';
 const title = 'Medical Store Khata & Credit Software | Dispenco';
 const description =
-  'Replace paper credit notebooks with Dispenco digital Khata software for medical stores in Pakistan. Track customer partial payments, supplier balances, purchase invoices, and Safepay billing. PKR 1,500/mo.';
+  'Digital medical store Khata and credit software in Pakistan. Track customer partial payments, supplier balances, and Safepay PKR billing easily.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(marketingConfig.url),

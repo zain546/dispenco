@@ -10,7 +10,7 @@ import { marketingConfig } from '@/components/marketing/config';
 const pagePath = '/pharmacy-pos-software-pakistan';
 const title = 'Pharmacy POS Software in Pakistan | Dispenco';
 const description =
-  'Fast barcode pharmacy POS software in Pakistan with keyboard shortcuts (F2 search), typo-tolerant medicine search, thermal printing, and offline POS queuing. 30-day free trial, PKR 1,500/mo.';
+  'Pharmacy POS software in Pakistan with F2 search, typo-tolerant lookup, thermal printing, and offline queuing. 30-day free trial, PKR 1,500/mo.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(marketingConfig.url),

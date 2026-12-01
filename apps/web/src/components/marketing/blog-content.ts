@@ -47,7 +47,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'best-pharmacy-software-in-pakistan',
     title: 'Best Pharmacy & Medical Store Software in Pakistan (2026 Comparison)',
     description:
-      'Compare the best pharmacy and medical store software options in Pakistan for 2026: cloud + offline POS, FEFO batch expiry, digital Khata, and PKR 1,500/month pricing.',
+      'Compare the best pharmacy software in Pakistan for 2026: cloud + offline POS, FEFO batch expiry tracking, digital Khata, and PKR 1,500/mo pricing.',
     targetQuery: 'best pharmacy software in Pakistan',
     keywords: [
       'best pharmacy software in Pakistan',
@@ -147,7 +147,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'reduce-medicine-expiry-loss-fefo',
     title: 'How to Reduce Medicine Expiry Loss in Your Pharmacy Using FEFO Tracking',
     description:
-      'Learn how FEFO (First-Expired, First-Out) batch tracking, 13/45/90-day expiry watchlists, and supplier return workflows prevent dead-stock losses in Pakistani medical stores.',
+      'Learn how to reduce medicine expiry loss in your pharmacy using FEFO batch tracking, 13/45/90-day watchlists, and supplier return workflows.',
     targetQuery: 'how to reduce medicine expiry loss in pharmacy',
     keywords: [
       'how to reduce medicine expiry loss in pharmacy',
@@ -237,7 +237,7 @@ export const blogPosts: BlogPost[] = [
     title:
       'How Pakistani Medical Stores Replace Paper Khata Notebooks Without Losing Customer Trust',
     description:
-      'A practical guide for Pakistani medical stores moving from paper udhaar notebooks to a digital Khata ledger with credit limits, partial payments, supplier balances, and Safepay billing.',
+      'Learn how Pakistani medical stores manage digital Khata ledgers with credit limits, partial payments, supplier balances, and Safepay billing.',
     targetQuery: 'medical store khata management',
     keywords: [
       'medical store khata management',
@@ -325,7 +325,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'migrate-pharmacy-inventory-excel-to-pos',
     title: 'How to Move Your Pharmacy Stock from Excel to a POS System in Under 15 Minutes',
     description:
-      'Step-by-step guide for Pakistani pharmacy owners to clean medicine names, batch numbers, and expiry dates in Excel and import inventory into a POS via CSV in under 15 minutes.',
+      'Step-by-step guide to import pharmacy stock from Excel to a POS in 15 minutes—clean medicine names, batch numbers, and expiry dates via CSV.',
     targetQuery: 'import pharmacy stock from excel to pos',
     keywords: [
       'import pharmacy stock from excel to pos',

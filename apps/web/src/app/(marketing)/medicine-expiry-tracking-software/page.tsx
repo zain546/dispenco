@@ -10,7 +10,7 @@ import { marketingConfig } from '@/components/marketing/config';
 const pagePath = '/medicine-expiry-tracking-software';
 const title = 'Medicine Expiry Tracking Software (FEFO) | Dispenco';
 const description =
-  'Automated FEFO medicine expiry tracking software for pharmacies in Pakistan. Catch near-expiry batches at 13, 45, and 90 days, manage supplier returns, and stop dead-stock losses. PKR 1,500/mo.';
+  'Automated FEFO medicine expiry tracking software in Pakistan. Get 13, 45 & 90-day alerts, manage supplier returns, and stop dead-stock losses.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(marketingConfig.url),
