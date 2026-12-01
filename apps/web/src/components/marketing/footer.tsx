@@ -25,6 +25,7 @@ const columns = [
   {
     title: 'Company',
     links: [
+      { label: 'Blog', href: '/blog' },
       { label: 'Contact us', href: marketingConfig.contactHref },
       {
         label: 'Help & support',

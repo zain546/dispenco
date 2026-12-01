@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { blogPosts } from '@/components/marketing/blog-content';
 import { marketingConfig } from '@/components/marketing/config';
 import { supportArticles } from '@/components/marketing/support-content';
 
@@ -57,6 +58,12 @@ const CORE_ROUTES: Array<{
     priority: 0.9,
   },
   {
+    path: '/blog',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  },
+  {
     path: '/support',
     lastModified: '2026-11-30',
     changeFrequency: 'weekly',
@@ -92,6 +99,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
+  const blogEntries: MetadataRoute.Sitemap = blogPosts.map(({ slug, publishedAt }) => ({
+    url: `${marketingConfig.url}/blog/${slug}`,
+    lastModified: new Date(publishedAt),
+    changeFrequency: 'monthly',
+    priority: 0.7,
+  }));
+
   const supportEntries: MetadataRoute.Sitemap = supportArticles.map(({ slug }) => ({
     url: `${marketingConfig.url}/support/${slug}`,
     lastModified: new Date('2026-11-30'),
@@ -99,5 +113,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...supportEntries];
+  return [...staticEntries, ...blogEntries, ...supportEntries];
 }
