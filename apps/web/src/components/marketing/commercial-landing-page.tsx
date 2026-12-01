@@ -133,7 +133,7 @@ export function CommercialLandingPage({ config }: { config: CommercialLandingCon
       {
         '@type': 'ListItem',
         position: 2,
-        name: config.title,
+        name: config.eyebrow,
         item: canonicalUrl,
       },
     ],
@@ -169,6 +169,22 @@ export function CommercialLandingPage({ config }: { config: CommercialLandingCon
         description={config.description}
         actions={<CtaButtons />}
         aside={<LandingHeroPreview kind={config.preview} />}
+        breadcrumb={
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-6 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground md:mb-8"
+          >
+            <Link href="/" className="marketing-text-link rounded-sm py-0.5 hover:text-foreground">
+              Home
+            </Link>
+            <span aria-hidden="true" className="text-muted-foreground/50">
+              /
+            </span>
+            <span aria-current="page" className="font-medium text-foreground">
+              {config.eyebrow}
+            </span>
+          </nav>
+        }
         compactHeader
       >
         <div className="space-y-14">

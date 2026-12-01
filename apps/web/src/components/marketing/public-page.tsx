@@ -28,6 +28,7 @@ export function PublicPage({
   description,
   actions,
   aside,
+  breadcrumb,
   children,
   backHref = '/',
   backLabel = 'Back to home',
@@ -39,6 +40,7 @@ export function PublicPage({
   description: string;
   actions?: ReactNode;
   aside?: ReactNode;
+  breadcrumb?: ReactNode;
   children: ReactNode;
   backHref?: string;
   backLabel?: string;
@@ -54,16 +56,18 @@ export function PublicPage({
       )}
     >
       <div className={narrow ? 'mx-auto max-w-3xl' : 'mx-auto max-w-6xl'}>
-        <Link
-          href={backHref}
-          className={cn(
-            'marketing-text-link inline-flex items-center gap-2 rounded-md py-1 text-xs text-muted-foreground hover:text-foreground',
-            compactHeader ? 'mb-6 md:mb-8' : 'mb-12',
-          )}
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          {backLabel}
-        </Link>
+        {breadcrumb ?? (
+          <Link
+            href={backHref}
+            className={cn(
+              'marketing-text-link inline-flex items-center gap-2 rounded-md py-1 text-xs text-muted-foreground hover:text-foreground',
+              compactHeader ? 'mb-6 md:mb-8' : 'mb-12',
+            )}
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            {backLabel}
+          </Link>
+        )}
         <header
           className={cn(
             aside ? 'grid items-center gap-8 lg:grid-cols-12 lg:gap-10' : 'max-w-2xl',
