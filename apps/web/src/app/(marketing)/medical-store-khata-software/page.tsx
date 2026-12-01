@@ -5,17 +5,16 @@ import {
   CommercialLandingPage,
   type CommercialLandingConfig,
 } from '@/components/marketing/commercial-landing-page';
-import { marketingConfig } from '@/components/marketing/config';
+import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/medical-store-khata-software';
-const title = 'Medical Store Khata & Credit Software | Dispenco';
+const title = 'Medical Store Khata & Credit Software';
 const description =
   'Digital medical store Khata and credit software in Pakistan. Track customer partial payments, supplier balances, and Safepay PKR billing easily.';
+const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
-  metadataBase: new URL(marketingConfig.url),
-  title,
-  description,
+  ...baseMetadata,
   keywords: [
     'Medical Store Khata & Credit Software',
     'pharmacy khata software Pakistan',
@@ -23,16 +22,10 @@ export const metadata: Metadata = {
     'pharmacy supplier balance software',
     'digital khata for pharmacy',
   ],
-  alternates: { canonical: pagePath },
   openGraph: {
-    type: 'website',
+    ...baseMetadata.openGraph,
     locale: 'en_PK',
-    url: pagePath,
-    siteName: 'Dispenco',
-    title,
-    description,
   },
-  twitter: { card: 'summary_large_image', title, description },
 };
 
 const config: CommercialLandingConfig = {

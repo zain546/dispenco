@@ -5,17 +5,16 @@ import {
   CommercialLandingPage,
   type CommercialLandingConfig,
 } from '@/components/marketing/commercial-landing-page';
-import { marketingConfig } from '@/components/marketing/config';
+import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/multi-store-pharmacy-software';
-const title = 'Multi-Store Pharmacy Management Software | Dispenco';
+const title = 'Multi-Store Pharmacy Management Software';
 const description =
   'Multi-store pharmacy management software in Pakistan. Track Main Store to Branch 02 stock transfers and live mobile profit margins in one view.';
+const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
-  metadataBase: new URL(marketingConfig.url),
-  title,
-  description,
+  ...baseMetadata,
   keywords: [
     'Multi-Store Pharmacy Management Software',
     'pharmacy chain software Pakistan',
@@ -23,16 +22,10 @@ export const metadata: Metadata = {
     'multi branch medical store software',
     'pharmacy profit margin analytics',
   ],
-  alternates: { canonical: pagePath },
   openGraph: {
-    type: 'website',
+    ...baseMetadata.openGraph,
     locale: 'en_PK',
-    url: pagePath,
-    siteName: 'Dispenco',
-    title,
-    description,
   },
-  twitter: { card: 'summary_large_image', title, description },
 };
 
 const config: CommercialLandingConfig = {

@@ -5,17 +5,16 @@ import {
   CommercialLandingPage,
   type CommercialLandingConfig,
 } from '@/components/marketing/commercial-landing-page';
-import { marketingConfig } from '@/components/marketing/config';
+import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/medicine-expiry-tracking-software';
-const title = 'Medicine Expiry Tracking Software (FEFO) | Dispenco';
+const title = 'Medicine Expiry Tracking Software (FEFO)';
 const description =
   'Automated FEFO medicine expiry tracking software in Pakistan. Get 13, 45 & 90-day alerts, manage supplier returns, and stop dead-stock losses.';
+const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
-  metadataBase: new URL(marketingConfig.url),
-  title,
-  description,
+  ...baseMetadata,
   keywords: [
     'Medicine Expiry Tracking Software',
     'FEFO batch tracking pharmacy software',
@@ -23,16 +22,10 @@ export const metadata: Metadata = {
     'near expiry medicine alerts',
     'medical store batch management',
   ],
-  alternates: { canonical: pagePath },
   openGraph: {
-    type: 'website',
+    ...baseMetadata.openGraph,
     locale: 'en_PK',
-    url: pagePath,
-    siteName: 'Dispenco',
-    title,
-    description,
   },
-  twitter: { card: 'summary_large_image', title, description },
 };
 
 const config: CommercialLandingConfig = {

@@ -5,17 +5,16 @@ import {
   CommercialLandingPage,
   type CommercialLandingConfig,
 } from '@/components/marketing/commercial-landing-page';
-import { marketingConfig } from '@/components/marketing/config';
+import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/pharmacy-pos-software-pakistan';
-const title = 'Pharmacy POS Software in Pakistan | Dispenco';
+const title = 'Pharmacy POS Software in Pakistan';
 const description =
   'Pharmacy POS software in Pakistan with F2 search, typo-tolerant lookup, thermal printing, and offline queuing. 30-day free trial, PKR 1,500/mo.';
+const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
-  metadataBase: new URL(marketingConfig.url),
-  title,
-  description,
+  ...baseMetadata,
   keywords: [
     'Pharmacy POS Software in Pakistan',
     'medical store billing software Pakistan',
@@ -23,16 +22,10 @@ export const metadata: Metadata = {
     'barcode billing software for pharmacy',
     'thermal receipt printer pharmacy software',
   ],
-  alternates: { canonical: pagePath },
   openGraph: {
-    type: 'website',
+    ...baseMetadata.openGraph,
     locale: 'en_PK',
-    url: pagePath,
-    siteName: 'Dispenco',
-    title,
-    description,
   },
-  twitter: { card: 'summary_large_image', title, description },
 };
 
 const config: CommercialLandingConfig = {
