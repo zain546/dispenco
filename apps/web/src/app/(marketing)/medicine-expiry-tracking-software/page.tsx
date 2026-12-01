@@ -1,0 +1,169 @@
+import type { Metadata } from 'next';
+import { AlertTriangle, CalendarCheck, RotateCcw, ShieldCheck } from 'lucide-react';
+import { STARTER_PLAN } from '@dispenco/types';
+import {
+  CommercialLandingPage,
+  type CommercialLandingConfig,
+} from '@/components/marketing/commercial-landing-page';
+import { marketingConfig } from '@/components/marketing/config';
+
+const pagePath = '/medicine-expiry-tracking-software';
+const title = 'Medicine Expiry Tracking Software (FEFO) | Dispenco';
+const description =
+  'Automated FEFO medicine expiry tracking software for pharmacies in Pakistan. Catch near-expiry batches at 13, 45, and 90 days, manage supplier returns, and stop dead-stock losses. PKR 1,500/mo.';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(marketingConfig.url),
+  title,
+  description,
+  keywords: [
+    'Medicine Expiry Tracking Software',
+    'FEFO batch tracking pharmacy software',
+    'pharmacy dead stock software Pakistan',
+    'near expiry medicine alerts',
+    'medical store batch management',
+  ],
+  alternates: { canonical: pagePath },
+  openGraph: {
+    type: 'website',
+    locale: 'en_PK',
+    url: pagePath,
+    siteName: 'Dispenco',
+    title,
+    description,
+  },
+  twitter: { card: 'summary_large_image', title, description },
+};
+
+const config: CommercialLandingConfig = {
+  path: pagePath,
+  eyebrow: 'Medicine Expiry Tracking Software',
+  title: 'Stop Dead-Stock Losses with Automated FEFO Batch & Expiry Tracking',
+  description:
+    'Prioritize nearest-expiry batches automatically at the counter, watch 13-day, 45-day, and 90-day expiry windows, and recover value through timely supplier returns.',
+  quickAnswer:
+    'Dispenco is a medicine expiry tracking software built for Pakistani pharmacies using automated FEFO (First-Expired, First-Out) batch prioritization. At every sale, the POS selects the earliest-expiring batch first, flags near-expiry watchlists at 13, 45, and 90 days, and tracks distributor returns. Start with a 30-day free trial (PKR 0), then PKR 1,500/month.',
+  highlightsHeading: 'Complete Batch & Expiry Protection',
+  highlights: [
+    {
+      title: 'Automated FEFO Batch Dispensing',
+      description:
+        'Instead of manually checking strips on the shelf, Dispenco enforces First-Expired, First-Out at billing time so older valid batches leave your pharmacy before newer deliveries.',
+      icon: CalendarCheck,
+    },
+    {
+      title: '13-Day, 45-Day & 90-Day Watchlists',
+      description:
+        'Spot expiring medicines early with dedicated expiry risk watchlists—from urgent 13-day counter markdowns to 45-day and 90-day distributor return planning.',
+      icon: AlertTriangle,
+    },
+    {
+      title: 'Distributor & Supplier Return Tracking',
+      description:
+        'Log near-expiry stock returns back to pharmaceutical distributors before cut-off deadlines, keeping supplier balances and credit adjustments accurate.',
+      icon: RotateCcw,
+    },
+    {
+      title: 'Audited Dead-Stock Write-Offs',
+      description:
+        'When a batch cannot be returned, record audited expiry write-offs with clear cost attribution so inventory counts and net profit reports stay accurate.',
+      icon: ShieldCheck,
+    },
+  ],
+  comparisonHeading: 'Manual Shelf Checks vs. Dispenco FEFO Tracking',
+  comparisonSubtitle:
+    'Eliminate surprise expired cartons at the back of the rack with structured batch visibility.',
+  legacyColumnLabel: 'Manual Registers / Non-Batch Billing',
+  comparisonRows: [
+    {
+      criterion: 'Dispensing Order',
+      legacy: 'Staff grab whichever box is closest on the shelf',
+      dispenco: 'Automated FEFO prioritization selects nearest-expiry valid batch',
+    },
+    {
+      criterion: 'Near-Expiry Visibility',
+      legacy: 'Discovered only during annual physical stock counts',
+      dispenco: 'Live watchlists highlighting 13-day, 45-day, and 90-day expiry windows',
+    },
+    {
+      criterion: 'Distributor Returns',
+      legacy: 'Missed distributor return deadlines and lost credit',
+      dispenco: 'Early return tracking linked directly to supplier ledger balances',
+    },
+    {
+      criterion: 'Batch Cost & Import',
+      legacy: 'Flat average pricing; tedious manual batch entry',
+      dispenco: `Batch-level purchase cost + Excel/CSV import · 30-day free trial, PKR 1,500/mo`,
+    },
+  ],
+  benefitsHeading: 'Protect Margins Across Every Shelf & Rack',
+  benefits: [
+    {
+      title: 'Zero Expired Medicine Sold',
+      description:
+        'Separate expired stock from sellable inventory so counter staff never accidentally dispense an expired strip or syrup.',
+    },
+    {
+      title: 'Batch-Level Margin Accuracy',
+      description:
+        'Distributor prices change frequently in Pakistan—Dispenco tracks exact purchase cost per batch for true gross profit analytics.',
+    },
+    {
+      title: 'Import Batches via Excel/CSV',
+      description:
+        'Upload your existing medicine catalog with batch numbers, expiry dates, and rack locations in minutes.',
+    },
+  ],
+  faqs: [
+    {
+      question: 'How does FEFO (First-Expired, First-Out) work at the POS counter?',
+      answer:
+        'When a cashier scans or selects a medicine, Dispenco automatically prioritizes the active batch with the earliest expiry date so older stock is sold first without slowing down billing.',
+    },
+    {
+      question: 'How early does Dispenco warn me about expiring medicines?',
+      answer:
+        'Dispenco organizes near-expiry batches into clear watchlists—including urgent 13-day alerts, 45-day and 90-day windows, and broader 180-day risk tracking—plus depletion estimates.',
+    },
+    {
+      question: 'Can I track medicines returned to pharmaceutical suppliers?',
+      answer:
+        'Yes. You can log returns against suppliers and purchase orders so your inventory levels and supplier payable balances update together automatically.',
+    },
+    {
+      question: 'What is the pricing and can I test with my real stock list?',
+      answer:
+        'You get a 30-day free trial (PKR 0 for the first month, no card required), followed by PKR 1,500/month on the Starter plan. You can import your stock and batches via Excel/CSV right away.',
+    },
+  ],
+  relatedLinks: [
+    {
+      title: 'Pharmacy POS Software in Pakistan',
+      description: 'Pair FEFO batches with F2 rapid search, thermal receipts, and offline POS queuing.',
+      href: '/pharmacy-pos-software-pakistan',
+    },
+    {
+      title: 'Medical Store Khata Software',
+      description: 'Track customer credit, partial repayments, and supplier balances cleanly.',
+      href: '/medical-store-khata-software',
+    },
+    {
+      title: 'Multi-Store Pharmacy Software',
+      description: 'Transfer slow-moving batches between branches before they expire.',
+      href: '/multi-store-pharmacy-software',
+    },
+  ],
+  ctaTitle: 'Stop losing profit to expired stock',
+  ctaDescription: `Start your ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr}) and import your batch catalog via Excel/CSV—then PKR 1,500/month.`,
+  schemaFeatures: [
+    'Automated FEFO batch prioritization',
+    'Near-expiry watchlists (13-day, 45-day, 90-day, and 180-day risk alerts)',
+    'Supplier return tracking and balance adjustments',
+    'Audited expired stock write-offs',
+    'Excel and CSV batch catalog import',
+  ],
+};
+
+export default function MedicineExpiryTrackingSoftwarePage() {
+  return <CommercialLandingPage config={config} />;
+}

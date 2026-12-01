@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { marketingConfig } from './config';
 
 export function publicPageMetadata(title: string, description: string, path: string): Metadata {
@@ -25,34 +26,44 @@ export function PublicPage({
   eyebrow,
   title,
   description,
+  actions,
   children,
   backHref = '/',
   backLabel = 'Back to home',
   narrow = false,
+  compactHeader = false,
 }: {
   eyebrow: string;
   title: string;
   description: string;
+  actions?: ReactNode;
   children: ReactNode;
   backHref?: string;
   backLabel?: string;
   narrow?: boolean;
+  compactHeader?: boolean;
 }) {
   return (
     <section
       aria-labelledby="public-page-title"
-      className="px-5 pt-10 pb-20 sm:px-8 md:pt-14 md:pb-28"
+      className={cn(
+        'px-5 sm:px-8',
+        compactHeader ? 'pt-7 pb-16 md:pt-10 md:pb-24' : 'pt-10 pb-20 md:pt-14 md:pb-28',
+      )}
     >
       <div className={narrow ? 'mx-auto max-w-3xl' : 'mx-auto max-w-6xl'}>
         <Link
           href={backHref}
-          className="marketing-text-link mb-12 inline-flex items-center gap-2 rounded-md py-1 text-xs text-muted-foreground hover:text-foreground"
+          className={cn(
+            'marketing-text-link inline-flex items-center gap-2 rounded-md py-1 text-xs text-muted-foreground hover:text-foreground',
+            compactHeader ? 'mb-6 md:mb-8' : 'mb-12',
+          )}
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           {backLabel}
         </Link>
-        <header className="mb-12 max-w-2xl">
-          <p className="marketing-eyebrow mb-4 text-overline text-primary dark:text-primary-foreground">
+        <header className={cn('max-w-2xl', compactHeader ? 'mb-8 md:mb-9' : 'mb-12')}>
+          <p className="marketing-eyebrow mb-3 text-overline text-primary dark:text-primary-foreground">
             {eyebrow}
           </p>
           <h1
@@ -61,9 +72,10 @@ export function PublicPage({
           >
             {title}
           </h1>
-          <p className="mt-5 text-base leading-7 text-pretty text-muted-foreground md:text-lg">
+          <p className="mt-4 text-base leading-7 text-pretty text-muted-foreground md:text-lg">
             {description}
           </p>
+          {actions && <div className="mt-6">{actions}</div>}
         </header>
         {children}
       </div>

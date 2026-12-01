@@ -15,6 +15,30 @@ const CORE_ROUTES: Array<{
     priority: 1.0,
   },
   {
+    path: '/pharmacy-pos-software-pakistan',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.9,
+  },
+  {
+    path: '/medicine-expiry-tracking-software',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.9,
+  },
+  {
+    path: '/medical-store-khata-software',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.9,
+  },
+  {
+    path: '/multi-store-pharmacy-software',
+    lastModified: '2026-11-30',
+    changeFrequency: 'weekly',
+    priority: 0.9,
+  },
+  {
     path: '/features/pharmacy-pos-billing',
     lastModified: '2026-11-30',
     changeFrequency: 'weekly',
