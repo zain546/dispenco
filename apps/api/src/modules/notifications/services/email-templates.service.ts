@@ -116,8 +116,9 @@ export class EmailTemplatesService {
 
   /** Shared shell: logo header, WhatsApp support pill, content card and quiet footer. */
   wrapTemplate(options: BaseEmailTemplateOptions): string {
+    const preheaderPadding = '&#8199;&#65279;&#847; '.repeat(30);
     const preheader = options.preheader
-      ? `<div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: ${color.canvas}; opacity: 0;">${options.preheader}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>`
+      ? `<div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: ${color.canvas}; opacity: 0;">${options.preheader}${preheaderPadding}</div>`
       : '';
 
     return `<!DOCTYPE html>
@@ -295,14 +296,17 @@ export class EmailTemplatesService {
       </table>`;
 
     const html = this.wrapTemplate({
-      preheader: `We received ${amount} for ${options.storeName}. Thank you.`,
-      heading: 'Payment received',
-      intro: `Thank you, ${escapeHtml(options.ownerName)}. Your Dispenco subscription has been renewed, and your store keeps running without interruption.`,
+      preheader: `Your subscription for ${escapeHtml(options.storeName)} is active for ${escapeHtml(options.billingPeriod)}. Invoice ${escapeHtml(options.invoiceNumber)} (${amount}).`,
+      heading: 'Subscription renewed',
+      intro: `Hi ${escapeHtml(options.ownerName)}, your Dispenco subscription for ${escapeHtml(options.storeName)} has been renewed. Your store remains active with full access.`,
       detailsHtml,
       ctaText: 'View billing',
-      ctaUrl: options.receiptUrl || `${this.siteUrl}/settings`,
+      ctaUrl: options.receiptUrl || `${this.siteUrl}/settings?tab=billing`,
     });
 
-    return { subject: `Receipt for ${amount} — Dispenco invoice ${options.invoiceNumber}`, html };
+    return {
+      subject: `Your Dispenco subscription is renewed — Invoice ${options.invoiceNumber}`,
+      html,
+    };
   }
 }

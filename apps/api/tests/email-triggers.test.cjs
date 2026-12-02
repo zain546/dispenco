@@ -70,11 +70,15 @@ describe('Transactional Email Triggers', () => {
           tenantId: 'tenant-1',
           invoiceNumber: 'INV-2026-100001',
           amountMinor: 150000,
+          status: 'PENDING',
           periodStart,
           periodEnd,
+          subscription: { plan: { intervalDays: 30 } },
         }),
         update: async () => ({}),
+        updateMany: async () => ({ count: 1 }),
       },
+      $transaction: async (cb) => cb(prisma),
       user: {
         findFirst: async () => ({
           email: 'owner@pharmacy.pk',
@@ -92,7 +96,11 @@ describe('Transactional Email Triggers', () => {
       },
     };
 
-    const safepay = new SafepayService(new ConfigService({}), prisma, subscriptionService, notifications);
+    const cache = {
+      invalidateTenantConfig: async () => {},
+    };
+
+    const safepay = new SafepayService(new ConfigService({}), prisma, cache, subscriptionService, notifications);
     const res = await safepay.handleWebhook('{}', undefined, {
       event: 'payment.completed',
       data: { tracker: 'track-1', reference: 'ref-1' },
