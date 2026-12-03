@@ -1,8 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { suppliersApi, SupplierData, CreateSupplierInput } from '../services/suppliers-api';
+import { SupplierData, CreateSupplierInput } from '../services/suppliers-api';
+import {
+  useSuppliers,
+  useCreateSupplier,
+  useUpdateSupplier,
+  useDeleteSupplier,
+} from '../hooks/use-suppliers-queries';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -64,9 +71,8 @@ import { getErrorMessage } from '@/lib/errors';
 
 export function SuppliersManager() {
   const router = useRouter();
-  const [suppliers, setSuppliers] = useState<SupplierData[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 200);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'fast_lead'>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -74,7 +80,6 @@ export function SuppliersManager() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierData | null>(null);
   const [deletingSupplier, setDeletingSupplier] = useState<SupplierData | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState<CreateSupplierInput>({
@@ -86,26 +91,16 @@ export function SuppliersManager() {
     isActive: true,
   });
 
-  const fetchSuppliers = async (query?: string) => {
-    try {
-      setLoading(true);
-      const res = await suppliersApi.getSuppliers(query);
-      if (res.success) {
-        setSuppliers(res.data || []);
-      }
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'Failed to load suppliers directory'));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: suppliersRes, isLoading: loading } = useSuppliers(debouncedSearch);
+  const createSupplierMutation = useCreateSupplier();
+  const updateSupplierMutation = useUpdateSupplier();
+  const deleteSupplierMutation = useDeleteSupplier();
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchSuppliers(search);
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const suppliers: SupplierData[] = useMemo(() => suppliersRes?.data || [], [suppliersRes]);
+  const submitting =
+    createSupplierMutation.isPending ||
+    updateSupplierMutation.isPending ||
+    deleteSupplierMutation.isPending;
 
   // Executive KPI summary calculations
   const summary = useMemo(() => {
@@ -186,36 +181,28 @@ export function SuppliersManager() {
       return;
     }
 
-    setSubmitting(true);
     try {
       if (editingSupplier) {
-        await suppliersApi.updateSupplier(editingSupplier.id, formData);
+        await updateSupplierMutation.mutateAsync({ id: editingSupplier.id, payload: formData });
         toast.success(`Supplier "${formData.name}" updated successfully`);
       } else {
-        await suppliersApi.createSupplier(formData);
+        await createSupplierMutation.mutateAsync(formData);
         toast.success(`Supplier "${formData.name}" created successfully`);
       }
       setIsAddModalOpen(false);
-      fetchSuppliers(search);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, 'Failed to save supplier details'));
-    } finally {
-      setSubmitting(false);
     }
   };
 
   const handleDeleteSupplier = async () => {
     if (!deletingSupplier) return;
-    setSubmitting(true);
     try {
-      await suppliersApi.deleteSupplier(deletingSupplier.id);
+      await deleteSupplierMutation.mutateAsync(deletingSupplier.id);
       toast.success(`Supplier "${deletingSupplier.name}" deleted successfully`);
       setDeletingSupplier(null);
-      fetchSuppliers(search);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, 'Failed to delete supplier'));
-    } finally {
-      setSubmitting(false);
     }
   };
 
