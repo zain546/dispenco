@@ -314,14 +314,34 @@ export function ReportsView() {
   const toLocalDateStr = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  const calculateDateRange = (selectedPreset: PresetRange) => {
-    const end = new Date();
-    const start = new Date();
+  const [localDayKey, setLocalDayKey] = useState<string>(() => toLocalDateStr(new Date()));
+
+  useEffect(() => {
+    const syncLocalDay = () => {
+      const nextDay = toLocalDateStr(new Date());
+      setLocalDayKey((prev) => (prev === nextDay ? prev : nextDay));
+    };
+
+    const interval = window.setInterval(syncLocalDay, 60_000);
+    window.addEventListener('focus', syncLocalDay);
+    document.addEventListener('visibilitychange', syncLocalDay);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', syncLocalDay);
+      document.removeEventListener('visibilitychange', syncLocalDay);
+    };
+  }, []);
+
+  const calculateDateRange = (selectedPreset: PresetRange, dayKey: string = localDayKey) => {
+    const [year, month, day] = dayKey.split('-').map(Number);
+    const end = new Date(year, (month || 1) - 1, day || 1);
+    const start = new Date(year, (month || 1) - 1, day || 1);
 
     if (selectedPreset === 'today') {
       start.setHours(0, 0, 0, 0);
     } else if (selectedPreset === 'yesterday') {
-      const yesterday = new Date();
+      const yesterday = new Date(year, (month || 1) - 1, day || 1);
       yesterday.setDate(yesterday.getDate() - 1);
       return {
         startStr: toLocalDateStr(yesterday),
@@ -362,7 +382,7 @@ export function ReportsView() {
   const reportParams = useMemo<GetSalesReportParams>(() => {
     const params: GetSalesReportParams = { groupBy };
     if (preset !== 'custom') {
-      const { startStr, endStr } = calculateDateRange(preset);
+      const { startStr, endStr } = calculateDateRange(preset, localDayKey);
       params.startDate = startStr;
       params.endDate = endStr;
     } else {
@@ -373,7 +393,7 @@ export function ReportsView() {
       params.storeId = activeStoreId;
     }
     return params;
-  }, [groupBy, preset, appliedCustomDates, isAllStores, activeStoreId]);
+  }, [groupBy, preset, appliedCustomDates, isAllStores, activeStoreId, localDayKey]);
 
   const {
     data: salesReportRes,
@@ -416,6 +436,10 @@ export function ReportsView() {
   }, [orgError]);
 
   const fetchReport = async () => {
+    const nextDay = toLocalDateStr(new Date());
+    if (nextDay !== localDayKey) {
+      setLocalDayKey(nextDay);
+    }
     await Promise.all([
       refetchSalesReport(),
       isAllStores ? refetchOrgOverview() : Promise.resolve(),
@@ -444,10 +468,10 @@ export function ReportsView() {
     if (!reportData) return null;
     const range =
       preset !== 'custom'
-        ? calculateDateRange(preset)
+        ? calculateDateRange(preset, localDayKey)
         : {
-            startStr: startDate || reportData.summary.dateRange.startDate.split('T')[0],
-            endStr: endDate || reportData.summary.dateRange.endDate.split('T')[0],
+            startStr: appliedCustomDates.startDate || startDate || reportData.summary.dateRange.startDate.split('T')[0],
+            endStr: appliedCustomDates.endDate || endDate || reportData.summary.dateRange.endDate.split('T')[0],
           };
 
     return {
