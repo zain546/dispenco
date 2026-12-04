@@ -45,7 +45,12 @@ export const productFormSchema = z.object({
   barcode: z.string().optional(),
   taxCode: z.string().optional(),
   isControlledSubstance: z.boolean(),
-  lowStockThreshold: z.number().min(0, 'Low stock alert threshold cannot be negative'),
+  lowStockThreshold: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? undefined : Number(v)),
+    z
+      .number({ message: 'Please enter a valid low stock alert threshold' })
+      .min(0, 'Low stock alert threshold cannot be negative'),
+  ),
 
   // Mandatory Initial Stock & Pricing Fields
   initialStockQuantity: optionalNumber(0, 'Stock quantity cannot be negative'),

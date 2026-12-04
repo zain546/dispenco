@@ -852,11 +852,14 @@ export function ProductForm({
                 {!isMultiUnitPackage &&
                   selectedCategory === 'TABLET_CAPSULE' &&
                   Number(watch('sellPrice') || 0) >= 100 && (
-                    <div className="col-span-1 sm:col-span-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
-                      <strong>Check unit vs. pack pricing:</strong> Base unit is set to{' '}
-                      <strong>{selectedUnit}</strong> (1 single tablet/capsule). Make sure Purchase &amp; Retail
-                      prices above are for <strong>1 single piece</strong> — or change Base Unit to{' '}
-                      <strong>Box / Strip</strong> if you are entering full-pack prices.
+                    <div className="col-span-1 sm:col-span-2 flex items-start gap-2.5 rounded-xl border border-border/80 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                      <Info className="size-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                      <p className="leading-relaxed">
+                        <strong className="text-foreground font-semibold">Unit pricing note:</strong>{' '}
+                        Package Unit is set to <strong className="text-foreground">{selectedUnit}</strong> (1 tablet/capsule).
+                        Confirm the Purchase &amp; Retail prices above are per piece, or switch Package Unit to{' '}
+                        <strong className="text-foreground">Box / Strip</strong> for full-pack pricing.
+                      </p>
                     </div>
                   )}
 
@@ -1232,7 +1235,7 @@ export function ProductForm({
                 placeholder="10"
                 onKeyDown={preventNegativeKeyDown}
                 autoComplete="off"
-                {...register('lowStockThreshold')}
+                {...register('lowStockThreshold', { valueAsNumber: true })}
               />
               {errors.lowStockThreshold && (
                 <p className="text-xs text-destructive">{errors.lowStockThreshold.message}</p>
