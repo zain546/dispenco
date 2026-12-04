@@ -1,50 +1,59 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Users, Shield, RefreshCw } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { getErrorMessage } from '@/lib/errors';
+import { queryKeys } from '@/lib/query-keys';
 import {
-  rolesApi,
-  RoleItem,
-  StaffUserItem,
-  PermissionsResponse,
-} from '../services/roles-api';
+  useRoles,
+  useStaffUsers,
+  usePermissionsCatalog,
+} from '../hooks/use-roles-queries';
 import { TeamMembersList } from './team-members-list';
 import { RolesList } from './roles-list';
 
 export function RolesPermissionsView() {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'team' | 'roles'>('team');
-  const [roles, setRoles] = useState<RoleItem[]>([]);
-  const [users, setUsers] = useState<StaffUserItem[]>([]);
-  const [permissionsData, setPermissionsData] = useState<PermissionsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
 
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [rolesRes, usersRes, permsRes] = await Promise.all([
-        rolesApi.getRoles(),
-        rolesApi.getUsers(),
-        rolesApi.getPermissions(),
-      ]);
-      setRoles(rolesRes);
-      setUsers(usersRes);
-      setPermissionsData(permsRes);
-    } catch (err) {
-      toast.error('Failed to load team and role data', {
-        description: getErrorMessage(err),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const {
+    data: roles = [],
+    isLoading: isRolesLoading,
+    isFetching: isRolesFetching,
+    error: rolesError,
+  } = useRoles();
+  const {
+    data: users = [],
+    isLoading: isUsersLoading,
+    isFetching: isUsersFetching,
+    error: usersError,
+  } = useStaffUsers();
+  const {
+    data: permissionsData = null,
+    isLoading: isPermsLoading,
+    isFetching: isPermsFetching,
+    error: permsError,
+  } = usePermissionsCatalog();
+
+  const isLoading = isRolesLoading || isUsersLoading || isPermsLoading;
+  const isFetching = isRolesFetching || isUsersFetching || isPermsFetching;
+  const loadError = rolesError || usersError || permsError;
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (loadError) {
+      toast.error('Failed to load team and role data', {
+        description: getErrorMessage(loadError),
+      });
+    }
+  }, [loadError]);
+
+  const fetchData = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.roles.all });
+  }, [queryClient]);
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -83,11 +92,11 @@ export function RolesPermissionsView() {
             variant="outline"
             size="sm"
             onClick={fetchData}
-            disabled={isLoading}
+            disabled={isFetching}
             className="h-8.5 px-2.5 sm:px-3 gap-1.5 text-xs shadow-2xs font-semibold cursor-pointer shrink-0"
             title="Refresh team data"
           >
-            <RefreshCw className={`size-3 text-primary shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`size-3 text-primary shrink-0 ${isFetching ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
           </Button>
         </div>

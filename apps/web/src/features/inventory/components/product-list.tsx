@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
+import { useProducts } from '../hooks/use-inventory-queries';
 import { toast } from 'sonner';
 import {
   Package,
@@ -160,11 +162,13 @@ function ProductTableRow({
   onDelete,
   onViewBatches,
   onTogglePriority,
+  isPriorityDisabled,
 }: {
   product: ProductData;
   onDelete: (product: ProductData) => void;
   onViewBatches: (product: ProductData) => void;
   onTogglePriority: (product: ProductData) => void;
+  isPriorityDisabled?: boolean;
 }) {
   const totalStock = product.totalStock ?? 0;
   const iconConfig = getMedicineIconConfig(product.category, product.name, product.unit);
@@ -284,6 +288,7 @@ function ProductTableRow({
             variant="ghost"
             size="icon"
             onClick={() => onTogglePriority(product)}
+            disabled={isPriorityDisabled}
             className={`size-8 ${isPriority ? 'text-warning hover:text-warning/80' : 'text-muted-foreground/60 hover:text-warning'}`}
             title={isPriority ? 'Remove Top Seller Priority' : 'Mark as Top Seller Priority'}
             aria-label={isPriority ? 'Remove Top Seller Priority' : 'Mark as Top Seller Priority'}
@@ -331,11 +336,13 @@ function ProductCardItem({
   onDelete,
   onViewBatches,
   onTogglePriority,
+  isPriorityDisabled,
 }: {
   product: ProductData;
   onDelete: (product: ProductData) => void;
   onViewBatches: (product: ProductData) => void;
   onTogglePriority: (product: ProductData) => void;
+  isPriorityDisabled?: boolean;
 }) {
   const totalStock = product.totalStock ?? 0;
   const iconConfig = getMedicineIconConfig(product.category, product.name, product.unit);
@@ -377,7 +384,11 @@ function ProductCardItem({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onClick={() => onTogglePriority(product)} className="gap-2 cursor-pointer">
+              <DropdownMenuItem
+                onClick={() => onTogglePriority(product)}
+                disabled={isPriorityDisabled}
+                className="gap-2 cursor-pointer"
+              >
                 <Star className={`size-3.5 ${isPriority ? 'fill-warning text-warning' : 'text-muted-foreground'}`} />
                 <span>{isPriority ? 'Remove Top Seller' : 'Mark as Top Seller'}</span>
               </DropdownMenuItem>
@@ -483,9 +494,6 @@ interface ProductListProps {
 export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: ProductListProps = {}) {
   const { activeStoreId, isAllStores, isStoreReady } = useStore();
   const queryClient = useQueryClient();
-  const [products, setProducts] = useState<ProductData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Filters & Pagination State
   const [search, setSearch] = useState('');
@@ -494,12 +502,6 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
   const [selectedStockStatus, setSelectedStockStatus] = useState<string>(defaultStockStatus);
   const [page, setPage] = useState(1);
   const [limit] = useState(10);
-  const [meta, setMeta] = useState({
-    total: 0,
-    totalPages: 1,
-    hasNextPage: false,
-    hasPrevPage: false,
-  });
 
   // Deactivation Dialog State
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -524,67 +526,61 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Fetch products
-  const fetchProducts = useCallback(async (isSilent = false) => {
-    if (!isSilent) {
-      setIsLoading(true);
-    }
-    setError(null);
-    try {
-      const res = await productsApi.getProducts({
-        page,
-        limit,
-        search: debouncedSearch.trim() || undefined,
-        category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
-        stockStatus: selectedStockStatus !== 'ALL' ? selectedStockStatus : undefined,
-        storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
-      });
+  const storeId = (!isAllStores && activeStoreId) ? activeStoreId : undefined;
+  const queryParams = {
+    page,
+    limit,
+    search: debouncedSearch.trim() || undefined,
+    category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
+    stockStatus: selectedStockStatus !== 'ALL' ? selectedStockStatus : undefined,
+    storeId,
+  };
+  const { storeId: _storeId, ...filterParams } = queryParams;
+  const currentQueryKey = queryKeys.inventory.products(storeId, filterParams);
 
-      setProducts(res.data || []);
-      setMeta({
-        total: res.meta?.total || 0,
-        totalPages: res.meta?.totalPages || 1,
-        hasNextPage: res.meta?.hasNextPage || false,
-        hasPrevPage: res.meta?.hasPrevPage || false,
-      });
-    } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Failed to load products';
-      setError(msg);
-      toast.error(msg);
-    } finally {
-      if (!isSilent) {
-        setIsLoading(false);
-      }
-    }
-  }, [page, limit, debouncedSearch, selectedCategory, selectedStockStatus, activeStoreId, isAllStores]);
+  const {
+    data: productsRes,
+    isLoading,
+    isFetching,
+    isPlaceholderData,
+    error: queryError,
+    refetch: fetchProducts,
+  } = useProducts(queryParams, { enabled: isStoreReady });
 
-  useEffect(() => {
-    if (!isStoreReady) return;
-    fetchProducts();
-  }, [fetchProducts, isStoreReady]);
+  const products: ProductData[] = productsRes?.data || [];
+  const meta = {
+    total: productsRes?.meta?.total || 0,
+    totalPages: productsRes?.meta?.totalPages || 1,
+    hasNextPage: productsRes?.meta?.hasNextPage || false,
+    hasPrevPage: productsRes?.meta?.hasPrevPage || false,
+  };
+  const showLoading = !isStoreReady || isLoading;
+  const error = queryError ? getErrorMessage(queryError, 'Failed to load products') : null;
 
   const handleTogglePriority = async (product: ProductData) => {
+    if (isPlaceholderData) return;
     const currentPriority = Boolean((product.attributes as Record<string, unknown>)?.isPriority);
     const newPriority = !currentPriority;
 
-    // 1. Optimistic Local State Update (Instant UI feedback, zero layout shifts)
-    setProducts((prevProducts) =>
-      prevProducts.map((p) => {
-        if (p.id === product.id) {
-          const currentAttrs = (p.attributes as Record<string, unknown>) || {};
-          return {
-            ...p,
-            attributes: {
-              ...currentAttrs,
-              isPriority: newPriority,
-            },
-          };
-        }
-        return p;
-      })
-    );
+    await queryClient.cancelQueries({ queryKey: currentQueryKey });
+
+    queryClient.setQueryData(currentQueryKey, (old: any) => {
+      if (!old?.data) return old;
+      return {
+        ...old,
+        data: old.data.map((p: ProductData) =>
+          p.id === product.id
+            ? {
+                ...p,
+                attributes: {
+                  ...((p.attributes as Record<string, unknown>) || {}),
+                  isPriority: newPriority,
+                },
+              }
+            : p
+        ),
+      };
+    });
 
     try {
       await productsApi.updateProduct(product.id, { isPriority: newPriority });
@@ -593,26 +589,26 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
           ? `Marked "${product.name}" as Top Seller`
           : `Removed Top Seller status from "${product.name}"`
       );
-      // Silent background refresh to keep state perfectly in sync without layout shifts
-      fetchProducts(true);
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
     } catch {
-      // Revert optimistic update on error
-      setProducts((prevProducts) =>
-        prevProducts.map((p) => {
-          if (p.id === product.id) {
-            const currentAttrs = (p.attributes as Record<string, unknown>) || {};
+      queryClient.setQueryData(currentQueryKey, (old: any) => {
+        if (!old?.data) return old;
+        return {
+          ...old,
+          data: old.data.map((p: ProductData) => {
+            if (p.id !== product.id) return p;
+            const latestPriority = Boolean((p.attributes as Record<string, unknown>)?.isPriority);
+            if (latestPriority !== newPriority) return p;
             return {
               ...p,
               attributes: {
-                ...currentAttrs,
+                ...((p.attributes as Record<string, unknown>) || {}),
                 isPriority: currentPriority,
               },
             };
-          }
-          return p;
-        })
-      );
+          }),
+        };
+      });
       toast.error('Failed to update top seller status');
     }
   };
@@ -631,7 +627,6 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
       toast.success(`Medicine "${deletingProduct.name}" deactivated.`);
       setDeleteDialogOpen(false);
       setDeletingProduct(null);
-      fetchProducts();
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, 'Failed to deactivate product'));
@@ -659,11 +654,11 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
               variant="outline"
               size="sm"
               onClick={() => fetchProducts()}
-              disabled={isLoading}
+              disabled={!isStoreReady || isFetching}
               className="h-9 px-3 gap-1.5"
               title="Refresh inventory list"
             >
-              <RefreshCw className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`size-4 ${isFetching ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
             <Button
@@ -769,7 +764,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
       )}
 
       {/* Loading Skeleton / Data Table */}
-      {isLoading ? (
+      {showLoading ? (
         <div className="rounded-lg border border-border bg-card p-4">
           <TableSkeleton columns={6} rows={8} />
         </div>
@@ -816,6 +811,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
                       onDelete={confirmDelete}
                       onViewBatches={handleViewBatches}
                       onTogglePriority={handleTogglePriority}
+                      isPriorityDisabled={isPlaceholderData}
                     />
                   ))}
                 </tbody>
@@ -832,6 +828,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
                 onDelete={confirmDelete}
                 onViewBatches={handleViewBatches}
                 onTogglePriority={handleTogglePriority}
+                isPriorityDisabled={isPlaceholderData}
               />
             ))}
           </div>

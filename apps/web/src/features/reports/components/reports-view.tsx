@@ -3,12 +3,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import {
-  reportsApi,
-  SalesReportResponse,
   GetSalesReportParams,
-  OrgOverviewResponse,
 } from '../services/reports-api';
+import { useSalesReport, useOrgOverview } from '../hooks/use-reports-queries';
 import {
   downloadSalesReportPdf,
   shareSalesReportOnWhatsApp,
@@ -177,6 +176,7 @@ function WhatsAppIcon({ className = 'size-3.5 shrink-0' }: { className?: string 
 }
 
 export function ReportsView() {
+  const queryClient = useQueryClient();
   const { activeStoreId, activeStore, isAllStores, setActiveStoreId, isStoreReady } = useStore();
   const { user } = useAuth();
   const { isPrivacyMode } = usePrivacyMode();
@@ -184,10 +184,7 @@ export function ReportsView() {
   const [groupBy, setGroupBy] = useState<'day' | 'week' | 'month'>('day');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
-  const [loading, setLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [reportData, setReportData] = useState<SalesReportResponse['data'] | null>(null);
-  const [orgOverviewData, setOrgOverviewData] = useState<OrgOverviewResponse['data'] | null>(null);
+  const [appliedCustomDates, setAppliedCustomDates] = useState<{ startDate?: string; endDate?: string }>({});
   const [activeTab, setActiveTab] = useState<'quantity' | 'revenue'>('revenue');
   const [chartType, setChartType] = useState<'area' | 'bar'>('area');
   const [currentView, setCurrentView] = useState<'charts' | 'copilot' | 'audit' | 'integrity'>('charts');
@@ -317,14 +314,34 @@ export function ReportsView() {
   const toLocalDateStr = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  const calculateDateRange = (selectedPreset: PresetRange) => {
-    const end = new Date();
-    const start = new Date();
+  const [localDayKey, setLocalDayKey] = useState<string>(() => toLocalDateStr(new Date()));
+
+  useEffect(() => {
+    const syncLocalDay = () => {
+      const nextDay = toLocalDateStr(new Date());
+      setLocalDayKey((prev) => (prev === nextDay ? prev : nextDay));
+    };
+
+    const interval = window.setInterval(syncLocalDay, 60_000);
+    window.addEventListener('focus', syncLocalDay);
+    document.addEventListener('visibilitychange', syncLocalDay);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', syncLocalDay);
+      document.removeEventListener('visibilitychange', syncLocalDay);
+    };
+  }, []);
+
+  const calculateDateRange = (selectedPreset: PresetRange, dayKey: string = localDayKey) => {
+    const [year, month, day] = dayKey.split('-').map(Number);
+    const end = new Date(year, (month || 1) - 1, day || 1);
+    const start = new Date(year, (month || 1) - 1, day || 1);
 
     if (selectedPreset === 'today') {
       start.setHours(0, 0, 0, 0);
     } else if (selectedPreset === 'yesterday') {
-      const yesterday = new Date();
+      const yesterday = new Date(year, (month || 1) - 1, day || 1);
       yesterday.setDate(yesterday.getDate() - 1);
       return {
         startStr: toLocalDateStr(yesterday),
@@ -362,110 +379,106 @@ export function ReportsView() {
     }
   };
 
-  const reportReqVersionRef = useRef(0);
-
-  const fetchReport = async (options?: { silent?: boolean; background?: boolean }) => {
-    const reqVersion = ++reportReqVersionRef.current;
-    const isBackground = Boolean((options?.silent || options?.background) && reportData);
-    const suppressErrors = Boolean(options?.silent && reportData);
-    try {
-      if (isBackground) {
-        setIsRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      const params: GetSalesReportParams = { groupBy };
-
-      if (preset !== 'custom') {
-        const { startStr, endStr } = calculateDateRange(preset);
-        params.startDate = startStr;
-        params.endDate = endStr;
-      } else {
-        if (startDate) params.startDate = startDate;
-        if (endDate) params.endDate = endDate;
-      }
-
-      if (!isAllStores && activeStoreId) {
-        params.storeId = activeStoreId;
-      }
-
-      const [salesResult, orgResult] = await Promise.allSettled([
-        reportsApi.getSalesReport(params),
-        isAllStores
-          ? reportsApi.getOrgOverview({
-              startDate: params.startDate,
-              endDate: params.endDate,
-            })
-          : Promise.resolve(null),
-      ]);
-
-      if (reqVersion !== reportReqVersionRef.current) return;
-
-      if (salesResult.status === 'fulfilled') {
-        if (salesResult.value?.success) {
-          setReportData(salesResult.value.data);
-        }
-      } else if (!suppressErrors) {
-        toast.error('Failed to load sales analytics', {
-          description: getErrorMessage(salesResult.reason),
-        });
-      }
-
-      if (orgResult.status === 'rejected' && !suppressErrors) {
-        toast.error('Failed to load organization overview', {
-          description: getErrorMessage(orgResult.reason),
-        });
-      }
-
-      if (isAllStores && orgResult.status === 'fulfilled' && orgResult.value?.success) {
-        setOrgOverviewData(orgResult.value.data);
-      } else if (!isAllStores) {
-        setOrgOverviewData(null);
-      }
-    } catch (err) {
-      if (reqVersion !== reportReqVersionRef.current) return;
-      if (!suppressErrors) {
-        toast.error('Failed to load sales analytics', {
-          description: getErrorMessage(err),
-        });
-      }
-    } finally {
-      if (reqVersion === reportReqVersionRef.current) {
-        setLoading(false);
-        setIsRefreshing(false);
-      }
+  const reportParams = useMemo<GetSalesReportParams>(() => {
+    const params: GetSalesReportParams = { groupBy };
+    if (preset !== 'custom') {
+      const { startStr, endStr } = calculateDateRange(preset, localDayKey);
+      params.startDate = startStr;
+      params.endDate = endStr;
+    } else {
+      if (appliedCustomDates.startDate) params.startDate = appliedCustomDates.startDate;
+      if (appliedCustomDates.endDate) params.endDate = appliedCustomDates.endDate;
     }
-  };
+    if (!isAllStores && activeStoreId) {
+      params.storeId = activeStoreId;
+    }
+    return params;
+  }, [groupBy, preset, appliedCustomDates, isAllStores, activeStoreId, localDayKey]);
+
+  const {
+    data: salesReportRes,
+    isLoading: isSalesLoading,
+    isFetching: isSalesFetching,
+    isPlaceholderData: isSalesPlaceholderData,
+    error: salesError,
+    refetch: refetchSalesReport,
+  } = useSalesReport(reportParams, { enabled: isStoreReady });
+
+  const {
+    data: orgOverviewRes,
+    isLoading: isOrgLoading,
+    isFetching: isOrgFetching,
+    error: orgError,
+    refetch: refetchOrgOverview,
+  } = useOrgOverview(
+    { startDate: reportParams.startDate, endDate: reportParams.endDate },
+    { enabled: isStoreReady && isAllStores }
+  );
+
+  const reportData = salesReportRes?.success ? salesReportRes.data : null;
+  const orgOverviewData = isAllStores && orgOverviewRes?.success ? orgOverviewRes.data : null;
+  const loading = isSalesLoading || (isAllStores && isOrgLoading && !reportData);
+  const isRefreshing = (isSalesFetching && !isSalesLoading) || (isAllStores && isOrgFetching && !isOrgLoading);
 
   useEffect(() => {
-    if (!isStoreReady) return;
-    void fetchReport();
-  }, [preset, groupBy, activeStoreId, isAllStores, isStoreReady]);
+    if (salesError) {
+      toast.error('Failed to load sales analytics', {
+        description: getErrorMessage(salesError),
+      });
+    }
+  }, [salesError]);
+
+  useEffect(() => {
+    if (orgError) {
+      toast.error('Failed to load organization overview', {
+        description: getErrorMessage(orgError),
+      });
+    }
+  }, [orgError]);
+
+  const fetchReport = async () => {
+    const nextDay = toLocalDateStr(new Date());
+    if (nextDay !== localDayKey) {
+      setLocalDayKey(nextDay);
+    }
+    await Promise.all([
+      refetchSalesReport(),
+      isAllStores ? refetchOrgOverview() : Promise.resolve(),
+    ]);
+  };
 
   useEffect(() => {
     if (!isStoreReady) return;
     const handleSalesUpdated = () => {
-      void fetchReport({ silent: true });
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
     };
     window.addEventListener('dispenco:sales-updated', handleSalesUpdated);
     return () => window.removeEventListener('dispenco:sales-updated', handleSalesUpdated);
-  }, [preset, groupBy, startDate, endDate, activeStoreId, isAllStores, isStoreReady, reportData]);
+  }, [isStoreReady, queryClient]);
 
   const handleApplyCustomDates = () => {
     if (preset === 'custom') {
-      fetchReport();
+      setAppliedCustomDates({
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+      });
     }
   };
 
   const getPdfOptions = () => {
-    if (!reportData) return null;
-    const range =
-      preset !== 'custom'
-        ? calculateDateRange(preset)
-        : {
-            startStr: startDate || reportData.summary.dateRange.startDate.split('T')[0],
-            endStr: endDate || reportData.summary.dateRange.endDate.split('T')[0],
-          };
+    if (!reportData || isSalesPlaceholderData || (isAllStores && isOrgLoading)) return null;
+    const range = {
+      startStr:
+        reportParams.startDate ||
+        (reportData.summary.dateRange?.startDate
+          ? toLocalDateStr(new Date(reportData.summary.dateRange.startDate))
+          : ''),
+      endStr:
+        reportParams.endDate ||
+        (reportData.summary.dateRange?.endDate
+          ? toLocalDateStr(new Date(reportData.summary.dateRange.endDate))
+          : ''),
+    };
 
     return {
       reportData,
@@ -668,7 +681,7 @@ export function ReportsView() {
               <Button
                 size="sm"
                 onClick={handleDownloadPdf}
-                disabled={loading || !reportData}
+                disabled={loading || isSalesPlaceholderData || (isAllStores && isOrgLoading) || !reportData}
                 className="flex-1 sm:flex-initial h-9 px-3.5 gap-1.5 text-xs font-semibold whitespace-nowrap shadow-2xs cursor-pointer justify-center"
               >
                 <FileDown className="size-3.5 shrink-0" />
@@ -678,7 +691,7 @@ export function ReportsView() {
                 variant="outline"
                 size="sm"
                 onClick={handleShareWhatsApp}
-                disabled={loading || !reportData}
+                disabled={loading || isSalesPlaceholderData || (isAllStores && isOrgLoading) || !reportData}
                 className="flex-1 sm:flex-initial h-9 px-3.5 gap-1.5 text-xs font-semibold whitespace-nowrap border-success/30 bg-success/10 text-success hover:bg-success/20 shadow-2xs cursor-pointer justify-center"
               >
                 <WhatsAppIcon className="size-3.5 shrink-0" />
@@ -687,7 +700,7 @@ export function ReportsView() {
               <Button
                 variant="outline"
                 size="icon"
-                onClick={() => void fetchReport({ background: true })}
+                onClick={() => void fetchReport()}
                 disabled={loading || isRefreshing}
                 className="size-9 shrink-0 bg-card hover:bg-muted border-border/80 text-foreground shadow-2xs cursor-pointer"
                 title="Refresh report data"
@@ -2174,7 +2187,7 @@ export function ReportsView() {
           const returnedSaleId = newReturn.sale?.id || newReturn.saleId || saleIdToReturn;
           setSaleIdToReturn(null);
           setReturnRecordForSlip(newReturn);
-          void fetchReport({ silent: true });
+          void queryClient.invalidateQueries({ queryKey: ['reports'] });
           if (returnedSaleId && isReceiptModalOpen) {
             void handleOpenReceiptModal(returnedSaleId);
           }

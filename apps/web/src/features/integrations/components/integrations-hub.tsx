@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Key,
@@ -15,8 +16,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { StatCard } from '@/components/ui/stat-card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { ApiKeyItem, CreateApiKeyResult } from '@dispenco/types';
-import { integrationsApi } from '../services/integrations-api';
+import { CreateApiKeyResult } from '@dispenco/types';
+import { queryKeys } from '@/lib/query-keys';
+import { useIntegrationKeys } from '../hooks/use-integrations-queries';
 import { ApiKeysTable } from './api-keys-table';
 import { CreateKeyModal } from './create-key-modal';
 import { KeyCreatedDialog } from './key-created-dialog';
@@ -24,29 +26,29 @@ import { ApiDocumentationView } from './api-documentation-view';
 import { getErrorMessage } from '@/lib/errors';
 
 export function IntegrationsHub() {
-  const [keys, setKeys] = useState<ApiKeyItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createdResult, setCreatedResult] = useState<CreateApiKeyResult | null>(null);
   const [activeTab, setActiveTab] = useState<'keys' | 'docs'>('keys');
 
-  const fetchKeys = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await integrationsApi.listKeys();
-      setKeys(data);
-    } catch (err) {
-      toast.error('Failed to load integration keys', {
-        description: getErrorMessage(err),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const {
+    data: keys = [],
+    isLoading,
+    isFetching,
+    error,
+  } = useIntegrationKeys();
 
   useEffect(() => {
-    fetchKeys();
-  }, [fetchKeys]);
+    if (error) {
+      toast.error('Failed to load integration keys', {
+        description: getErrorMessage(error),
+      });
+    }
+  }, [error]);
+
+  const fetchKeys = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.integrations.all });
+  }, [queryClient]);
 
   const activeKeysCount = keys.filter((k) => k.isActive).length;
   const totalScopesAssigned = keys.reduce(
@@ -72,11 +74,11 @@ export function IntegrationsHub() {
             variant="outline"
             size="sm"
             onClick={fetchKeys}
-            disabled={isLoading}
+            disabled={isFetching}
             className="h-8.5 px-2.5 sm:px-3 gap-1.5 text-xs font-semibold cursor-pointer shadow-2xs"
             title="Refresh integration keys"
           >
-            <RefreshCw className={`size-3 text-primary shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`size-3 text-primary shrink-0 ${isFetching ? 'animate-spin' : ''}`} />
             <span className="hidden xs:inline">Refresh</span>
           </Button>
           <Button

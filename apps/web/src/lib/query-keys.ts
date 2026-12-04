@@ -51,6 +51,22 @@ export const queryKeys = {
     audit: (params?: Record<string, unknown>) =>
       ['reports', 'audit', params ?? {}] as const,
     chainOverview: ['reports', 'chain-overview'] as const,
+    orgOverview: (params?: Record<string, unknown>) =>
+      ['reports', 'org-overview', params ?? {}] as const,
+  },
+  suppliers: {
+    all: ['suppliers'] as const,
+    list: (search?: string) => ['suppliers', 'list', { search: search ?? '' }] as const,
+  },
+  roles: {
+    all: ['roles'] as const,
+    list: ['roles', 'list'] as const,
+    users: ['roles', 'users'] as const,
+    permissions: ['roles', 'permissions'] as const,
+  },
+  integrations: {
+    all: ['integrations'] as const,
+    keys: ['integrations', 'keys'] as const,
   },
   customers: {
     all: ['customers'] as const,

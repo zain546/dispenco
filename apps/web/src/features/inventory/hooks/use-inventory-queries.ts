@@ -1,6 +1,32 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { productsApi } from '../services/products-api';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { productsApi, QueryProductsParams } from '../services/products-api';
 import { queryKeys } from '@/lib/query-keys';
+
+function keepSameStoreData(storeId?: string) {
+  return (previousData: any, previousQuery: any) => {
+    if (!previousData || !previousQuery) return undefined;
+    const prevKey = previousQuery.queryKey as unknown[];
+    const prevStore = (prevKey?.[1] as { storeId?: string })?.storeId;
+    const currentStore = storeId ?? 'all';
+    if (prevStore !== currentStore) return undefined;
+    return previousData;
+  };
+}
+
+export function useProducts(
+  params?: QueryProductsParams,
+  options?: { enabled?: boolean }
+) {
+  const { storeId, ...filterParams } = params ?? {};
+
+  return useQuery({
+    queryKey: queryKeys.inventory.products(storeId, filterParams),
+    queryFn: () => productsApi.getProducts(params),
+    enabled: options?.enabled ?? true,
+    staleTime: 60 * 1000,
+    placeholderData: keepSameStoreData(storeId),
+  });
+}
 
 export function useInventoryAggregation(
   params?: {
@@ -38,22 +64,12 @@ export function useExpiryRisk(
 ) {
   const { storeId, ...filterParams } = params ?? {};
 
-  // Only retain placeholder data if the store scope matches
-  const keepPreviousData = (previousData: any, previousQuery: any) => {
-    if (!previousData || !previousQuery) return undefined;
-    const prevKey = previousQuery.queryKey as unknown[];
-    const prevStore = (prevKey?.[1] as { storeId?: string })?.storeId;
-    const currentStore = storeId ?? 'all';
-    if (prevStore !== currentStore) return undefined;
-    return previousData;
-  };
-
   return useQuery({
     queryKey: queryKeys.inventory.expiryRisk(storeId, filterParams),
     queryFn: () => productsApi.getExpiryRiskForecast(params),
     enabled: options?.enabled ?? true,
     staleTime: 180 * 1000, // 3 minutes matching backend Redis TTL
-    placeholderData: keepPreviousData,
+    placeholderData: keepSameStoreData(storeId),
   });
 }
 
