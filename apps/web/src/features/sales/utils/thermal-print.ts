@@ -72,7 +72,13 @@ export function buildThermalReceiptHtml(
   const doctorName = rawSale.doctorName || 'Self';
   const items = rawSale.items || [];
 
-  const subtotal = Number(rawSale.subtotal ?? rawSale.totalAmount ?? 0);
+  const subtotal =
+    rawSale.subtotal != null
+      ? Number(rawSale.subtotal)
+      : items.reduce(
+          (acc, item) => acc + Number(item.unitPrice || 0) * Number(item.quantity || 0),
+          0,
+        );
   const discountAmount = Number(rawSale.discountAmount || 0);
   const taxAmount = Number(rawSale.taxAmount || 0);
   const totalAmount = Number(rawSale.totalAmount || 0);
