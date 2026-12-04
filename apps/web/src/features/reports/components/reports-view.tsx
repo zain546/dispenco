@@ -399,6 +399,7 @@ export function ReportsView() {
     data: salesReportRes,
     isLoading: isSalesLoading,
     isFetching: isSalesFetching,
+    isPlaceholderData: isSalesPlaceholderData,
     error: salesError,
     refetch: refetchSalesReport,
   } = useSalesReport(reportParams, { enabled: isStoreReady });
@@ -465,7 +466,7 @@ export function ReportsView() {
   };
 
   const getPdfOptions = () => {
-    if (!reportData) return null;
+    if (!reportData || isSalesPlaceholderData) return null;
     const loadedStart = reportData.summary.dateRange?.startDate?.split('T')[0];
     const loadedEnd = reportData.summary.dateRange?.endDate?.split('T')[0];
     const fallbackRange = preset !== 'custom' ? calculateDateRange(preset, localDayKey) : null;
@@ -675,7 +676,7 @@ export function ReportsView() {
               <Button
                 size="sm"
                 onClick={handleDownloadPdf}
-                disabled={loading || !reportData}
+                disabled={loading || isSalesPlaceholderData || !reportData}
                 className="flex-1 sm:flex-initial h-9 px-3.5 gap-1.5 text-xs font-semibold whitespace-nowrap shadow-2xs cursor-pointer justify-center"
               >
                 <FileDown className="size-3.5 shrink-0" />
@@ -685,7 +686,7 @@ export function ReportsView() {
                 variant="outline"
                 size="sm"
                 onClick={handleShareWhatsApp}
-                disabled={loading || !reportData}
+                disabled={loading || isSalesPlaceholderData || !reportData}
                 className="flex-1 sm:flex-initial h-9 px-3.5 gap-1.5 text-xs font-semibold whitespace-nowrap border-success/30 bg-success/10 text-success hover:bg-success/20 shadow-2xs cursor-pointer justify-center"
               >
                 <WhatsAppIcon className="size-3.5 shrink-0" />
