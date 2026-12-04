@@ -466,13 +466,13 @@ export function ReportsView() {
 
   const getPdfOptions = () => {
     if (!reportData) return null;
-    const range =
-      preset !== 'custom'
-        ? calculateDateRange(preset, localDayKey)
-        : {
-            startStr: appliedCustomDates.startDate || startDate || reportData.summary.dateRange.startDate.split('T')[0],
-            endStr: appliedCustomDates.endDate || endDate || reportData.summary.dateRange.endDate.split('T')[0],
-          };
+    const loadedStart = reportData.summary.dateRange?.startDate?.split('T')[0];
+    const loadedEnd = reportData.summary.dateRange?.endDate?.split('T')[0];
+    const fallbackRange = preset !== 'custom' ? calculateDateRange(preset, localDayKey) : null;
+    const range = {
+      startStr: loadedStart || (fallbackRange ? fallbackRange.startStr : appliedCustomDates.startDate || ''),
+      endStr: loadedEnd || (fallbackRange ? fallbackRange.endStr : appliedCustomDates.endDate || ''),
+    };
 
     return {
       reportData,
