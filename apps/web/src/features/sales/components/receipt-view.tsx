@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { salesApi, SaleDetailResponse, ReturnRecord } from '../services/sales-api';
 import { Button } from '@/components/ui/button';
@@ -185,9 +185,13 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
     }
   };
 
+  // Track which saleId has already consumed autoPrint so toggling viewMode never re-triggers it
+  const autoPrintedSaleIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!loading && saleData && autoPrint) {
+    if (!loading && saleData && autoPrint && autoPrintedSaleIdRef.current !== saleId) {
       const timer = setTimeout(() => {
+        autoPrintedSaleIdRef.current = saleId;
         if (viewMode === 'thermal') {
           const printed = printThermalReceipt(saleData, { storeName: saleData.store?.name });
           if (!printed) window.print();
@@ -197,7 +201,7 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
       }, 300);
       return () => clearTimeout(timer);
     }
-  }, [loading, saleData, autoPrint, viewMode]);
+  }, [loading, saleData, autoPrint, viewMode, saleId]);
 
   // Keyboard shortcut: Ctrl+P / Cmd+P to print, Esc to go back
   useEffect(() => {
