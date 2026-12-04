@@ -554,6 +554,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
     hasNextPage: productsRes?.meta?.hasNextPage || false,
     hasPrevPage: productsRes?.meta?.hasPrevPage || false,
   };
+  const showLoading = !isStoreReady || isLoading;
   const error = queryError ? getErrorMessage(queryError, 'Failed to load products') : null;
 
   const handleTogglePriority = async (product: ProductData) => {
@@ -561,7 +562,8 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
     const currentPriority = Boolean((product.attributes as Record<string, unknown>)?.isPriority);
     const newPriority = !currentPriority;
 
-    const previousData = queryClient.getQueryData(currentQueryKey);
+    await queryClient.cancelQueries({ queryKey: currentQueryKey });
+
     queryClient.setQueryData(currentQueryKey, (old: any) => {
       if (!old?.data) return old;
       return {
@@ -589,9 +591,24 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
       );
       void queryClient.invalidateQueries({ queryKey: ['inventory'] });
     } catch {
-      if (previousData !== undefined) {
-        queryClient.setQueryData(currentQueryKey, previousData);
-      }
+      queryClient.setQueryData(currentQueryKey, (old: any) => {
+        if (!old?.data) return old;
+        return {
+          ...old,
+          data: old.data.map((p: ProductData) => {
+            if (p.id !== product.id) return p;
+            const latestPriority = Boolean((p.attributes as Record<string, unknown>)?.isPriority);
+            if (latestPriority !== newPriority) return p;
+            return {
+              ...p,
+              attributes: {
+                ...((p.attributes as Record<string, unknown>) || {}),
+                isPriority: currentPriority,
+              },
+            };
+          }),
+        };
+      });
       toast.error('Failed to update top seller status');
     }
   };
@@ -637,7 +654,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
               variant="outline"
               size="sm"
               onClick={() => fetchProducts()}
-              disabled={isFetching}
+              disabled={!isStoreReady || isFetching}
               className="h-9 px-3 gap-1.5"
               title="Refresh inventory list"
             >
@@ -747,7 +764,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
       )}
 
       {/* Loading Skeleton / Data Table */}
-      {isLoading ? (
+      {showLoading ? (
         <div className="rounded-lg border border-border bg-card p-4">
           <TableSkeleton columns={6} rows={8} />
         </div>
