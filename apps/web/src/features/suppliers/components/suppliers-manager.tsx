@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SupplierData, CreateSupplierInput } from '../services/suppliers-api';
 import {
@@ -66,6 +66,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { getErrorMessage } from '@/lib/errors';
 
@@ -91,7 +92,18 @@ export function SuppliersManager() {
     isActive: true,
   });
 
-  const { data: suppliersRes, isLoading: loading } = useSuppliers(debouncedSearch);
+  const {
+    data: suppliersRes,
+    isLoading: loading,
+    error: loadError,
+    refetch: refetchSuppliers,
+  } = useSuppliers(debouncedSearch);
+
+  useEffect(() => {
+    if (loadError) {
+      toast.error(getErrorMessage(loadError, 'Failed to load suppliers directory'));
+    }
+  }, [loadError]);
   const createSupplierMutation = useCreateSupplier();
   const updateSupplierMutation = useUpdateSupplier();
   const deleteSupplierMutation = useDeleteSupplier();
@@ -363,6 +375,12 @@ export function SuppliersManager() {
             </Card>
           ))}
         </div>
+      ) : loadError && suppliers.length === 0 ? (
+        <ErrorState
+          title="Failed to Load Suppliers"
+          description={getErrorMessage(loadError, 'Failed to load suppliers directory')}
+          onRetry={() => void refetchSuppliers()}
+        />
       ) : filteredSuppliers.length === 0 ? (
         <EmptyState
           icon={Truck}
