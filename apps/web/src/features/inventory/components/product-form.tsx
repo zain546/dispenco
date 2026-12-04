@@ -1235,7 +1235,7 @@ export function ProductForm({
                 placeholder="10"
                 onKeyDown={preventNegativeKeyDown}
                 autoComplete="off"
-                {...register('lowStockThreshold')}
+                {...register('lowStockThreshold', { valueAsNumber: true })}
               />
               {errors.lowStockThreshold && (
                 <p className="text-xs text-destructive">{errors.lowStockThreshold.message}</p>
