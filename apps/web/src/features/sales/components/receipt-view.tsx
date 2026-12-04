@@ -15,6 +15,7 @@ import {
   downloadThermalReceiptPdf,
   shareThermalReceiptOnWhatsApp,
 } from '@/features/sales/utils/invoice-pdf-generator';
+import { printThermalReceipt } from '@/features/sales/utils/thermal-print';
 import { CreateReturnModal } from '@/features/sales/components/create-return-modal';
 import { ReturnSlipModal } from '@/features/sales/components/return-slip-modal';
 import { formatCurrency, formatDateTime } from '@/lib/format';
@@ -187,11 +188,16 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
   useEffect(() => {
     if (!loading && saleData && autoPrint) {
       const timer = setTimeout(() => {
-        window.print();
-      }, 500);
+        if (viewMode === 'thermal') {
+          const printed = printThermalReceipt(saleData, { storeName: saleData.store?.name });
+          if (!printed) window.print();
+        } else {
+          window.print();
+        }
+      }, 300);
       return () => clearTimeout(timer);
     }
-  }, [loading, saleData, autoPrint]);
+  }, [loading, saleData, autoPrint, viewMode]);
 
   // Keyboard shortcut: Ctrl+P / Cmd+P to print, Esc to go back
   useEffect(() => {
@@ -205,9 +211,13 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isVoidModalOpen, isWhatsAppModalOpen, isReturnModalOpen]);
+  }, [isVoidModalOpen, isWhatsAppModalOpen, isReturnModalOpen, saleData, viewMode]);
 
   const handlePrint = () => {
+    if (viewMode === 'thermal' && saleData) {
+      const printed = printThermalReceipt(saleData, { storeName: saleData.store?.name });
+      if (printed) return;
+    }
     window.print();
   };
 
@@ -385,10 +395,11 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
             display: none !important;
           }
           #printable-thermal-receipt {
-            width: 76mm !important;
-            max-width: 76mm !important;
+            box-sizing: border-box !important;
+            width: 72mm !important;
+            max-width: 72mm !important;
             margin: 0 auto !important;
-            padding: 2mm 3mm !important;
+            padding: 2mm 1mm !important;
             box-shadow: none !important;
             border: none !important;
             border-radius: 0 !important;
@@ -1019,9 +1030,9 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
               className="w-full max-w-[420px] rounded-xl bg-white text-zinc-900 border border-zinc-200 shadow-xl"
             >
               {/* Paper Top Decorative Perforated Edge */}
-              <div className="h-2 border-b border-dashed border-zinc-300" />
+              <div className="h-2 border-b border-dashed border-zinc-300 print:hidden" />
 
-              <div className="p-5 sm:p-6 space-y-4">
+              <div className="p-5 sm:p-6 space-y-4 print:p-0 print:space-y-2.5">
                 {/* Header & Store Identity */}
                 <div className="text-center space-y-1.5 pb-4 border-b border-dashed border-zinc-300">
                   <div className="flex items-center justify-center gap-2 font-bold text-lg sm:text-xl tracking-tight text-zinc-900">
@@ -1063,7 +1074,10 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
                       <User className="size-3" /> Cashier
                     </p>
                     <p className="font-semibold text-zinc-800">
-                      {user?.name || 'Staff'}
+                      {(user?.name && user.name !== 'Pharmacy Staff' ? user.name : null) ||
+                        (saleData as any).cashierName ||
+                        user?.name ||
+                        'Staff'}
                     </p>
                   </div>
 
@@ -1225,7 +1239,7 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
               </div>
 
               {/* Paper Bottom Perforated Edge */}
-              <div className="h-2 border-t border-dashed border-zinc-300" />
+              <div className="h-2 border-t border-dashed border-zinc-300 print:hidden" />
             </div>
           </div>
         )}

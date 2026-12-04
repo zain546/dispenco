@@ -423,7 +423,7 @@ export async function generateThermalReceiptPdf(
 
   const items = sale.items || [];
   const itemRowsCount = items.length;
-  const pdfHeight = Math.max(150, 95 + itemRowsCount * 12);
+  const pdfHeight = Math.max(160, 125 + itemRowsCount * 16);
 
   const pdf = new jsPDF({
     orientation: 'portrait',
@@ -432,19 +432,32 @@ export async function generateThermalReceiptPdf(
   });
 
   const displayName = storeName || (sale as any).store?.name || 'Pharmacy Store';
+  const storeAddress = (sale as any).store?.address || '';
   const isVoided = sale.status === 'VOIDED';
   const rawSale = sale as any;
   const currency = rawSale.store?.currency || 'PKR';
 
   // Store Header
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(14);
+  pdf.setFontSize(13);
   pdf.setTextColor(0, 0, 0);
-  pdf.text(displayName, 40, 12, { align: 'center' });
+  const storeNameLines = pdf.splitTextToSize(displayName, 68) as string[];
+  pdf.text(storeNameLines, 40, 11, { align: 'center' });
+
+  let currentY = 11 + storeNameLines.length * 5;
+
+  if (storeAddress) {
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7.5);
+    pdf.setTextColor(80, 80, 80);
+    const addrLines = pdf.splitTextToSize(storeAddress, 68) as string[];
+    pdf.text(addrLines, 40, currentY, { align: 'center' });
+    currentY += addrLines.length * 3.4 + 1;
+    pdf.setTextColor(0, 0, 0);
+  }
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(8.5);
-  let currentY = 17;
   pdf.text(`Receipt #: ${sale.receiptNumber}`, 40, currentY, { align: 'center' });
   currentY += 4.5;
 
@@ -492,36 +505,39 @@ export async function generateThermalReceiptPdf(
   // Table Header
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(8);
-  pdf.text('ITEM', 6, currentY);
-  pdf.text('QTY × PRICE', 48, currentY, { align: 'center' });
-  pdf.text('TOTAL', 74, currentY, { align: 'right' });
+  pdf.text('ITEM', 5, currentY);
+  pdf.text('TOTAL', 75, currentY, { align: 'right' });
   currentY += 2;
-  pdf.line(6, currentY, 74, currentY);
+  pdf.line(5, currentY, 75, currentY);
   currentY += 4.5;
 
-  // Line Items
-  pdf.setFont('helvetica', 'normal');
+  // Line Items (2-line thermal layout prevents name/qty/total overlap)
   items.forEach((item) => {
     const name = item.productName || 'Medicine';
-    const truncatedName = name.length > 18 ? name.slice(0, 17) + '…' : name;
-    pdf.text(truncatedName, 6, currentY);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8);
+    const nameLines = pdf.splitTextToSize(name, 70) as string[];
+    pdf.text(nameLines, 5, currentY);
+    currentY += nameLines.length * 3.6;
 
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7.5);
     const unitLabel = item.unit ? ` ${item.unit}` : '';
     const qtyStr = `${item.quantity}${unitLabel} × ${Number(item.unitPrice).toFixed(0)}`;
-    pdf.text(qtyStr, 48, currentY, { align: 'center' });
-
-    pdf.text(`${Number(item.lineTotal).toFixed(2)} ${currency}`, 74, currentY, { align: 'right' });
-    currentY += 4;
+    pdf.text(qtyStr, 5, currentY);
+    pdf.text(`${Number(item.lineTotal).toFixed(2)} ${currency}`, 75, currentY, { align: 'right' });
+    currentY += 3.8;
 
     if (item.batchNumber) {
       pdf.setFontSize(6.5);
       pdf.setTextColor(100, 100, 100);
       const exp = item.expiryDate ? ` | Exp: ${item.expiryDate.slice(0, 7)}` : '';
-      pdf.text(`Batch: ${item.batchNumber}${exp}`, 6, currentY);
+      pdf.text(`Batch: ${item.batchNumber}${exp}`, 5, currentY);
       pdf.setFontSize(8);
       pdf.setTextColor(0, 0, 0);
       currentY += 3.5;
     }
+    currentY += 0.8;
   });
 
   currentY += 1;
@@ -531,6 +547,7 @@ export async function generateThermalReceiptPdf(
   // Financials
   const subtotal = Number((sale as any).subtotal || sale.totalAmount);
   const discount = Number(sale.discountAmount || 0);
+  const taxAmount = Number((sale as any).taxAmount || 0);
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(8);
@@ -541,6 +558,12 @@ export async function generateThermalReceiptPdf(
   if (discount > 0) {
     pdf.text('Discount:', 6, currentY);
     pdf.text(`-${discount.toFixed(2)} ${currency}`, 74, currentY, { align: 'right' });
+    currentY += 4;
+  }
+
+  if (taxAmount > 0) {
+    pdf.text('Tax (GST):', 6, currentY);
+    pdf.text(`+${taxAmount.toFixed(2)} ${currency}`, 74, currentY, { align: 'right' });
     currentY += 4;
   }
 

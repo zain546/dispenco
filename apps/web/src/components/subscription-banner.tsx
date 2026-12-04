@@ -35,7 +35,7 @@ export function SubscriptionBanner() {
 
   if (isExpired) {
     return (
-      <div className="w-full bg-destructive text-destructive-foreground px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 shadow-xs shrink-0 z-20">
+      <div className="w-full bg-destructive text-destructive-foreground px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 shadow-xs shrink-0 z-20 print:hidden">
         <div className="flex items-center gap-2 min-w-0">
           <AlertCircle className="size-4 shrink-0" />
           <span className="truncate">
@@ -56,7 +56,7 @@ export function SubscriptionBanner() {
   }
 
   return (
-    <div className="w-full bg-amber-500/15 border-b border-amber-500/30 text-amber-900 dark:text-amber-200 px-4 py-2 text-xs font-medium flex items-center justify-between gap-3 shrink-0 z-20">
+    <div className="w-full bg-amber-500/15 border-b border-amber-500/30 text-amber-900 dark:text-amber-200 px-4 py-2 text-xs font-medium flex items-center justify-between gap-3 shrink-0 z-20 print:hidden">
       <div className="flex items-center gap-2 min-w-0">
         <Clock className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
         <span className="truncate">

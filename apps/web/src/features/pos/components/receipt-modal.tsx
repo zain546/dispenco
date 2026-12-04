@@ -16,7 +16,7 @@ import { formatCurrency } from '@/lib/format';
 import { useAuth } from '@/context/auth-context';
 import { getErrorMessage } from '@/lib/errors';
 import { downloadThermalReceiptPdf,
-  shareThermalReceiptOnWhatsApp, downloadA4TaxInvoicePdf } from '../utils/pos-receipt-pdf';
+  shareThermalReceiptOnWhatsApp, printThermalReceipt } from '../utils/pos-receipt-pdf';
 import { toast } from 'sonner';
 
 export interface ReceiptModalProps {
@@ -79,6 +79,13 @@ export function ReceiptModal({
     const cleanPhone = rawPhone.replace(/\D/g, '');
     if (cleanPhone) {
       salesApi.sendDigitalInvoice(sale.id, cleanPhone).catch(() => {});
+    }
+  };
+
+  const handlePrintThermal = () => {
+    const printed = printThermalReceipt(effectiveSale, { storeName });
+    if (!printed) {
+      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank');
     }
   };
 
@@ -152,14 +159,14 @@ export function ReceiptModal({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 w-full">
+        <div className="flex flex-col gap-2.5 w-full">
           <div className="grid grid-cols-3 gap-2 w-full">
             <Button
               type="button"
               variant="outline"
               onClick={handleDownload}
               disabled={isDownloadingPdf}
-              className="w-full h-10 px-2 text-xs font-semibold gap-1.5 cursor-pointer whitespace-nowrap overflow-hidden active:scale-98"
+              className="w-full h-9.5 px-2 text-xs font-semibold gap-1.5 cursor-pointer whitespace-nowrap overflow-hidden active:scale-98"
               title="Download Thermal Receipt PDF"
             >
               {isDownloadingPdf ? (
@@ -167,13 +174,13 @@ export function ReceiptModal({
               ) : (
                 <Download className="size-3.5 text-primary shrink-0" />
               )}
-              <span className="whitespace-nowrap">Receipt</span>
+              <span className="whitespace-nowrap">PDF</span>
             </Button>
             <Button
               type="button"
               variant="outline"
               onClick={handleSendWhatsApp}
-              className="w-full h-10 px-2 text-xs font-semibold gap-1.5 text-[#25D366] hover:text-[#25D366] border-[#25D366]/30 bg-[#25D366]/5 hover:bg-[#25D366]/15 dark:hover:bg-[#25D366]/20 cursor-pointer whitespace-nowrap overflow-hidden active:scale-98"
+              className="w-full h-9.5 px-2 text-xs font-semibold gap-1.5 text-[#25D366] hover:text-[#25D366] border-[#25D366]/30 bg-[#25D366]/5 hover:bg-[#25D366]/15 dark:hover:bg-[#25D366]/20 cursor-pointer whitespace-nowrap overflow-hidden active:scale-98"
               title="Share receipt via WhatsApp"
             >
               <WhatsAppIcon className="size-3.5 shrink-0 text-[#25D366]" />
@@ -185,20 +192,32 @@ export function ReceiptModal({
               onClick={() => {
                 window.open(`/pos/receipt/${sale.id}`, '_blank');
               }}
-              className="w-full h-10 px-2 text-xs gap-1.5 cursor-pointer font-medium whitespace-nowrap overflow-hidden active:scale-98"
-              title="View full printable invoice"
+              className="w-full h-9.5 px-2 text-xs gap-1.5 cursor-pointer font-medium whitespace-nowrap overflow-hidden active:scale-98"
+              title="View full invoice & A4 options"
             >
               <Printer className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="whitespace-nowrap">Invoice</span>
             </Button>
           </div>
-          <Button
-            type="button"
-            onClick={onNextSale}
-            className="w-full h-10.5 text-xs sm:text-sm font-bold gap-1.5 cursor-pointer shadow-xs active:scale-98"
-          >
-            Next Sale (Esc)
-          </Button>
+          <div className="grid grid-cols-2 gap-2 w-full">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handlePrintThermal}
+              className="w-full h-10.5 text-xs sm:text-sm font-bold gap-1.5 cursor-pointer border-primary/40 text-primary hover:bg-primary/5 active:scale-98"
+              title="Print 80mm thermal receipt directly"
+            >
+              <Printer className="size-4 shrink-0" />
+              <span>Print Slip</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={onNextSale}
+              className="w-full h-10.5 text-xs sm:text-sm font-bold gap-1.5 cursor-pointer shadow-xs active:scale-98"
+            >
+              Next Sale (Esc)
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
