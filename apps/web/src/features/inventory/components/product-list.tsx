@@ -162,11 +162,13 @@ function ProductTableRow({
   onDelete,
   onViewBatches,
   onTogglePriority,
+  isPriorityDisabled,
 }: {
   product: ProductData;
   onDelete: (product: ProductData) => void;
   onViewBatches: (product: ProductData) => void;
   onTogglePriority: (product: ProductData) => void;
+  isPriorityDisabled?: boolean;
 }) {
   const totalStock = product.totalStock ?? 0;
   const iconConfig = getMedicineIconConfig(product.category, product.name, product.unit);
@@ -286,6 +288,7 @@ function ProductTableRow({
             variant="ghost"
             size="icon"
             onClick={() => onTogglePriority(product)}
+            disabled={isPriorityDisabled}
             className={`size-8 ${isPriority ? 'text-warning hover:text-warning/80' : 'text-muted-foreground/60 hover:text-warning'}`}
             title={isPriority ? 'Remove Top Seller Priority' : 'Mark as Top Seller Priority'}
             aria-label={isPriority ? 'Remove Top Seller Priority' : 'Mark as Top Seller Priority'}
@@ -333,11 +336,13 @@ function ProductCardItem({
   onDelete,
   onViewBatches,
   onTogglePriority,
+  isPriorityDisabled,
 }: {
   product: ProductData;
   onDelete: (product: ProductData) => void;
   onViewBatches: (product: ProductData) => void;
   onTogglePriority: (product: ProductData) => void;
+  isPriorityDisabled?: boolean;
 }) {
   const totalStock = product.totalStock ?? 0;
   const iconConfig = getMedicineIconConfig(product.category, product.name, product.unit);
@@ -379,7 +384,11 @@ function ProductCardItem({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onClick={() => onTogglePriority(product)} className="gap-2 cursor-pointer">
+              <DropdownMenuItem
+                onClick={() => onTogglePriority(product)}
+                disabled={isPriorityDisabled}
+                className="gap-2 cursor-pointer"
+              >
                 <Star className={`size-3.5 ${isPriority ? 'fill-warning text-warning' : 'text-muted-foreground'}`} />
                 <span>{isPriority ? 'Remove Top Seller' : 'Mark as Top Seller'}</span>
               </DropdownMenuItem>
@@ -533,6 +542,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
     data: productsRes,
     isLoading,
     isFetching,
+    isPlaceholderData,
     error: queryError,
     refetch: fetchProducts,
   } = useProducts(queryParams, { enabled: isStoreReady });
@@ -547,6 +557,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
   const error = queryError ? getErrorMessage(queryError, 'Failed to load products') : null;
 
   const handleTogglePriority = async (product: ProductData) => {
+    if (isPlaceholderData) return;
     const currentPriority = Boolean((product.attributes as Record<string, unknown>)?.isPriority);
     const newPriority = !currentPriority;
 
@@ -783,6 +794,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
                       onDelete={confirmDelete}
                       onViewBatches={handleViewBatches}
                       onTogglePriority={handleTogglePriority}
+                      isPriorityDisabled={isPlaceholderData}
                     />
                   ))}
                 </tbody>
@@ -799,6 +811,7 @@ export function ProductList({ hideHeader = false, defaultStockStatus = 'ALL' }: 
                 onDelete={confirmDelete}
                 onViewBatches={handleViewBatches}
                 onTogglePriority={handleTogglePriority}
+                isPriorityDisabled={isPlaceholderData}
               />
             ))}
           </div>
