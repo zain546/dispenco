@@ -149,7 +149,8 @@ export function buildThermalReceiptHtml(
     <title>Receipt #${escapeHtml(rawSale.receiptNumber)}</title>
     <style>
       @page {
-        size: ${paperWidth} auto;
+        /* Use printer driver's configured roll size (e.g., 80mm Receipt / 80mm x 3276mm) */
+        size: auto;
         margin: 0mm;
       }
       * {
