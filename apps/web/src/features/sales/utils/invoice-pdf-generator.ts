@@ -422,8 +422,72 @@ export async function generateThermalReceiptPdf(
   const { jsPDF } = await import('jspdf');
 
   const items = sale.items || [];
-  const itemRowsCount = items.length;
-  const pdfHeight = Math.max(160, 125 + itemRowsCount * 16);
+  const displayName = storeName || (sale as any).store?.name || 'Pharmacy Store';
+  const storeAddress = (sale as any).store?.address || '';
+  const isVoided = sale.status === 'VOIDED';
+  const rawSale = sale as any;
+  const currency = rawSale.store?.currency || 'PKR';
+  const custName = rawSale.customer?.name || rawSale.customerName;
+  const discount = Number(sale.discountAmount || 0);
+  const taxAmount = Number((sale as any).taxAmount || 0);
+  const totalRefunded =
+    typeof rawSale.totalRefunded === 'number'
+      ? rawSale.totalRefunded
+      : Array.isArray(rawSale.returns)
+      ? rawSale.returns.reduce((acc: number, r: any) => acc + Number(r.refundAmount || 0), 0)
+      : 0;
+  const footerText =
+    (sale as any).store?.receiptFooter ||
+    'Thank you for choosing us! Please retain receipt for returns within 7 days.';
+
+  // Pre-measure wrapped lines so the 80mm thermal PDF height fits all content without clipping
+  const measurePdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [80, 200] });
+
+  measurePdf.setFont('helvetica', 'bold');
+  measurePdf.setFontSize(13);
+  const storeNameLines = measurePdf.splitTextToSize(displayName, 68) as string[];
+
+  measurePdf.setFont('helvetica', 'normal');
+  measurePdf.setFontSize(7.5);
+  const addrLines = storeAddress ? (measurePdf.splitTextToSize(storeAddress, 68) as string[]) : [];
+
+  const measuredItems = items.map((item) => {
+    measurePdf.setFont('helvetica', 'bold');
+    measurePdf.setFontSize(8);
+    const nameLines = measurePdf.splitTextToSize(item.productName || 'Medicine', 70) as string[];
+
+    let batchLines: string[] = [];
+    if (item.batchNumber) {
+      measurePdf.setFont('helvetica', 'normal');
+      measurePdf.setFontSize(6.5);
+      const exp = item.expiryDate ? ` | Exp: ${item.expiryDate.slice(0, 7)}` : '';
+      batchLines = measurePdf.splitTextToSize(`Batch: ${item.batchNumber}${exp}`, 70) as string[];
+    }
+    return { item, nameLines, batchLines };
+  });
+
+  measurePdf.setFont('helvetica', 'italic');
+  measurePdf.setFontSize(7);
+  const footerLines = measurePdf.splitTextToSize(footerText, 68) as string[];
+
+  let measuredHeight = 11 + storeNameLines.length * 5;
+  if (addrLines.length > 0) measuredHeight += addrLines.length * 3.4 + 1;
+  measuredHeight += 4.5; // Receipt #
+  if (isVoided) measuredHeight += 4.5;
+  measuredHeight += 4.5; // Divider
+  measuredHeight += 4 + 4 + (custName ? 4 : 0) + 4; // Metadata lines
+  measuredHeight += 4.5 + 2 + 4.5; // Divider + Table header
+  for (const entry of measuredItems) {
+    measuredHeight += entry.nameLines.length * 3.6 + 3.8 + entry.batchLines.length * 3.2 + 0.8;
+  }
+  measuredHeight += 1 + 4.5; // Divider
+  measuredHeight += 4 + (discount > 0 ? 4 : 0) + (taxAmount > 0 ? 4 : 0); // Subtotal/Discount/Tax
+  measuredHeight += 5.5; // Grand Total
+  if (totalRefunded > 0) measuredHeight += 4 + 5; // Refund + Net Retained
+  measuredHeight += 5 + 4.5; // Payment + Divider
+  measuredHeight += footerLines.length * 3.2 + 12; // Footer + bottom padding
+
+  const pdfHeight = Math.max(120, Math.ceil(measuredHeight));
 
   const pdf = new jsPDF({
     orientation: 'portrait',
@@ -431,26 +495,18 @@ export async function generateThermalReceiptPdf(
     format: [80, pdfHeight],
   });
 
-  const displayName = storeName || (sale as any).store?.name || 'Pharmacy Store';
-  const storeAddress = (sale as any).store?.address || '';
-  const isVoided = sale.status === 'VOIDED';
-  const rawSale = sale as any;
-  const currency = rawSale.store?.currency || 'PKR';
-
   // Store Header
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(13);
   pdf.setTextColor(0, 0, 0);
-  const storeNameLines = pdf.splitTextToSize(displayName, 68) as string[];
   pdf.text(storeNameLines, 40, 11, { align: 'center' });
 
   let currentY = 11 + storeNameLines.length * 5;
 
-  if (storeAddress) {
+  if (addrLines.length > 0) {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.5);
     pdf.setTextColor(80, 80, 80);
-    const addrLines = pdf.splitTextToSize(storeAddress, 68) as string[];
     pdf.text(addrLines, 40, currentY, { align: 'center' });
     currentY += addrLines.length * 3.4 + 1;
     pdf.setTextColor(0, 0, 0);
@@ -489,7 +545,6 @@ export async function generateThermalReceiptPdf(
   pdf.text(`Cashier: ${cashierDisplay}`, 6, currentY);
   currentY += 4;
 
-  const custName = rawSale.customer?.name || rawSale.customerName;
   if (custName) {
     pdf.text(`Customer: ${custName}`, 6, currentY);
     currentY += 4;
@@ -512,11 +567,9 @@ export async function generateThermalReceiptPdf(
   currentY += 4.5;
 
   // Line Items (2-line thermal layout prevents name/qty/total overlap)
-  items.forEach((item) => {
-    const name = item.productName || 'Medicine';
+  measuredItems.forEach(({ item, nameLines, batchLines }) => {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(8);
-    const nameLines = pdf.splitTextToSize(name, 70) as string[];
     pdf.text(nameLines, 5, currentY);
     currentY += nameLines.length * 3.6;
 
@@ -528,14 +581,13 @@ export async function generateThermalReceiptPdf(
     pdf.text(`${Number(item.lineTotal).toFixed(2)} ${currency}`, 75, currentY, { align: 'right' });
     currentY += 3.8;
 
-    if (item.batchNumber) {
+    if (batchLines.length > 0) {
       pdf.setFontSize(6.5);
       pdf.setTextColor(100, 100, 100);
-      const exp = item.expiryDate ? ` | Exp: ${item.expiryDate.slice(0, 7)}` : '';
-      pdf.text(`Batch: ${item.batchNumber}${exp}`, 5, currentY);
+      pdf.text(batchLines, 5, currentY);
       pdf.setFontSize(8);
       pdf.setTextColor(0, 0, 0);
-      currentY += 3.5;
+      currentY += batchLines.length * 3.2;
     }
     currentY += 0.8;
   });
@@ -546,8 +598,6 @@ export async function generateThermalReceiptPdf(
 
   // Financials
   const subtotal = Number((sale as any).subtotal || sale.totalAmount);
-  const discount = Number(sale.discountAmount || 0);
-  const taxAmount = Number((sale as any).taxAmount || 0);
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(8);
@@ -568,12 +618,6 @@ export async function generateThermalReceiptPdf(
   }
 
   // GRAND TOTAL
-  const totalRefunded =
-    typeof rawSale.totalRefunded === 'number'
-      ? rawSale.totalRefunded
-      : Array.isArray(rawSale.returns)
-      ? rawSale.returns.reduce((acc: number, r: any) => acc + Number(r.refundAmount || 0), 0)
-      : 0;
   const isFullyReturned =
     sale.status === 'RETURNED' ||
     Boolean(rawSale.isFullyReturned) ||
@@ -625,11 +669,6 @@ export async function generateThermalReceiptPdf(
 
   pdf.setFont('helvetica', 'italic');
   pdf.setFontSize(7);
-  const footerLines = pdf.splitTextToSize(
-    (sale as any).store?.receiptFooter ||
-      'Thank you for choosing us! Please retain receipt for returns within 7 days.',
-    68,
-  );
   pdf.text(footerLines, 40, currentY, { align: 'center' });
 
   return pdf;
