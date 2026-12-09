@@ -65,6 +65,9 @@ export function Footer() {
               <span className="min-w-0 break-all">{marketingConfig.email}</span>
               <ArrowUpRight className="marketing-arrow size-3 shrink-0" aria-hidden="true" />
             </a>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              {marketingConfig.whatsappNumber} · {marketingConfig.address}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             {columns.map((column) => (

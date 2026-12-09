@@ -8,6 +8,7 @@ export const marketingConfig = {
   email: 'dispenco@gmail.com',
   whatsappNumber,
   whatsappHref: `https://wa.me/${whatsappNumber.replace(/\D/g, '')}`,
+  address: 'Milaad Chowk, Jhang City, Jhang, Pakistan',
   contactHref: '/contact',
   supportHref: '/support',
   privacyHref: '/privacy',
