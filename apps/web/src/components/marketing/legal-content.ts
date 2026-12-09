@@ -10,7 +10,7 @@ interface LegalDocument {
   sections: readonly LegalSection[];
 }
 
-export const legalDraftUpdated = { date: '2026-11-26', label: '26 November 2026' } as const;
+export const legalDraftUpdated = { date: '2026-12-09', label: '9 December 2026' } as const;
 
 export const legalDocuments = {
   privacy: {
@@ -45,7 +45,7 @@ export const legalDocuments = {
         id: 'providers',
         title: '4. Infrastructure and service providers',
         paragraphs: [
-          'To deliver the service reliably, Dispenco relies on vetted infrastructure providers: Vercel (web application hosting), Oracle Cloud UAE East (backend API and PostgreSQL database), Safepay (subscription payments), Resend (transactional emails), and Sentry / PostHog (error diagnostics and product analytics, with session video recording disabled for counter performance and privacy).',
+          'To deliver the service reliably, Dispenco relies on vetted infrastructure providers: Vercel (web application hosting), Oracle Cloud UAE East (backend API and PostgreSQL database), authorized Pakistani payment gateways such as PayFast and Safepay (subscription payments), Resend (transactional emails), and Sentry / PostHog (error diagnostics and product analytics, with session video recording disabled for counter performance and privacy).',
           'When you message us on WhatsApp or email, those communications are also subject to the respective provider’s privacy terms.',
         ],
       },
@@ -102,9 +102,9 @@ export const legalDocuments = {
       },
       {
         id: 'commercial-terms',
-        title: '4. Trials, pricing, and Safepay billing',
+        title: '4. Trials, pricing, and billing',
         paragraphs: [
-          'New Starter workspaces include a 30-day free trial with no credit card required upfront. Following the trial, the Starter plan is billed at PKR 1,500 per 30-day period via Safepay (cards, EasyPaisa, and JazzCash).',
+          'New Starter workspaces include a 30-day free trial with no credit card required upfront. Following the trial, the Starter plan is billed at PKR 1,500 per 30-day period via authorized Pakistani payment gateways (Visa, Mastercard, PayPak, Raast, Easypaisa, and JazzCash).',
           'If a subscription expires without renewal, your workspace enters Read-Only mode: you never lose access to view or export your existing records, while new write operations (such as creating sales or editing stock) pause until the subscription is renewed.',
         ],
       },
@@ -116,17 +116,19 @@ export const legalDocuments = {
         ],
       },
       {
-        id: 'closure',
-        title: '6. Cancellation and account closure',
+        id: 'refund-service-policy',
+        title: '6. Service delivery, refund, and cancellation policy',
         paragraphs: [
-          'You may cancel your subscription at any time before your next billing period by contacting support at dispenco@gmail.com or WhatsApp (+92 318 6942546). Export any records you need prior to requesting permanent account deletion.',
+          'Service Delivery Policy: Dispenco is a 100% cloud-based software (SaaS) service. There is no physical shipping or courier delivery; access to your workspace is provisioned immediately upon signup and subscription renewals activate within seconds of payment confirmation.',
+          'Return and Refund Policy: Every store receives a 30-day free trial before any charge is required. Duplicate, accidental, or erroneous subscription charges are refunded in full within 7 business days upon verification. If you experience an unresolved technical issue preventing normal use of the service within 7 days of a renewal charge, contact us for a full refund.',
+          'Cancellation Policy: You may cancel your subscription at any time before your next billing period with no cancellation penalty by contacting support at dispenco@gmail.com or WhatsApp (+92 318 6942546). Export any records you need prior to requesting permanent account deletion.',
         ],
       },
       {
         id: 'contact',
         title: '7. Governing law and contact',
         paragraphs: [
-          'These terms are governed by the laws of Pakistan. For legal notices, billing questions, or support inquiries, contact Dispenco at dispenco@gmail.com or +92 318 6942546.',
+          'These terms are governed by the laws of Pakistan. For legal notices, refund requests, billing questions, or support inquiries, contact Dispenco at dispenco@gmail.com, +92 318 6942546, or our office at Milaad Chowk, Jhang City, Jhang, Pakistan.',
         ],
       },
     ],

@@ -1,5 +1,5 @@
 import type { SVGProps } from 'react';
-import { ArrowUpRight, Mail } from 'lucide-react';
+import { ArrowUpRight, Mail, MapPin } from 'lucide-react';
 import { marketingConfig } from '@/components/marketing/config';
 import { PublicPage, publicPageMetadata } from '@/components/marketing/public-page';
 
@@ -76,6 +76,15 @@ export default function ContactPage() {
             />
           </a>
         ))}
+        <div className="flex items-center gap-4 py-6">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-muted/25 text-primary dark:text-primary-foreground">
+            <MapPin className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xs font-medium text-muted-foreground">Office Address</h2>
+            <p className="mt-1 text-sm font-medium sm:text-base">{marketingConfig.address}</p>
+          </div>
+        </div>
       </div>
     </PublicPage>
   );
