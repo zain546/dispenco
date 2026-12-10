@@ -3,13 +3,14 @@ import type { CartItem, UnitType, ExpiryBadgeInfo } from '../types/pos-types';
 
 const MULTI_UNIT_PACKAGE_UNITS = new Set(['box', 'strip', 'kit', 'pack']);
 
-export const isMultiUnitPackage = (product: ProductData): boolean =>
-  MULTI_UNIT_PACKAGE_UNITS.has((product.unit || '').trim().toLowerCase());
-
 export const getPackSize = (product: ProductData): number => {
   const attrs = (product.attributes || {}) as Record<string, unknown>;
   return Math.max(1, Number(attrs.packSize) || 1);
 };
+
+export const isMultiUnitPackage = (product: ProductData): boolean =>
+  MULTI_UNIT_PACKAGE_UNITS.has((product.unit || '').trim().toLowerCase()) ||
+  getPackSize(product) > 1;
 
 export const getSingleUnitPrice = (product: ProductData): number => {
   const boxPrice = product.latestSellPrice ?? 0;
