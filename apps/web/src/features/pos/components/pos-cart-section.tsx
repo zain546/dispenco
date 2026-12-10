@@ -14,6 +14,10 @@ import {
   getProductExpiryStatus,
   isMultiUnitPackage,
 } from '../utils/pos-helpers';
+import {
+  formatUnitPlural,
+  getMedicineIconConfig,
+} from '@/features/inventory/utils/inventory-formatters';
 
 interface PosCartSectionProps {
   cart: CartItem[];
@@ -24,6 +28,119 @@ interface PosCartSectionProps {
   onUpdateDiscount: (index: number, discount: number, discountType?: DiscountType) => void;
   onToggleUnitType: (index: number, unitType: UnitType) => void;
   onOpenPackSizeModal: (index: number, productName: string, currentSize: number) => void;
+}
+
+interface CartItemUnitControlsProps {
+  item: CartItem;
+  index: number;
+  packSize: number;
+  isContainer: boolean;
+  singleUnitPrice: number;
+  availableStockBoxes: number;
+  onToggleUnitType: (index: number, unitType: UnitType) => void;
+  onOpenPackSizeModal: (index: number, productName: string, currentSize: number) => void;
+}
+
+function CartItemUnitControls({
+  item,
+  index,
+  packSize,
+  isContainer,
+  singleUnitPrice,
+  availableStockBoxes,
+  onToggleUnitType,
+  onOpenPackSizeModal,
+}: CartItemUnitControlsProps) {
+  const packageLabel = item.product.unit || 'Box';
+  const { Icon: UnitIcon } = getMedicineIconConfig(
+    item.product.category,
+    item.product.name,
+    item.product.unit,
+  );
+
+  return (
+    <>
+      {isContainer ? (
+        <div className="inline-flex items-center p-0.5 rounded-lg bg-muted/50 border border-border/70 gap-0.5 mt-0.5">
+          <button
+            type="button"p
+            onClick={() => onToggleUnitType(index, 'BOX')}
+            className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
+              item.unitType === 'BOX'
+                ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
+            }`}
+          >
+            <Package className="size-3 mr-1" />
+            <span>{packageLabel}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onToggleUnitType(index, 'UNIT')}
+            className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
+              item.unitType === 'UNIT'
+                ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
+            }`}
+          >
+            <Pill className="size-3 mr-1" />
+            <span>Unit</span>
+          </button>
+        </div>
+      ) : (
+        <div className="mt-0.5">
+          <Badge
+            variant="outline"
+            className="text-micro px-2 py-0.5 font-medium text-primary border-primary/30 bg-primary/10"
+          >
+            <UnitIcon className="size-3 mr-1" />
+            {packageLabel}
+          </Badge>
+        </div>
+      )}
+
+      <div className="text-micro pt-0.5 truncate text-muted-foreground">
+        {!isContainer ? (
+          <span>
+            Stock: <span className="font-mono">{formatUnitPlural(packageLabel, availableStockBoxes)}</span>
+          </span>
+        ) : item.unitType === 'UNIT' ? (
+          <span className="flex items-center gap-1.5 flex-wrap">
+            <span>
+              <span className="font-mono">{singleUnitPrice.toFixed(2)}</span> PKR/unit • 1/{packSize} {packageLabel}
+            </span>
+            {packSize === 1 && (
+              <button
+                type="button"
+                onClick={() => onOpenPackSizeModal(index, item.product.name, packSize)}
+                className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
+              >
+                <Settings2 className="size-2.5 mr-0.5" />
+                <span>Set Pack Size</span>
+              </button>
+            )}
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 flex-wrap">
+            <span>
+              {packSize} {packSize === 1 ? 'unit' : 'units'}/{packageLabel.toLowerCase()} • Stock:{' '}
+              <span className="font-mono">{formatUnitPlural(packageLabel, availableStockBoxes)}</span>
+            </span>
+            {packSize === 1 && (
+              <button
+                type="button"
+                onClick={() => onOpenPackSizeModal(index, item.product.name, packSize)}
+                className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
+              >
+                <Settings2 className="size-2.5 mr-0.5" />
+                <span>Set Pack Size</span>
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+    </>
+  );
 }
 
 export const PosCartSection = React.memo(function PosCartSection({
@@ -132,81 +249,16 @@ export const PosCartSection = React.memo(function PosCartSection({
                           })()}
                         </div>
 
-                        {/* Minimal Segmented Toggle Control (only for container units like Box/Strip/Kit) */}
-                        {isContainer ? (
-                          <div className="inline-flex items-center p-0.5 rounded-lg bg-muted/50 border border-border/70 gap-0.5 mt-0.5">
-                            <button
-                              type="button"
-                              onClick={() => onToggleUnitType(idx, 'BOX')}
-                              className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
-                                item.unitType === 'BOX'
-                                  ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium'
-                                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
-                              }`}
-                            >
-                              <Package className="size-3 mr-1" />
-                              <span>Box</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onToggleUnitType(idx, 'UNIT')}
-                              className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
-                                item.unitType === 'UNIT'
-                                  ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium'
-                                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
-                              }`}
-                            >
-                              <Pill className="size-3 mr-1" />
-                              <span>Unit</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="mt-0.5">
-                            <Badge variant="outline" className="text-micro px-2 py-0.5 font-medium text-primary border-primary/30 bg-primary/10">
-                              <Package className="size-3 mr-1" />
-                              {item.product.unit || 'Unit'}
-                            </Badge>
-                          </div>
-                        )}
-
-                        {/* Subtext info */}
-                        <div className="text-micro pt-0.5 truncate text-muted-foreground">
-                          {!isContainer ? (
-                            <span>
-                              Stock: <span className="font-mono">{availableStockBoxes}</span> {item.product.unit || 'Units'}
-                            </span>
-                          ) : item.unitType === 'UNIT' ? (
-                            <span className="flex items-center gap-1.5 flex-wrap">
-                              <span><span className="font-mono">{singleUnitPrice.toFixed(2)}</span> PKR/unit • 1/{packSize} Box</span>
-                              {packSize === 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenPackSizeModal(idx, item.product.name, packSize)}
-                                  className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
-                                >
-                                  <Settings2 className="size-2.5 mr-0.5" />
-                                  <span>Set Pack Size</span>
-                                </button>
-                              )}
-                            </span>
-                          ) : (
-                            <span className="flex items-center gap-1.5 flex-wrap">
-                              <span>
-                                {packSize} {packSize === 1 ? 'unit' : 'units'}/box • Stock: <span className="font-mono">{availableStockBoxes}</span> Boxes
-                              </span>
-                              {packSize === 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenPackSizeModal(idx, item.product.name, packSize)}
-                                  className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
-                                >
-                                  <Settings2 className="size-2.5 mr-0.5" />
-                                  <span>Set Pack Size</span>
-                                </button>
-                              )}
-                            </span>
-                          )}
-                        </div>
+                        <CartItemUnitControls
+                          item={item}
+                          index={idx}
+                          packSize={packSize}
+                          isContainer={isContainer}
+                          singleUnitPrice={singleUnitPrice}
+                          availableStockBoxes={availableStockBoxes}
+                          onToggleUnitType={onToggleUnitType}
+                          onOpenPackSizeModal={onOpenPackSizeModal}
+                        />
                       </div>
 
                       <Button
@@ -382,81 +434,16 @@ export const PosCartSection = React.memo(function PosCartSection({
                               })()}
                             </div>
 
-                            {/* Minimal Segmented Toggle Control (only for container units like Box/Strip/Kit) */}
-                            {isContainer ? (
-                              <div className="inline-flex items-center p-0.5 rounded-lg bg-muted/50 border border-border/70 gap-0.5 mt-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => onToggleUnitType(idx, 'BOX')}
-                                  className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
-                                    item.unitType === 'BOX'
-                                      ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium'
-                                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
-                                  }`}
-                                >
-                                  <Package className="size-3 mr-1" />
-                                  <span>Box</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => onToggleUnitType(idx, 'UNIT')}
-                                  className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
-                                    item.unitType === 'UNIT'
-                                      ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium'
-                                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
-                                  }`}
-                                >
-                                  <Pill className="size-3 mr-1" />
-                                  <span>Unit</span>
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="mt-0.5">
-                                <Badge variant="outline" className="text-micro px-2 py-0.5 font-medium text-primary border-primary/30 bg-primary/10">
-                                  <Package className="size-3 mr-1" />
-                                  {item.product.unit || 'Unit'}
-                                </Badge>
-                              </div>
-                            )}
-
-                            {/* Subtext info */}
-                            <div className="text-micro pt-0.5 truncate text-muted-foreground">
-                              {!isContainer ? (
-                                <span>
-                                  Stock: <span className="font-mono">{availableStockBoxes}</span> {item.product.unit || 'Units'}
-                                </span>
-                              ) : item.unitType === 'UNIT' ? (
-                                <span className="flex items-center gap-1.5 flex-wrap">
-                                  <span><span className="font-mono">{singleUnitPrice.toFixed(2)}</span> PKR/unit • 1/{packSize} Box</span>
-                                  {packSize === 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenPackSizeModal(idx, item.product.name, packSize)}
-                                      className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
-                                    >
-                                      <Settings2 className="size-2.5 mr-0.5" />
-                                      <span>Set Pack Size</span>
-                                    </button>
-                                  )}
-                                </span>
-                              ) : (
-                                <span className="flex items-center gap-1.5 flex-wrap">
-                                  <span>
-                                    {packSize} {packSize === 1 ? 'unit' : 'units'}/box • Stock: <span className="font-mono">{availableStockBoxes}</span> Boxes
-                                  </span>
-                                  {packSize === 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenPackSizeModal(idx, item.product.name, packSize)}
-                                      className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
-                                    >
-                                      <Settings2 className="size-2.5 mr-0.5" />
-                                      <span>Set Pack Size</span>
-                                    </button>
-                                  )}
-                                </span>
-                              )}
-                            </div>
+                            <CartItemUnitControls
+                              item={item}
+                              index={idx}
+                              packSize={packSize}
+                              isContainer={isContainer}
+                              singleUnitPrice={singleUnitPrice}
+                              availableStockBoxes={availableStockBoxes}
+                              onToggleUnitType={onToggleUnitType}
+                              onOpenPackSizeModal={onOpenPackSizeModal}
+                            />
                           </div>
                         </td>
 
