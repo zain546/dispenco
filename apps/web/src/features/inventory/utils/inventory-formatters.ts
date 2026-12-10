@@ -25,7 +25,7 @@ export function formatUnitPlural(unit: string = 'Unit', count?: number): string 
   const lower = cleanUnit.toLowerCase();
   if (lower.endsWith('box')) {
     pluralUnit = cleanUnit.replace(/box$/i, 'Boxes');
-  } else if (lower.endsWith('s') || lower.endsWith('x') || lower.endsWith('ch') || lower.endsWith('sh')) {
+  } else if (lower.endsWith('x') || lower.endsWith('ch') || lower.endsWith('sh')) {
     pluralUnit = `${cleanUnit}es`;
   } else if (lower.endsWith('y') && !/[aeiou]y$/i.test(lower)) {
     pluralUnit = cleanUnit.slice(0, -1) + 'ies';
