@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+early_access: false
+
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "main"
+      - "dev"
+      - "audit-base"
+
+  path_filters:
+    - "!**/node_modules/**"
+    - "!**/.next/**"
+    - "!**/dist/**"
+    - "!**/*.tsbuildinfo"
+    - "!**/pnpm-lock.yaml"
+    - "!**/public/BingSiteAuth.xml"
+
+  path_instructions:
+    - path: "apps/api/**"
+      instructions: |
+        Enforce strict multi-tenant isolation: every Prisma query and mutation must scope by `tenantId` (and `storeId` where applicable) from the authenticated user context, never trusting client-supplied tenant IDs.
+        Verify atomic `prisma.$transaction` usage for stock/batch FEFO deductions, sales, returns, transfers, and Khata ledger updates.
+        Flag unauthenticated webhook/callback header trust, missing RBAC permission guards, N+1 queries, and missing Redis cache invalidation after mutations.
+
+    - path: "apps/web/src/features/**"
+      instructions: |
+        Verify TanStack Query hooks use centralized `queryKeys` from `@/lib/query-keys`, cancel in-flight queries before optimistic updates, perform targeted rollbacks, and disable actions or exports while `isPlaceholderData` or `!isStoreReady`.
+        Check for timezone-safe local calendar date handling (avoid splitting UTC `.toISOString()` timestamps for local date ranges).
+        Ensure thermal receipt and PDF print utilities isolate `@media print` / `@page` styles and handle long product names, addresses, and tax/discount totals without clipping.
+
+    - path: "apps/web/src/app/(marketing)/**"
+      instructions: |
+        Enforce Dispenco SEO/GEO standards from `AGENTS.md`:
+        - Export complete Next.js `metadata` (`title`, `description` 140-160 chars, `alternates.canonical`, `openGraph` with `locale: 'en_PK'`, `twitter`), reusing `publicPageMetadata` where applicable.
+        - Enforce a single `<h1>` per page, semantic HTML tables/landmarks, and valid JSON-LD escaped with `.replace(/</g, '\\u003c')`.
+        - Never hardcode pricing, trial length, or contact info; import from `marketingConfig` and `STARTER_PLAN` (`@dispenco/types`).
+        - Ensure new or renamed public routes are synced in `apps/web/src/app/sitemap.ts`.
+
+    - path: "apps/web/src/app/(dashboard)/**"
+      instructions: |
+        Ensure dashboard layouts and components preserve print isolation (`print:hidden` on chrome/banners, `print:overflow-visible` and `print:h-auto` on scroll containers) and use semantic Tailwind CSS tokens instead of hardcoded hex colors.
+
+chat:
+  auto_reply: true
