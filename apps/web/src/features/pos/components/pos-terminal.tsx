@@ -734,7 +734,7 @@ export function POSTerminal() {
             toast.warning(`Cannot add "${selected.name}" — Out of stock.`);
             return;
           }
-          addToCart(selected, 'UNIT');
+          addToCart(selected);
           clearSearch(true);
         }
       }
@@ -884,24 +884,25 @@ export function POSTerminal() {
     }
   };
 
-  // Handle adding product to cart (defaults to Single Tablet/Sub-unit per pharmacy counter standard)
-  const addToCart = (product: ProductData, initialUnitType: 'BOX' | 'UNIT' = 'UNIT') => {
+  // Handle adding product to cart (defaults to UNIT when packSize > 1, otherwise full package unit)
+  const addToCart = (product: ProductData, initialUnitType?: 'BOX' | 'UNIT') => {
     if (checkDispenseBlocked(product)) return;
 
     const packSize = getPackSize(product);
+    const resolvedUnitType: 'BOX' | 'UNIT' = initialUnitType ?? (packSize > 1 ? 'UNIT' : 'BOX');
     const boxPrice = product.latestSellPrice ?? 0;
     const singleUnitPrice = getSingleUnitPrice(product);
-    const defaultPrice = initialUnitType === 'UNIT' ? singleUnitPrice : boxPrice;
+    const defaultPrice = resolvedUnitType === 'UNIT' ? singleUnitPrice : boxPrice;
     const defaultTaxRate = resolveTaxRateFromCode(product.taxCode);
 
     const existingIndex = cart.findIndex(
-      (item) => item.product.id === product.id && item.unitType === initialUnitType
+      (item) => item.product.id === product.id && item.unitType === resolvedUnitType
     );
 
     const { maxAllowed, totalAvailableUnits, committedUnits } = getMaxAllowedQuantity(
       cart,
       product,
-      initialUnitType,
+      resolvedUnitType,
       existingIndex
     );
 
@@ -909,7 +910,7 @@ export function POSTerminal() {
       playScanError();
       if (committedUnits > 0) {
         toast.warning(
-          `Cannot add more "${product.name}" (${initialUnitType === 'UNIT' ? 'Tablet/Unit' : 'Box'}) — All available stock (${totalAvailableUnits} units) is already in the cart.`
+          `Cannot add more "${product.name}" (${resolvedUnitType === 'UNIT' ? 'Tablet/Unit' : (product.unit || 'Box')}) — All available stock (${totalAvailableUnits} units) is already in the cart.`
         );
       } else {
         toast.warning(`Cannot add "${product.name}" — Out of stock (0 available).`);
@@ -919,7 +920,7 @@ export function POSTerminal() {
 
     setCart((prev) => {
       const idx = prev.findIndex(
-        (item) => item.product.id === product.id && item.unitType === initialUnitType
+        (item) => item.product.id === product.id && item.unitType === resolvedUnitType
       );
       if (idx > -1) {
         const currentQty = prev[idx].quantity;
@@ -928,7 +929,7 @@ export function POSTerminal() {
           playScanError();
           toast.warning(
             `Maximum available stock reached for ${product.name} (${maxAllowed} ${
-              initialUnitType === 'UNIT' ? 'tablet/unit' : product.unit
+              resolvedUnitType === 'UNIT' ? 'tablet/unit' : product.unit
             }s)`
           );
           return prev;
@@ -946,7 +947,7 @@ export function POSTerminal() {
           {
             product,
             quantity: 1,
-            unitType: initialUnitType,
+            unitType: resolvedUnitType,
             unitPrice: defaultPrice,
             discount: 0,
             discountType: 'FLAT',
@@ -959,8 +960,9 @@ export function POSTerminal() {
     playScanSuccess();
     setSearchQuery('');
     setSearchResults([]);
+    const unitLabel = resolvedUnitType === 'UNIT' ? 'Single Tablet/Unit' : (product.unit || 'Full Box');
     toast.success(
-      `Added "${product.name}" (${initialUnitType === 'UNIT' ? 'Single Tablet/Unit' : 'Full Box'}) to cart`,
+      `Added "${product.name}" (${unitLabel}) to cart`,
       { duration: 1500 }
     );
     focusSearchInput();
