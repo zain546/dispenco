@@ -2166,7 +2166,7 @@ export function POSTerminal() {
                                     })()}
                                     {inCartTotal > 0 && (
                                       <Badge className="bg-primary/10 text-primary border-primary/25 text-micro px-1.5 py-0 font-medium shrink-0">
-                                        ✓ In Cart: {unitQty > 0 && `${unitQty} ${packSize > 1 ? 'Unit' : prod.unit}${unitQty > 1 ? 's' : ''}`}{unitQty > 0 && boxQty > 0 && ' + '}{boxQty > 0 && `${boxQty} Box${boxQty > 1 ? 'es' : ''}`}
+                                        ✓ In Cart: {unitQty > 0 && `${unitQty} ${packSize > 1 ? 'Unit' : prod.unit}${unitQty > 1 ? 's' : ''}`}{unitQty > 0 && boxQty > 0 && ' + '}{boxQty > 0 && formatUnitPlural(prod.unit || 'Box', boxQty)}
                                       </Badge>
                                     )}
                                   </div>
@@ -2181,7 +2181,7 @@ export function POSTerminal() {
                                       </span>
                                     ) : packSize > 1 ? (
                                       <span>
-                                        <span className="font-mono">{packSize}</span> units/box • <span className="font-mono">{singlePrice.toFixed(2)}</span> PKR/unit • Stock: <span className="font-mono">{stock}</span> Boxes
+                                        <span className="font-mono">{packSize}</span> units/{(prod.unit || 'box').toLowerCase()} • <span className="font-mono">{singlePrice.toFixed(2)}</span> PKR/unit • Stock: <span className="font-mono">{formatUnitPlural(prod.unit || 'Box', stock)}</span>
                                       </span>
                                     ) : (
                                       <span>Stock: <span className="font-mono">{formatUnitPlural(prod.unit, stock)}</span></span>

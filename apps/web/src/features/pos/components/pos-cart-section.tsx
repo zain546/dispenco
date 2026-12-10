@@ -57,13 +57,14 @@ function CartItemUnitControls({
     item.product.name,
     item.product.unit,
   );
+  const SubUnitIcon = UnitIcon !== Package ? UnitIcon : Pill;
 
   return (
     <>
       {isContainer ? (
         <div className="inline-flex items-center p-0.5 rounded-lg bg-muted/50 border border-border/70 gap-0.5 mt-0.5">
           <button
-            type="button"p
+            type="button"
             onClick={() => onToggleUnitType(index, 'BOX')}
             className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
               item.unitType === 'BOX'
@@ -83,7 +84,7 @@ function CartItemUnitControls({
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
             }`}
           >
-            <Pill className="size-3 mr-1" />
+            <SubUnitIcon className="size-3 mr-1" />
             <span>Unit</span>
           </button>
         </div>
