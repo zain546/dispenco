@@ -5,7 +5,7 @@ const whatsappNumber = '+923186942546';
 
 export const marketingConfig = {
   url: 'https://dispenco.com',
-  email: 'dispenco@gmail.com',
+  email: 'contact@dispenco.com',
   whatsappNumber,
   whatsappHref: `https://wa.me/${whatsappNumber.replace(/\D/g, '')}`,
   address: 'Milaad Chowk, Jhang City, Jhang, Pakistan',

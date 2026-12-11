@@ -21,7 +21,7 @@ This document is the permanent instruction manual for AI coding agents working i
 - **Target Audience & Brand Voice**:
   - **Audience**: Retail pharmacy owners, medical store managers, counter pharmacists, and multi-branch pharmacy chains across Pakistan.
   - **Voice & Tagline**: Clear, practical, trustworthy, and action-oriented. Never write vague hype or unverified claims. Core brand tagline: **"Run your pharmacy, not your paperwork."**
-  - **Contact & Support**: `dispenco@gmail.com`, WhatsApp `+923186942546` (defined centrally in `apps/web/src/components/marketing/config.ts`).
+  - **Contact & Support**: `contact@dispenco.com`, WhatsApp `+923186942546` (defined centrally in `apps/web/src/components/marketing/config.ts`).
 
 ---
 

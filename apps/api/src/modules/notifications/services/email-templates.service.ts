@@ -208,7 +208,7 @@ export class EmailTemplatesService {
               &nbsp;&middot;&nbsp; Pharmacy inventory &amp; billing software<br />
               <a href="${this.whatsappHref}" target="_blank" style="color: ${color.muted}; text-decoration: none;">WhatsApp ${this.whatsappDisplay}</a>
               &nbsp;&middot;&nbsp;
-              <a href="mailto:dispenco@gmail.com" style="color: ${color.muted}; text-decoration: none;">dispenco@gmail.com</a>
+              <a href="mailto:contact@dispenco.com" style="color: ${color.muted}; text-decoration: none;">contact@dispenco.com</a>
               <div style="margin-top: 10px; font-size: 11px; line-height: 17px;">
                 You're receiving this service email because you have a Dispenco account.
               </div>
