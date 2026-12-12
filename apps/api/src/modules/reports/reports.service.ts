@@ -116,7 +116,7 @@ export class ReportsService {
       this.prisma.batch.findMany({
         where: {
           tenantId,
-          quantityRemaining: { gt: 0 },
+          OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
         },
         select: {
           storeId: true,

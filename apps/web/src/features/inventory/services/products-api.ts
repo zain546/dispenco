@@ -17,6 +17,10 @@ export interface ProductData {
   totalStock?: number;
   sellableStock?: number;
   expiredStock?: number;
+  looseUnitsRemaining?: number;
+  sellableLooseUnitsRemaining?: number;
+  totalLooseUnits?: number;
+  sellableLooseUnits?: number;
   batchCount?: number;
   expiredBatchCount?: number;
   nearExpiryBatchCount?: number;
@@ -36,6 +40,7 @@ export interface BatchData {
   sellPrice: number;
   quantityReceived: number;
   quantityRemaining: number;
+  looseUnitsRemaining?: number;
   daysUntilExpiry: number;
   isExpired: boolean;
   isNearExpiry: boolean;

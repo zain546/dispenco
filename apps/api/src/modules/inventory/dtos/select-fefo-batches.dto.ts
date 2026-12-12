@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -33,4 +34,11 @@ export class SelectFefoBatchesDto {
   @IsOptional()
   @IsBoolean()
   allowExpired?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsIn(['PACK', 'BOX', 'UNIT'])
+  unitType?: 'PACK' | 'BOX' | 'UNIT';
 }

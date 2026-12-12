@@ -41,8 +41,10 @@ export class LowStockScanProcessor {
         },
         include: {
           batches: {
-            where: { quantityRemaining: { gt: 0 } },
-            select: { quantityRemaining: true },
+            where: {
+              OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
+            },
+            select: { quantityRemaining: true, looseUnitsRemaining: true },
           },
         },
       });

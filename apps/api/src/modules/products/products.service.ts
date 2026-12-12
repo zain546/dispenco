@@ -12,6 +12,7 @@ import { Prisma } from '@prisma/client';
 import * as Papa from 'papaparse';
 import { SearchService } from '../search/search.service';
 import { RedisCacheService } from '../cache/redis-cache.service';
+import { getPackSizeFromAttributes } from '../../common/utils/stock-units.util';
 
 @Injectable()
 export class ProductsService {
@@ -210,6 +211,9 @@ export class ProductsService {
 
     const storeBatchFilter = effectiveStoreId ? { storeId: effectiveStoreId } : {};
     const stockStatus = query.stockStatus ? query.stockStatus.trim().toUpperCase() : null;
+    const activeStockBatchPredicate = {
+      OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
+    };
 
     // Combine inStockOnly and stockStatus predicates cleanly using AND
     const batchPredicates: Prisma.ProductWhereInput[] = [];
@@ -217,7 +221,7 @@ export class ProductsService {
       batchPredicates.push({
         batches: {
           some: {
-            quantityRemaining: { gt: 0 },
+            ...activeStockBatchPredicate,
             ...storeBatchFilter,
           },
         },
@@ -227,7 +231,7 @@ export class ProductsService {
       batchPredicates.push({
         batches: {
           none: {
-            quantityRemaining: { gt: 0 },
+            ...activeStockBatchPredicate,
             ...storeBatchFilter,
           },
         },
@@ -237,7 +241,7 @@ export class ProductsService {
         batches: {
           some: {
             expiryDate: { lte: now },
-            quantityRemaining: { gt: 0 },
+            ...activeStockBatchPredicate,
             ...storeBatchFilter,
           },
         },
@@ -247,7 +251,7 @@ export class ProductsService {
         batches: {
           some: {
             expiryDate: { gt: now, lte: hundredEightyDaysFromNow },
-            quantityRemaining: { gt: 0 },
+            ...activeStockBatchPredicate,
             ...storeBatchFilter,
           },
         },
@@ -267,7 +271,7 @@ export class ProductsService {
     const batchInclude = {
       batches: {
         where: {
-          quantityRemaining: { gt: 0 },
+          ...activeStockBatchPredicate,
           ...(effectiveStoreId ? { storeId: effectiveStoreId } : {}),
         },
         orderBy: { expiryDate: 'asc' as const },
@@ -289,18 +293,28 @@ export class ProductsService {
           by: ['productId'],
           where: {
             tenantId,
-            quantityRemaining: { gt: 0 },
+            ...activeStockBatchPredicate,
             ...storeBatchFilter,
           },
-          _sum: { quantityRemaining: true },
+          _sum: { quantityRemaining: true, looseUnitsRemaining: true },
         }),
       ]);
 
-      const stockMap = new Map(stockSums.map((s) => [s.productId, s._sum.quantityRemaining ?? 0]));
+      const stockMap = new Map(
+        stockSums.map((s) => [
+          s.productId,
+          {
+            packs: s._sum.quantityRemaining ?? 0,
+            loose: s._sum.looseUnitsRemaining ?? 0,
+          },
+        ]),
+      );
       let lowIds = candidates
         .filter((c) => {
-          const stock = stockMap.get(c.id) ?? 0;
-          return stock > 0 && stock <= c.lowStockThreshold;
+          const entry = stockMap.get(c.id);
+          if (!entry) return false;
+          const hasAnyStock = entry.packs > 0 || entry.loose > 0;
+          return hasAnyStock && entry.packs <= c.lowStockThreshold;
         })
         .map((c) => c.id);
 
@@ -369,14 +383,28 @@ export class ProductsService {
     }
 
     const paginatedItems = rawProducts.map((product) => {
-      const activeStockBatches = product.batches.filter((b: any) => b.quantityRemaining > 0);
+      const packSize = getPackSizeFromAttributes(product.attributes);
+      const activeStockBatches = product.batches.filter(
+        (b: any) => b.quantityRemaining > 0 || (b.looseUnitsRemaining ?? 0) > 0,
+      );
       const nonExpiredBatches = activeStockBatches.filter((b: any) => new Date(b.expiryDate) > now);
       const expiredBatches = activeStockBatches.filter((b: any) => new Date(b.expiryDate) <= now);
 
       const sellableStock = nonExpiredBatches.reduce((sum: number, b: any) => sum + b.quantityRemaining, 0);
       const expiredStock = expiredBatches.reduce((sum: number, b: any) => sum + b.quantityRemaining, 0);
+      const sellableLooseUnitsRemaining = nonExpiredBatches.reduce(
+        (sum: number, b: any) => sum + (b.looseUnitsRemaining ?? 0),
+        0,
+      );
+      const expiredLooseUnitsRemaining = expiredBatches.reduce(
+        (sum: number, b: any) => sum + (b.looseUnitsRemaining ?? 0),
+        0,
+      );
+      const looseUnitsRemaining = sellableLooseUnitsRemaining + expiredLooseUnitsRemaining;
       const totalStock = sellableStock + expiredStock;
-      const isLowStock = totalStock > 0 && totalStock <= product.lowStockThreshold;
+      const totalLooseUnits = totalStock * packSize + looseUnitsRemaining;
+      const sellableLooseUnits = sellableStock * packSize + sellableLooseUnitsRemaining;
+      const isLowStock = (totalStock > 0 || looseUnitsRemaining > 0) && totalStock <= product.lowStockThreshold;
       const fallbackBatch = fallbackBatchMap.get(product.id) || null;
       const fefoBatch = nonExpiredBatches[0] || activeStockBatches[0] || fallbackBatch || product.batches[0] || null;
 
@@ -392,6 +420,10 @@ export class ProductsService {
         totalStock,
         sellableStock,
         expiredStock,
+        looseUnitsRemaining,
+        sellableLooseUnitsRemaining,
+        totalLooseUnits,
+        sellableLooseUnits,
         isLowStock,
         batchCount,
         expiredBatchCount,
@@ -455,14 +487,28 @@ export class ProductsService {
     }
 
     const now = new Date();
-    const activeStockBatches = product.batches.filter((b) => b.quantityRemaining > 0);
+    const packSize = getPackSizeFromAttributes(product.attributes);
+    const activeStockBatches = product.batches.filter(
+      (b) => b.quantityRemaining > 0 || (b.looseUnitsRemaining ?? 0) > 0,
+    );
     const nonExpiredBatches = activeStockBatches.filter((b) => new Date(b.expiryDate) > now);
     const expiredBatches = activeStockBatches.filter((b) => new Date(b.expiryDate) <= now);
 
     const sellableStock = nonExpiredBatches.reduce((sum, b) => sum + b.quantityRemaining, 0);
     const expiredStock = expiredBatches.reduce((sum, b) => sum + b.quantityRemaining, 0);
+    const sellableLooseUnitsRemaining = nonExpiredBatches.reduce(
+      (sum, b) => sum + (b.looseUnitsRemaining ?? 0),
+      0,
+    );
+    const expiredLooseUnitsRemaining = expiredBatches.reduce(
+      (sum, b) => sum + (b.looseUnitsRemaining ?? 0),
+      0,
+    );
+    const looseUnitsRemaining = sellableLooseUnitsRemaining + expiredLooseUnitsRemaining;
     const totalStock = sellableStock + expiredStock;
-    const isLowStock = totalStock > 0 && totalStock <= product.lowStockThreshold;
+    const totalLooseUnits = totalStock * packSize + looseUnitsRemaining;
+    const sellableLooseUnits = sellableStock * packSize + sellableLooseUnitsRemaining;
+    const isLowStock = (totalStock > 0 || looseUnitsRemaining > 0) && totalStock <= product.lowStockThreshold;
     const latestHistoricalBatch =
       activeStockBatches.length === 0 && product.batches.length > 0
         ? [...product.batches].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
@@ -474,6 +520,10 @@ export class ProductsService {
       totalStock,
       sellableStock,
       expiredStock,
+      looseUnitsRemaining,
+      sellableLooseUnitsRemaining,
+      totalLooseUnits,
+      sellableLooseUnits,
       isLowStock,
       expiredBatchCount: expiredBatches.length,
       latestCostPrice: fefoBatch ? Number(fefoBatch.costPrice) : null,
@@ -561,6 +611,24 @@ export class ProductsService {
         });
       }
 
+      const oldPackSize = getPackSizeFromAttributes(existingAttrs);
+      const newPackSize = getPackSizeFromAttributes(mergedAttributes);
+      if (newPackSize !== oldPackSize) {
+        const batchWithLoose = await tx.batch.findFirst({
+          where: {
+            productId: id,
+            tenantId,
+            looseUnitsRemaining: { gt: 0 },
+          },
+          select: { id: true, batchNumber: true, looseUnitsRemaining: true },
+        });
+        if (batchWithLoose) {
+          throw new BadRequestException(
+            `Cannot change Units per Pack while Batch #${batchWithLoose.batchNumber} has ${batchWithLoose.looseUnitsRemaining} loose unit(s) remaining. Finish or recount that batch first.`,
+          );
+        }
+      }
+
       const updateResult = await tx.product.updateMany({
         where: { id, tenantId },
         data: {
@@ -617,7 +685,7 @@ export class ProductsService {
           where: {
             tenantId,
             ...(effectiveStoreId ? { storeId: effectiveStoreId } : {}),
-            quantityRemaining: { gt: 0 },
+            OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
           },
           orderBy: { expiryDate: 'asc' },
         },
@@ -629,6 +697,7 @@ export class ProductsService {
     }
 
     const now = new Date();
+    const packSize = getPackSizeFromAttributes(product.attributes);
     const formattedBatches = product.batches.map((batch) => {
       const expiry = new Date(batch.expiryDate);
       const diffMs = expiry.getTime() - now.getTime();
@@ -642,6 +711,7 @@ export class ProductsService {
         sellPrice: Number(batch.sellPrice),
         quantityReceived: batch.quantityReceived,
         quantityRemaining: batch.quantityRemaining,
+        looseUnitsRemaining: batch.looseUnitsRemaining ?? 0,
         daysUntilExpiry,
         isExpired: daysUntilExpiry <= 0,
         isNearExpiry: daysUntilExpiry > 0 && daysUntilExpiry <= 180,
@@ -653,8 +723,19 @@ export class ProductsService {
     const expiredBatches = formattedBatches.filter((b) => b.isExpired);
     const sellableStock = nonExpiredBatches.reduce((sum, b) => sum + b.quantityRemaining, 0);
     const expiredStock = expiredBatches.reduce((sum, b) => sum + b.quantityRemaining, 0);
+    const sellableLooseUnitsRemaining = nonExpiredBatches.reduce(
+      (sum, b) => sum + (b.looseUnitsRemaining ?? 0),
+      0,
+    );
+    const expiredLooseUnitsRemaining = expiredBatches.reduce(
+      (sum, b) => sum + (b.looseUnitsRemaining ?? 0),
+      0,
+    );
+    const looseUnitsRemaining = sellableLooseUnitsRemaining + expiredLooseUnitsRemaining;
     const totalStock = sellableStock + expiredStock;
-    const isLowStock = totalStock > 0 && totalStock <= product.lowStockThreshold;
+    const totalLooseUnits = totalStock * packSize + looseUnitsRemaining;
+    const sellableLooseUnits = sellableStock * packSize + sellableLooseUnitsRemaining;
+    const isLowStock = (totalStock > 0 || looseUnitsRemaining > 0) && totalStock <= product.lowStockThreshold;
     const fefoBatch = nonExpiredBatches[0] || formattedBatches[0] || null;
 
     return {
@@ -675,6 +756,10 @@ export class ProductsService {
         totalStock,
         sellableStock,
         expiredStock,
+        looseUnitsRemaining,
+        sellableLooseUnitsRemaining,
+        totalLooseUnits,
+        sellableLooseUnits,
         expiredBatchCount: expiredBatches.length,
         isLowStock,
         latestCostPrice: fefoBatch ? fefoBatch.costPrice : null,

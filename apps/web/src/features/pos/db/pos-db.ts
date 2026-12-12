@@ -69,6 +69,7 @@ export interface LocalBatchRecord {
   costPrice: number;
   sellPrice: number;
   quantityRemaining: number;
+  looseUnitsRemaining?: number;
 }
 
 export interface LocalProductRecord {
@@ -86,6 +87,8 @@ export interface LocalProductRecord {
   totalStock: number;
   sellableStock?: number;
   expiredStock?: number;
+  looseUnitsRemaining?: number;
+  sellableLooseUnitsRemaining?: number;
   latestSellPrice?: number | null;
   latestCostPrice?: number | null;
   nearestExpiryDate?: string | null;

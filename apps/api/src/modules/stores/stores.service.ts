@@ -6,6 +6,10 @@ import { CreateStoreDto } from './dtos/create-store.dto';
 import { UpdateStoreDto } from './dtos/update-store.dto';
 import { BulkPricePushDto } from './dtos/bulk-price-push.dto';
 import { BroadcastSettingDto } from './dtos/broadcast-setting.dto';
+import {
+  getPackSizeFromAttributes,
+  getBatchEquivalentPacks,
+} from '../../common/utils/stock-units.util';
 
 @Injectable()
 export class StoresService {
@@ -183,16 +187,18 @@ export class StoresService {
           where: {
             tenantId,
             storeId: { in: storeIds },
-            quantityRemaining: { gt: 0 },
+            OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
           },
           select: {
             storeId: true,
             quantityRemaining: true,
+            looseUnitsRemaining: true,
             costPrice: true,
             sellPrice: true,
             product: {
               select: {
                 lowStockThreshold: true,
+                attributes: true,
               },
             },
           },
@@ -236,11 +242,13 @@ export class StoresService {
           entry = { count: 0, units: 0, cost: 0, retail: 0, lowStock: 0 };
           inventoryByStore.set(batch.storeId, entry);
         }
+        const packSize = getPackSizeFromAttributes(batch.product?.attributes);
+        const equivPacks = getBatchEquivalentPacks(batch, packSize);
         const qty = batch.quantityRemaining;
         entry.count++;
         entry.units += qty;
-        entry.cost += Number(batch.costPrice) * qty;
-        entry.retail += Number(batch.sellPrice) * qty;
+        entry.cost += Number(batch.costPrice) * equivPacks;
+        entry.retail += Number(batch.sellPrice) * equivPacks;
         if (qty <= (batch.product?.lowStockThreshold ?? 10)) {
           entry.lowStock++;
         }
@@ -345,7 +353,7 @@ export class StoresService {
     const batchWhere: Prisma.BatchWhereInput = {
       tenantId,
       storeId: { in: storeIds },
-      quantityRemaining: { gt: 0 },
+      OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
     };
 
     if (dto.productId) {
@@ -375,7 +383,10 @@ export class StoresService {
       const results = await this.prisma.$transaction(
         batches.map((b) =>
           this.prisma.batch.updateMany({
-            where: { id: b.id, quantityRemaining: { gt: 0 } },
+            where: {
+              id: b.id,
+              OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
+            },
             data: {
               sellPrice: Math.max(0, Math.round(Number(b.sellPrice) * multiplier * 100) / 100),
             },

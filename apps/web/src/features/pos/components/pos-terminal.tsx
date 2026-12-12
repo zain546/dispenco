@@ -70,6 +70,8 @@ import {
   isValidDoctorName,
   getProductExpiryStatus,
   getSellableStock,
+  getSellableLooseUnits,
+  getTotalSellableUnits,
   getExpiredStock,
   getCommittedUnitsInCart,
   getMaxAllowedQuantity,
@@ -694,8 +696,7 @@ export function POSTerminal() {
 
   // Centralized hard dispensing guard: blocks adding medicine when all remaining stock is expired
   const checkDispenseBlocked = (product: ProductData): boolean => {
-    const sellable = getSellableStock(product);
-    if (sellable > 0) return false;
+    if (getTotalSellableUnits(product) > 0) return false;
 
     const expired = getExpiredStock(product);
     const expiry = getProductExpiryStatus(product.nearestExpiryDate);
@@ -729,7 +730,7 @@ export function POSTerminal() {
         const selected = searchResults[selectedResultIndex] || searchResults[0];
         if (selected) {
           if (checkDispenseBlocked(selected)) return;
-          if (getSellableStock(selected) <= 0) {
+          if (getTotalSellableUnits(selected) <= 0) {
             playScanError();
             toast.warning(`Cannot add "${selected.name}" — Out of stock.`);
             return;
@@ -2069,8 +2070,10 @@ export function POSTerminal() {
                         const itemConfig = getMedicineIconConfig(prod.category, prod.name, prod.unit);
                         const ItemIcon = itemConfig.Icon;
                         const sellableStock = getSellableStock(prod);
+                        const sellableLoose = getSellableLooseUnits(prod);
                         const expiredStock = getExpiredStock(prod);
-                        const isAllExpired = sellableStock <= 0 && expiredStock > 0;
+                        const hasAnySellable = getTotalSellableUnits(prod) > 0;
+                        const isAllExpired = !hasAnySellable && expiredStock > 0;
                         const stock = sellableStock;
                         const boxPrice = prod.latestSellPrice ?? 0;
                         const packSize = getPackSize(prod);
@@ -2102,7 +2105,7 @@ export function POSTerminal() {
                             data-result-index={idx}
                             className={`p-3 transition-colors text-xs sm:text-sm ${
                               idx === selectedResultIndex ? 'bg-primary/5' : ''
-                            } ${stock <= 0 ? 'opacity-65 hover:bg-destructive/5' : 'hover:bg-muted/40'}`}
+                            } ${!hasAnySellable ? 'opacity-65 hover:bg-destructive/5' : 'hover:bg-muted/40'}`}
                           >
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                               {/* Product Info Column - Clicking row adds default unit */}
@@ -2112,16 +2115,16 @@ export function POSTerminal() {
                                     checkDispenseBlocked(prod);
                                     return;
                                   }
-                                  if (stock <= 0) return;
-                                  handleDropdownIncrement(prod, packSize > 1 ? 'UNIT' : 'BOX');
+                                  if (!hasAnySellable) return;
+                                  handleDropdownIncrement(prod, packSize > 1 || sellableStock <= 0 ? 'UNIT' : 'BOX');
                                 }}
                                 className={`flex items-start sm:items-center gap-2.5 min-w-0 flex-1 ${
-                                  stock <= 0 ? 'cursor-not-allowed' : 'cursor-pointer'
+                                  !hasAnySellable ? 'cursor-not-allowed' : 'cursor-pointer'
                                 }`}
                                 title={
                                   isAllExpired
                                     ? 'All remaining stock is expired and quarantined'
-                                    : stock <= 0
+                                    : !hasAnySellable
                                       ? 'Out of stock'
                                       : 'Click to add to cart'
                                 }
@@ -2175,18 +2178,22 @@ export function POSTerminal() {
                                       <span className="text-destructive font-medium flex items-center gap-1">
                                         0 Sellable • {formatUnitPlural(prod.unit, expiredStock)} Expired (Quarantine)
                                       </span>
-                                    ) : stock <= 0 ? (
+                                    ) : !hasAnySellable ? (
                                       <span className="text-destructive font-medium flex items-center gap-1">
                                         Stock: {formatUnitPlural(prod.unit, 0)} • Out of stock
                                       </span>
                                     ) : packSize > 1 ? (
                                       <span>
-                                        <span className="font-mono">{packSize}</span> units/{(prod.unit || 'box').toLowerCase()} • <span className="font-mono">{singlePrice.toFixed(2)}</span> PKR/unit • Stock: <span className="font-mono">{formatUnitPlural(prod.unit || 'Box', stock)}</span>
+                                        <span className="font-mono">{packSize}</span> units/{(prod.unit || 'box').toLowerCase()} • <span className="font-mono">{singlePrice.toFixed(2)}</span> PKR/unit • Stock:{' '}
+                                        <span className="font-mono">
+                                          {formatUnitPlural(prod.unit || 'Box', stock)}
+                                          {sellableLoose > 0 ? ` · ${sellableLoose} ${sellableLoose === 1 ? 'unit' : 'units'}` : ''}
+                                        </span>
                                       </span>
                                     ) : (
                                       <span>Stock: <span className="font-mono">{formatUnitPlural(prod.unit, stock)}</span></span>
                                     )}
-                                    {sellableStock > 0 && expiredStock > 0 && (
+                                    {hasAnySellable && expiredStock > 0 && (
                                       <span
                                         className="inline-flex items-center gap-1 text-destructive/85 font-medium"
                                         title={`${expiredStock} expired ${prod.unit}(s) on shelf are automatically excluded from POS dispensing`}
@@ -2213,7 +2220,7 @@ export function POSTerminal() {
                                     <Ban className="size-3.5" />
                                     <span>Expired Stock</span>
                                   </div>
-                                ) : stock <= 0 ? (
+                                ) : !hasAnySellable ? (
                                   <div
                                     className="h-8 px-2.5 rounded-lg text-xs font-medium gap-1 inline-flex items-center justify-center bg-destructive/10 text-destructive border border-destructive/25 whitespace-nowrap shrink-0 shadow-2xs select-none"
                                   >
@@ -2438,10 +2445,10 @@ export function POSTerminal() {
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {topSellers.map((prod) => {
-                        const sellable = getSellableStock(prod);
+                        const hasSellable = getTotalSellableUnits(prod) > 0;
                         const expired = getExpiredStock(prod);
-                        const isAllExpired = sellable <= 0 && expired > 0;
-                        const isOutOfStock = sellable <= 0;
+                        const isAllExpired = !hasSellable && expired > 0;
+                        const isOutOfStock = !hasSellable;
                         return (
                           <Button
                             key={prod.id}

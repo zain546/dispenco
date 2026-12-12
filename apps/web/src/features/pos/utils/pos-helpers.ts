@@ -1,15 +1,13 @@
 import type { ProductData } from '@/features/inventory/services/products-api';
 import type { CartItem, UnitType, ExpiryBadgeInfo } from '../types/pos-types';
 
-const MULTI_UNIT_PACKAGE_UNITS = new Set(['box', 'strip', 'kit', 'pack']);
-
 export const getPackSize = (product: ProductData): number => {
   const attrs = (product.attributes || {}) as Record<string, unknown>;
-  return Math.max(1, Number(attrs.packSize) || 1);
+  const raw = Number(attrs.packSize);
+  return Number.isInteger(raw) && raw > 0 ? raw : 1;
 };
 
 export const isMultiUnitPackage = (product: ProductData): boolean =>
-  MULTI_UNIT_PACKAGE_UNITS.has((product.unit || '').trim().toLowerCase()) ||
   getPackSize(product) > 1;
 
 export const getSingleUnitPrice = (product: ProductData): number => {
@@ -117,7 +115,31 @@ export const getExpiredStock = (product: ProductData): number => {
   return 0;
 };
 
-// Calculate maximum allowed quantity for a given unitType considering what's already in cart across all lines
+// Resolve sellable (non-expired) loose remainder units opened across batches
+export const getSellableLooseUnits = (product: ProductData): number => {
+  if (Array.isArray(product.batches) && product.batches.length > 0) {
+    const now = Date.now();
+    return product.batches.reduce((sum, b) => {
+      if ((b.looseUnitsRemaining ?? 0) > 0 && new Date(b.expiryDate).getTime() > now) {
+        return sum + (b.looseUnitsRemaining ?? 0);
+      }
+      return sum;
+    }, 0);
+  }
+  const expiry = getProductExpiryStatus(product.nearestExpiryDate);
+  if (expiry?.isExpired) {
+    return 0;
+  }
+  return Math.max(0, product.sellableLooseUnitsRemaining ?? 0);
+};
+
+// Total sellable single units across sealed packs plus opened-pack loose remainder
+export const getTotalSellableUnits = (product: ProductData): number => {
+  const packSize = getPackSize(product);
+  return getSellableStock(product) * packSize + getSellableLooseUnits(product);
+};
+
+// Calculate maximum allowed quantity for a given unitType considering sealed packs + loose remainder
 export const getMaxAllowedQuantity = (
   cartItems: CartItem[],
   product: ProductData,
@@ -126,11 +148,34 @@ export const getMaxAllowedQuantity = (
 ): { maxAllowed: number; totalAvailableUnits: number; committedUnits: number; remainingUnits: number } => {
   const packSize = getPackSize(product);
   const sellableStockBoxes = getSellableStock(product);
-  const totalAvailableUnits = sellableStockBoxes * packSize;
-  const committedUnits = getCommittedUnitsInCart(cartItems, product.id, packSize, excludeIndex);
+  const sellableLooseUnits = getSellableLooseUnits(product);
+  const totalAvailableUnits = sellableStockBoxes * packSize + sellableLooseUnits;
+
+  let otherBoxCommitted = 0;
+  let otherUnitCommitted = 0;
+  cartItems.forEach((item, idx) => {
+    if (idx === excludeIndex || item.product.id !== product.id) return;
+    if (item.unitType === 'UNIT') {
+      otherUnitCommitted += item.quantity;
+    } else {
+      otherBoxCommitted += item.quantity;
+    }
+  });
+
+  const committedUnits = otherBoxCommitted * packSize + otherUnitCommitted;
   const remainingUnits = Math.max(0, totalAvailableUnits - committedUnits);
 
-  const maxAllowed = unitType === 'UNIT' ? remainingUnits : Math.floor(remainingUnits / packSize);
+  if (unitType === 'UNIT') {
+    return { maxAllowed: remainingUnits, totalAvailableUnits, committedUnits, remainingUnits };
+  }
+
+  // Sealed Box/Pack sales cannot consume opened loose remainder — only unbroken sealed packs
+  const sealedAfterOtherBoxes = Math.max(0, sellableStockBoxes - otherBoxCommitted);
+  const extraSealedNeededByUnits =
+    otherUnitCommitted <= sellableLooseUnits
+      ? 0
+      : Math.ceil((otherUnitCommitted - sellableLooseUnits) / packSize);
+  const maxAllowed = Math.max(0, sealedAfterOtherBoxes - extraSealedNeededByUnits);
 
   return { maxAllowed, totalAvailableUnits, committedUnits, remainingUnits };
 };

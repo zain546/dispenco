@@ -96,6 +96,10 @@ export class InventoryController {
       dto.quantityNeeded,
       dto.storeId,
       dto.allowExpired,
+      undefined,
+      undefined,
+      undefined,
+      dto.unitType === 'UNIT' ? 'UNIT' : 'PACK',
     );
   }
 
