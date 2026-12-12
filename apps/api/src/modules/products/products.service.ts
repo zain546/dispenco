@@ -13,7 +13,12 @@ import * as Papa from 'papaparse';
 import { SearchService } from '../search/search.service';
 import { RedisCacheService } from '../cache/redis-cache.service';
 import { randomUUID } from 'node:crypto';
-import { getPackSizeFromAttributes, PG_INT_MAX } from '../../common/utils/stock-units.util';
+import {
+  assertValidPackSizeInput,
+  getPackSizeFromAttributes,
+  MAX_PACK_SIZE,
+  PG_INT_MAX,
+} from '../../common/utils/stock-units.util';
 
 @Injectable()
 export class ProductsService {
@@ -58,6 +63,8 @@ export class ProductsService {
         );
       }
     }
+
+    assertValidPackSizeInput(dto.attributes);
 
     const mergedAttributes: Record<string, unknown> = {
       ...((dto.attributes as Record<string, unknown>) || {}),
@@ -620,10 +627,13 @@ export class ProductsService {
         }
       }
 
+      assertValidPackSizeInput(dto.attributes);
+
+      const incomingAttrs = (dto.attributes as Record<string, unknown>) || {};
       const existingAttrs = (existingProduct.attributes as Record<string, unknown>) || {};
       const mergedAttributes: Record<string, unknown> = {
         ...existingAttrs,
-        ...((dto.attributes as Record<string, unknown>) || {}),
+        ...incomingAttrs,
         ...(dto.isPriority !== undefined ? { isPriority: dto.isPriority } : {}),
         ...(dto.rackNumber !== undefined ? { rackNumber: dto.rackNumber?.trim() || null } : {}),
         ...(dto.vendorName !== undefined ? { vendorName: dto.vendorName?.trim() || null } : {}),
@@ -637,7 +647,20 @@ export class ProductsService {
       };
 
       const category = normalizedCategory || existingProduct.category || 'GENERAL_ITEM';
-      const validation = validateProductAttributes(category, mergedAttributes);
+      const hasIncomingPackSize = Object.prototype.hasOwnProperty.call(incomingAttrs, 'packSize');
+      const existingRawPackSize = Number(existingAttrs.packSize);
+      const hasValidExistingPackSize =
+        existingAttrs.packSize === undefined ||
+        existingAttrs.packSize === null ||
+        existingAttrs.packSize === '' ||
+        (Number.isInteger(existingRawPackSize) &&
+          existingRawPackSize >= 1 &&
+          existingRawPackSize <= MAX_PACK_SIZE);
+      const attributesForValidation =
+        !hasIncomingPackSize && !hasValidExistingPackSize
+          ? { ...mergedAttributes, packSize: undefined }
+          : mergedAttributes;
+      const validation = validateProductAttributes(category, attributesForValidation);
 
       if (!validation.success) {
         throw new BadRequestException({

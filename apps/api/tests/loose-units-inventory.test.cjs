@@ -20,10 +20,12 @@ require('reflect-metadata');
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  assertValidPackSizeInput,
   computeLooseDeduction,
   addLooseUnitsToBatch,
   getBatchTotalUnits,
   getBatchEquivalentPacks,
+  getPackSizeFromAttributes,
 } = require('../src/common/utils/stock-units.util.ts');
 const { InventoryService } = require('../src/modules/inventory/inventory.service.ts');
 const { SalesService } = require('../src/modules/sales/sales.service.ts');
@@ -503,5 +505,18 @@ describe('Dual-Counter Loose Units Inventory & POS Math', () => {
     assert.equal(replay.id, first.id);
     assert.equal(returnsStore.length, 1);
     assert.equal(batchRestoreCount, 2);
+  });
+
+  test('9. getPackSizeFromAttributes falls back to 1 on legacy attributes while assertValidPackSizeInput rejects bad writes', () => {
+    assert.equal(getPackSizeFromAttributes(undefined), 1);
+    assert.equal(getPackSizeFromAttributes({ packSize: '20 Tablets' }), 1);
+    assert.equal(getPackSizeFromAttributes({ packSize: 20 }), 20);
+    assert.equal(getPackSizeFromAttributes({ packSize: '10' }), 10);
+
+    assert.doesNotThrow(() => assertValidPackSizeInput({}));
+    assert.doesNotThrow(() => assertValidPackSizeInput({ packSize: 20 }));
+    assert.throws(() => assertValidPackSizeInput({ packSize: '20 Tablets' }));
+    assert.throws(() => assertValidPackSizeInput({ packSize: 0 }));
+    assert.throws(() => assertValidPackSizeInput({ packSize: 100001 }));
   });
 });

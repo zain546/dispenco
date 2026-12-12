@@ -9,8 +9,8 @@ export const MAX_PACK_SIZE = 100000;
 export const PG_INT_MAX = 2147483647;
 
 /**
- * Resolves a validated positive integer `packSize` from a product's JSON attributes
- * (defaulting to 1 only when omitted/null/empty, and rejecting invalid/out-of-range sizes).
+ * Resolves a positive integer `packSize` from stored product JSON attributes
+ * safely on read paths (defaulting to 1 if omitted or legacy non-numeric).
  */
 export function getPackSizeFromAttributes(attributes: unknown): number {
   const rawAttr = (attributes as Record<string, unknown> | null | undefined)?.packSize;
@@ -18,12 +18,30 @@ export function getPackSizeFromAttributes(attributes: unknown): number {
     return 1;
   }
   const raw = Number(rawAttr);
+  return Number.isInteger(raw) && raw >= 1 && raw <= MAX_PACK_SIZE ? raw : 1;
+}
+
+/**
+ * Validates an explicit `packSize` provided on product write/import payloads,
+ * rejecting non-integers or out-of-range values with a clear 400 error.
+ */
+export function assertValidPackSizeInput(attributes: unknown): void {
+  if (!attributes || typeof attributes !== 'object') {
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(attributes, 'packSize')) {
+    return;
+  }
+  const rawAttr = (attributes as Record<string, unknown>).packSize;
+  if (rawAttr === undefined || rawAttr === null || rawAttr === '') {
+    return;
+  }
+  const raw = Number(rawAttr);
   if (!Number.isInteger(raw) || raw < 1 || raw > MAX_PACK_SIZE) {
     throw new BadRequestException(
       `Invalid packSize (${String(rawAttr)}): must be a whole integer between 1 and ${MAX_PACK_SIZE}.`,
     );
   }
-  return raw;
 }
 
 /**

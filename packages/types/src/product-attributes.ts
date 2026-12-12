@@ -45,6 +45,7 @@ export const syrupLiquidAttributesSchema = z.object({
   volumeMl: optionalNumber,
   flavor: z.string().optional(),
   strength: z.string().optional(),
+  packSize: optionalPackSizeInt,
   manufacturer: z.string().optional(),
   prescriptionRequired: z.boolean().optional(),
 }).passthrough();
@@ -55,6 +56,7 @@ export const injectionInfusionAttributesSchema = z.object({
   volumeMl: optionalNumber,
   route: z.string().optional(),
   storageTemp: z.string().optional(),
+  packSize: optionalPackSizeInt,
   manufacturer: z.string().optional(),
   prescriptionRequired: z.boolean().optional(),
 }).passthrough();
@@ -65,6 +67,7 @@ export const medicalDeviceAttributesSchema = z.object({
   modelNumber: z.string().optional(),
   warrantyMonths: optionalNonNegativeInt,
   powerSource: z.string().optional(),
+  packSize: optionalPackSizeInt,
   manufacturer: z.string().optional(),
 }).passthrough();
 
@@ -74,6 +77,7 @@ export const cosmeticsPersonalCareAttributesSchema = z.object({
   volumeMl: optionalNumber,
   weightGrams: optionalNumber,
   skinType: z.string().optional(),
+  packSize: optionalPackSizeInt,
   manufacturer: z.string().optional(),
 }).passthrough();
 
@@ -82,6 +86,7 @@ export type CosmeticsPersonalCareAttributes = z.infer<typeof cosmeticsPersonalCa
 export const generalItemAttributesSchema = z.object({
   brand: z.string().optional(),
   description: z.string().optional(),
+  packSize: optionalPackSizeInt,
 }).passthrough();
 
 export type GeneralItemAttributes = z.infer<typeof generalItemAttributesSchema>;
