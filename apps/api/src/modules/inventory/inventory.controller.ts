@@ -11,6 +11,7 @@ import {
 import { InventoryService } from './inventory.service';
 import { ReceiveStockDto } from './dtos/receive-stock.dto';
 import { UpdateBatchDto } from './dtos/update-batch.dto';
+import { SelectFefoBatchesDto } from './dtos/select-fefo-batches.dto';
 import { AdjustStockDto } from './dtos/adjust-stock.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -72,10 +73,11 @@ export class InventoryController {
   @RequirePermissions(Permission.INVENTORY_UPDATE)
   async updateBatch(
     @CurrentUser('tenantId') tenantId: string,
+    @CurrentUser('userId') userId: string,
     @Param('batchId') batchId: string,
     @Body() dto: UpdateBatchDto,
   ) {
-    return this.inventoryService.updateBatch(tenantId, batchId, dto);
+    return this.inventoryService.updateBatch(tenantId, userId, batchId, dto);
   }
 
   /**
@@ -86,7 +88,7 @@ export class InventoryController {
   @RequirePermissions(Permission.SALES_CREATE)
   async selectFefoBatches(
     @CurrentUser('tenantId') tenantId: string,
-    @Body() dto: { productId: string; quantityNeeded: number; storeId?: string; allowExpired?: boolean },
+    @Body() dto: SelectFefoBatchesDto,
   ) {
     return this.inventoryService.selectBatchesForSale(
       tenantId,

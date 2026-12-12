@@ -15,6 +15,7 @@ describe('SalesService - Transactional Sale Creation (createSale)', () => {
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     sale: {
       findFirst: jest.fn(),
@@ -79,6 +80,7 @@ describe('SalesService - Transactional Sale Creation (createSale)', () => {
     jest.resetAllMocks();
     mockTx.batch.updateMany.mockResolvedValue({ count: 1 });
     mockTx.sale.updateMany.mockResolvedValue({ count: 1 });
+    mockTx.customer.updateMany.mockResolvedValue({ count: 1 });
     mockTx.taxRate.findMany.mockResolvedValue([]);
     mockTx.product.findMany.mockResolvedValue([
       { id: 'prod-1', name: 'Augmentin 625mg', unit: 'Pack', attributes: {} },
@@ -234,6 +236,8 @@ describe('SalesService - Transactional Sale Creation (createSale)', () => {
     expect(mockTx.batch.updateMany).toHaveBeenCalledWith({
       where: {
         id: 'batch-fefo-1',
+        tenantId: 'tenant-1',
+        storeId: 'store-1',
         quantityRemaining: { gte: 2 },
       },
       data: {
@@ -281,8 +285,8 @@ describe('SalesService - Transactional Sale Creation (createSale)', () => {
           status: SaleStatus.VOIDED,
         },
       });
-      expect(mockTx.batch.update).toHaveBeenCalledWith({
-        where: { id: 'batch-1' },
+      expect(mockTx.batch.updateMany).toHaveBeenCalledWith({
+        where: { id: 'batch-1', tenantId: 'tenant-1', storeId: 'store-1' },
         data: {
           quantityRemaining: {
             increment: 2,
@@ -358,18 +362,21 @@ describe('SalesService - Transactional Sale Creation (createSale)', () => {
         items: [{ saleItemId: 'si-1', quantity: 5 }],
       });
 
-      expect(result.success).toBe(true);
+      expect(result.id).toBe('ret-1');
 
-      // Verify row lock was acquired for serialization
+      // Verify row lock was acquired before reading sale/returnItems
       expect(mockTx.$queryRawUnsafe).toHaveBeenCalledWith(
         'SELECT "id" FROM "Sale" WHERE "id" = $1 AND "tenantId" = $2 FOR UPDATE',
         'sale-1',
         'tenant-1',
       );
+      expect(mockTx.$queryRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(
+        mockTx.sale.findFirst.mock.invocationCallOrder[0],
+      );
 
       // Verify 1 pack was restored (cumulative target 1 pack minus 0 already restored)
-      expect(mockTx.batch.update).toHaveBeenCalledWith({
-        where: { id: 'batch-1' },
+      expect(mockTx.batch.updateMany).toHaveBeenCalledWith({
+        where: { id: 'batch-1', tenantId: 'tenant-1', storeId: 'store-1' },
         data: {
           quantityRemaining: {
             increment: 1,

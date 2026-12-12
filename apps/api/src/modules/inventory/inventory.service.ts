@@ -45,6 +45,7 @@ export class InventoryService {
     } else {
       store = await this.prisma.store.findFirst({
         where: { tenantId, isActive: true },
+        orderBy: { createdAt: 'asc' },
       });
       if (!store) {
         store = await this.prisma.store.create({
@@ -66,8 +67,8 @@ export class InventoryService {
       throw new BadRequestException('Invalid expiry date format');
     }
 
-    // 4. Create Batch & update metadata inside transaction
-    const newBatch = await this.prisma.$transaction(async (tx) => {
+    // 4. Create Batch & optionally update product metadata inside transaction
+    const { createdBatch: newBatch, totalStock } = await this.prisma.$transaction(async (tx) => {
       // Create batch record
       const createdBatch = await tx.batch.create({
         data: {
@@ -83,10 +84,8 @@ export class InventoryService {
         },
       });
 
-      // Optionally update product metadata if rack/vendor info provided
-      const existingAttrs = (product.attributes as Record<string, unknown>) || {};
-      const updatedAttrs = {
-        ...existingAttrs,
+      // Optionally update product metadata only if rack/vendor info provided
+      const metadataUpdates = {
         ...(dto.rackNumber?.trim() ? { rackNumber: dto.rackNumber.trim() } : {}),
         ...(dto.vendorName?.trim() ? { vendorName: dto.vendorName.trim() } : {}),
         ...(dto.mfgDate?.trim() ? { mfgDate: dto.mfgDate.trim() } : {}),
@@ -98,23 +97,33 @@ export class InventoryService {
           : {}),
       };
 
-      await tx.product.update({
-        where: { id: product.id },
-        data: {
-          attributes: updatedAttrs as Prisma.InputJsonValue,
-        },
+      if (Object.keys(metadataUpdates).length > 0) {
+        await tx.$queryRawUnsafe(
+          `SELECT id FROM "products" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+          product.id,
+          tenantId,
+        );
+        const freshProduct = await tx.product.findFirst({
+          where: { id: product.id, tenantId },
+          select: { attributes: true },
+        });
+        const existingAttrs = (freshProduct?.attributes as Record<string, unknown>) || {};
+        await tx.product.updateMany({
+          where: { id: product.id, tenantId },
+          data: {
+            attributes: { ...existingAttrs, ...metadataUpdates } as Prisma.InputJsonValue,
+          },
+        });
+      }
+
+      const txBatches = await tx.batch.findMany({
+        where: { tenantId, productId: product.id, quantityRemaining: { gt: 0 } },
+        select: { quantityRemaining: true },
       });
+      const txTotalStock = txBatches.reduce((sum, b) => sum + b.quantityRemaining, 0);
 
-      return createdBatch;
+      return { createdBatch, totalStock: txTotalStock };
     });
-
-    // 5. Fetch updated product stock overview
-    const allBatches = await this.prisma.batch.findMany({
-      where: { productId: product.id, quantityRemaining: { gt: 0 } },
-      orderBy: { expiryDate: 'asc' },
-    });
-
-    const totalStock = allBatches.reduce((sum, b) => sum + b.quantityRemaining, 0);
 
     await this.cache.invalidateStoreInventory(tenantId, store?.id);
 
@@ -214,61 +223,127 @@ export class InventoryService {
   /**
    * Update specific batch details (Batch #, Expiry Date, Price, Quantities, Vendor, Invoice, Rack)
    */
-  async updateBatch(tenantId: string, batchId: string, dto: UpdateBatchDto) {
-    const existingBatch = await this.prisma.batch.findFirst({
-      where: { id: batchId, tenantId },
-      include: { product: true },
-    });
-
-    if (!existingBatch) {
-      throw new NotFoundException(`Stock batch with ID "${batchId}" not found`);
-    }
-
-    let expiryDate = existingBatch.expiryDate;
+  async updateBatch(
+    tenantId: string,
+    userId: string | undefined,
+    batchId: string,
+    dto: UpdateBatchDto,
+  ) {
+    let parsedExpiryDate: Date | undefined;
     if (dto.expiryDate) {
       const parsedDate = new Date(dto.expiryDate);
       if (isNaN(parsedDate.getTime())) {
         throw new BadRequestException('Invalid expiry date format');
       }
-      expiryDate = parsedDate;
+      parsedExpiryDate = parsedDate;
     }
 
-    const updatedBatch = await this.prisma.batch.update({
-      where: { id: batchId },
-      data: {
-        ...(dto.batchNumber ? { batchNumber: dto.batchNumber.trim() } : {}),
-        ...(dto.expiryDate ? { expiryDate } : {}),
-        ...(dto.costPrice !== undefined ? { costPrice: new Prisma.Decimal(dto.costPrice) } : {}),
-        ...(dto.sellPrice !== undefined ? { sellPrice: new Prisma.Decimal(dto.sellPrice) } : {}),
-        ...(dto.quantityRemaining !== undefined
-          ? { quantityRemaining: dto.quantityRemaining }
-          : {}),
-        ...(dto.quantityReceived !== undefined
-          ? { quantityReceived: dto.quantityReceived }
-          : {}),
-      },
-    });
+    const normalizeMetaValue = (value?: string | null): string | null =>
+      typeof value === 'string' ? value.trim() || null : null;
 
-    // Update product attributes if procurement / location fields provided
-    const existingAttrs = (existingBatch.product.attributes as Record<string, unknown>) || {};
-    const updatedAttrs = {
-      ...existingAttrs,
-      ...(dto.vendorName !== undefined ? { vendorName: dto.vendorName.trim() || null } : {}),
-      ...(dto.mfgDate !== undefined ? { mfgDate: dto.mfgDate.trim() || null } : {}),
-      ...(dto.purchaseInvoiceNumber !== undefined
-        ? { purchaseInvoiceNumber: dto.purchaseInvoiceNumber.trim() || null }
-        : {}),
-      ...(dto.purchaseInvoiceDate !== undefined
-        ? { purchaseInvoiceDate: dto.purchaseInvoiceDate.trim() || null }
-        : {}),
-      ...(dto.rackNumber !== undefined ? { rackNumber: dto.rackNumber.trim() || null } : {}),
-    };
+    const { existingBatch, updatedBatch, finalAttrs } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(
+        `SELECT id FROM "batches" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+        batchId,
+        tenantId,
+      );
 
-    await this.prisma.product.update({
-      where: { id: existingBatch.productId },
-      data: {
-        attributes: updatedAttrs as Prisma.InputJsonValue,
-      },
+      const batchRecord = await tx.batch.findFirst({
+        where: { id: batchId, tenantId },
+        include: { product: true },
+      });
+
+      if (!batchRecord) {
+        throw new NotFoundException(`Stock batch with ID "${batchId}" not found`);
+      }
+
+      const updateCount = await tx.batch.updateMany({
+        where: { id: batchId, tenantId },
+        data: {
+          ...(dto.batchNumber ? { batchNumber: dto.batchNumber.trim() } : {}),
+          ...(parsedExpiryDate ? { expiryDate: parsedExpiryDate } : {}),
+          ...(dto.costPrice !== undefined ? { costPrice: new Prisma.Decimal(dto.costPrice) } : {}),
+          ...(dto.sellPrice !== undefined ? { sellPrice: new Prisma.Decimal(dto.sellPrice) } : {}),
+          ...(dto.quantityRemaining !== undefined
+            ? { quantityRemaining: dto.quantityRemaining }
+            : {}),
+          ...(dto.quantityReceived !== undefined
+            ? { quantityReceived: dto.quantityReceived }
+            : {}),
+        },
+      });
+
+      if (updateCount.count === 0) {
+        throw new NotFoundException(`Stock batch with ID "${batchId}" not found`);
+      }
+
+      const updated = await tx.batch.findFirstOrThrow({
+        where: { id: batchId, tenantId },
+      });
+
+      if (
+        dto.quantityRemaining !== undefined &&
+        dto.quantityRemaining !== batchRecord.quantityRemaining
+      ) {
+        const difference = dto.quantityRemaining - batchRecord.quantityRemaining;
+        await (tx as any).auditLog.create({
+          data: {
+            tenantId,
+            userId: userId || null,
+            action: 'MANUAL_STOCK_ADJUSTMENT',
+            entityType: 'Batch',
+            entityId: batchId,
+            metadata: {
+              batchNumber: updated.batchNumber,
+              productId: batchRecord.productId,
+              productName: batchRecord.product?.name ?? 'Unknown',
+              oldQuantity: batchRecord.quantityRemaining,
+              newQuantity: dto.quantityRemaining,
+              difference,
+              reason: 'BATCH_EDIT',
+              notes: 'Adjusted via batch edit modal',
+            },
+          },
+        });
+      }
+
+      // Update product attributes if procurement / location fields provided
+      const metadataUpdates = {
+        ...(dto.vendorName !== undefined ? { vendorName: normalizeMetaValue(dto.vendorName) } : {}),
+        ...(dto.mfgDate !== undefined ? { mfgDate: normalizeMetaValue(dto.mfgDate) } : {}),
+        ...(dto.purchaseInvoiceNumber !== undefined
+          ? { purchaseInvoiceNumber: normalizeMetaValue(dto.purchaseInvoiceNumber) }
+          : {}),
+        ...(dto.purchaseInvoiceDate !== undefined
+          ? { purchaseInvoiceDate: normalizeMetaValue(dto.purchaseInvoiceDate) }
+          : {}),
+        ...(dto.rackNumber !== undefined ? { rackNumber: normalizeMetaValue(dto.rackNumber) } : {}),
+      };
+
+      const baseAttrs = (batchRecord.product.attributes as Record<string, unknown>) || {};
+      let mergedAttrs: Record<string, unknown> = { ...baseAttrs };
+
+      if (Object.keys(metadataUpdates).length > 0) {
+        await tx.$queryRawUnsafe(
+          `SELECT id FROM "products" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+          batchRecord.productId,
+          tenantId,
+        );
+        const freshProduct = await tx.product.findFirst({
+          where: { id: batchRecord.productId, tenantId },
+          select: { attributes: true },
+        });
+        const existingAttrs = (freshProduct?.attributes as Record<string, unknown>) || {};
+        mergedAttrs = { ...existingAttrs, ...metadataUpdates };
+        await tx.product.updateMany({
+          where: { id: batchRecord.productId, tenantId },
+          data: {
+            attributes: mergedAttrs as Prisma.InputJsonValue,
+          },
+        });
+      }
+
+      return { existingBatch: batchRecord, updatedBatch: updated, finalAttrs: mergedAttrs };
     });
 
     await this.cache.invalidateStoreInventory(tenantId, existingBatch.storeId);
@@ -284,11 +359,11 @@ export class InventoryService {
         sellPrice: Number(updatedBatch.sellPrice),
         quantityReceived: updatedBatch.quantityReceived,
         quantityRemaining: updatedBatch.quantityRemaining,
-        vendorName: (updatedAttrs.vendorName as string) || null,
-        mfgDate: (updatedAttrs.mfgDate as string) || null,
-        purchaseInvoiceNumber: (updatedAttrs.purchaseInvoiceNumber as string) || null,
-        purchaseInvoiceDate: (updatedAttrs.purchaseInvoiceDate as string) || null,
-        rackNumber: (updatedAttrs.rackNumber as string) || null,
+        vendorName: (finalAttrs.vendorName as string) || null,
+        mfgDate: (finalAttrs.mfgDate as string) || null,
+        purchaseInvoiceNumber: (finalAttrs.purchaseInvoiceNumber as string) || null,
+        purchaseInvoiceDate: (finalAttrs.purchaseInvoiceDate as string) || null,
+        rackNumber: (finalAttrs.rackNumber as string) || null,
       },
     };
   }
@@ -437,60 +512,67 @@ export class InventoryService {
     batchId: string,
     dto: AdjustStockDto,
   ) {
-    const existingBatch = await this.prisma.batch.findFirst({
-      where: { id: batchId, tenantId },
-      include: { product: true },
-    });
-
-    if (!existingBatch) {
-      throw new NotFoundException(`Stock batch with ID "${batchId}" not found`);
-    }
-
-    const oldQuantity = existingBatch.quantityRemaining;
     const newQuantity = dto.newQuantity;
-    const difference = newQuantity - oldQuantity;
 
-    if (difference === 0) {
-      return {
-        success: true,
-        message: 'No stock adjustment needed (quantity unchanged)',
-        batch: {
-          id: existingBatch.id,
-          batchNumber: existingBatch.batchNumber,
-          quantityRemaining: existingBatch.quantityRemaining,
+    const txOutcome = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(
+        `SELECT id FROM "batches" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+        batchId,
+        tenantId,
+      );
+
+      const existingBatch = await tx.batch.findFirst({
+        where: { id: batchId, tenantId },
+        include: { product: true },
+      });
+
+      if (!existingBatch) {
+        throw new NotFoundException(`Stock batch with ID "${batchId}" not found`);
+      }
+
+      const oldQuantity = existingBatch.quantityRemaining;
+      const difference = newQuantity - oldQuantity;
+
+      if (difference === 0) {
+        return {
+          unchanged: true as const,
+          existingBatch,
+          oldQuantity,
+          difference,
+        };
+      }
+
+      if (dto.reason === 'EXPIRED_WRITEOFF' && newQuantity >= oldQuantity) {
+        throw new BadRequestException(
+          'Expired stock write-off must reduce remaining batch quantity.',
+        );
+      }
+
+      // 1. Update batch quantity atomically with tenant scoping (and expiry check for write-offs)
+      const now = new Date();
+      const conditionalUpdate = await tx.batch.updateMany({
+        where: {
+          id: batchId,
+          tenantId,
+          ...(dto.reason === 'EXPIRED_WRITEOFF' ? { expiryDate: { lte: now } } : {}),
         },
-      };
-    }
+        data: {
+          quantityRemaining: newQuantity,
+        },
+      });
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      // 1. Update batch quantity (atomically re-verifying expiry when writing off expired stock)
-      let updatedBatch;
-      if (dto.reason === 'EXPIRED_WRITEOFF') {
-        const now = new Date();
-        const conditionalUpdate = await tx.batch.updateMany({
-          where: {
-            id: batchId,
-            tenantId,
-            expiryDate: { lte: now },
-          },
-          data: {
-            quantityRemaining: newQuantity,
-          },
-        });
-        if (conditionalUpdate.count === 0) {
+      if (conditionalUpdate.count === 0) {
+        if (dto.reason === 'EXPIRED_WRITEOFF') {
           throw new ConflictException(
-            `Batch #${existingBatch.batchNumber} is no longer expired and cannot be written off as expired stock. Please refresh.`
+            `Batch #${existingBatch.batchNumber} is no longer expired and cannot be written off as expired stock. Please refresh.`,
           );
         }
-        updatedBatch = await tx.batch.findUniqueOrThrow({ where: { id: batchId } });
-      } else {
-        updatedBatch = await tx.batch.update({
-          where: { id: batchId },
-          data: {
-            quantityRemaining: newQuantity,
-          },
-        });
+        throw new NotFoundException(`Stock batch with ID "${batchId}" not found`);
       }
+
+      const updatedBatch = await tx.batch.findFirstOrThrow({
+        where: { id: batchId, tenantId },
+      });
 
       // 2. Create AuditLog paper trail entry
       const auditLog = await (tx as any).auditLog.create({
@@ -515,8 +597,29 @@ export class InventoryService {
         },
       });
 
-      return { updatedBatch, auditLog };
+      return {
+        unchanged: false as const,
+        existingBatch,
+        oldQuantity,
+        difference,
+        updatedBatch,
+        auditLog,
+      };
     });
+
+    if (txOutcome.unchanged) {
+      return {
+        success: true,
+        message: 'No stock adjustment needed (quantity unchanged)',
+        batch: {
+          id: txOutcome.existingBatch.id,
+          batchNumber: txOutcome.existingBatch.batchNumber,
+          quantityRemaining: txOutcome.existingBatch.quantityRemaining,
+        },
+      };
+    }
+
+    const { existingBatch, oldQuantity, difference, ...result } = txOutcome;
 
     await this.cache.invalidateStoreInventory(tenantId, existingBatch.storeId);
 
@@ -554,8 +657,25 @@ export class InventoryService {
     },
   ) {
     const effectiveStoreId = query.storeId && query.storeId !== 'all' ? query.storeId : undefined;
-    const expiryWindowDays = Number(query.expiryAlertDays) || 180;
-    const defaultLowThreshold = Number(query.lowStockThreshold) || 20;
+    const rawExpiryInput: unknown = query.expiryAlertDays;
+    const rawExpiryDays =
+      rawExpiryInput !== undefined && rawExpiryInput !== ''
+        ? Number(rawExpiryInput)
+        : 180;
+    if (!Number.isFinite(rawExpiryDays) || rawExpiryDays < 0) {
+      throw new BadRequestException('expiryAlertDays must be a non-negative finite number');
+    }
+    const expiryWindowDays = Math.floor(rawExpiryDays);
+
+    const rawLowInput: unknown = query.lowStockThreshold;
+    const rawLowThreshold =
+      rawLowInput !== undefined && rawLowInput !== ''
+        ? Number(rawLowInput)
+        : 20;
+    if (!Number.isFinite(rawLowThreshold) || rawLowThreshold < 0) {
+      throw new BadRequestException('lowStockThreshold must be a non-negative finite number');
+    }
+    const defaultLowThreshold = Math.floor(rawLowThreshold);
 
     const compute = async () => {
       if (effectiveStoreId) {
@@ -584,6 +704,7 @@ export class InventoryService {
       include: {
         batches: {
           where: {
+            tenantId,
             ...(effectiveStoreId ? { storeId: effectiveStoreId } : {}),
             quantityRemaining: { gt: 0 },
           },
@@ -626,7 +747,7 @@ export class InventoryService {
         daysUntilEarliestExpiry = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
       }
 
-      const threshold = prod.lowStockThreshold || defaultLowThreshold;
+      const threshold = prod.lowStockThreshold ?? defaultLowThreshold;
       const isOutofStock = totalStock <= 0;
       const isLowStock = totalStock > 0 && totalStock <= threshold;
       const isExpiringSoon =
@@ -786,6 +907,7 @@ export class InventoryService {
             unit: true,
             barcode: true,
             lowStockThreshold: true,
+            attributes: true,
           },
         },
         store: {
@@ -817,13 +939,23 @@ export class InventoryService {
       };
     }
 
-    // 2. Collect unique productIds to aggregate sales velocity in a single query
+    // 2. Collect unique productIds to aggregate store-specific stock-unit velocity in a single query
     const productIds = Array.from(new Set(batches.map((b) => b.productId)));
+    const productPackSizeMap = new Map<string, number>();
+    for (const batch of batches) {
+      if (!productPackSizeMap.has(batch.productId)) {
+        const rawPack = Number((batch.product.attributes as Record<string, unknown> | undefined)?.packSize);
+        productPackSizeMap.set(
+          batch.productId,
+          Number.isInteger(rawPack) && rawPack > 0 ? rawPack : 1,
+        );
+      }
+    }
+
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - timeframeDays);
 
-    const salesAggregation = await this.prisma.saleItem.groupBy({
-      by: ['productId'],
+    const recentSaleItems = await this.prisma.saleItem.findMany({
       where: {
         productId: { in: productIds },
         sale: {
@@ -833,16 +965,34 @@ export class InventoryService {
           createdAt: { gte: cutoffDate },
         },
       },
-      _sum: {
+      select: {
+        productId: true,
         quantity: true,
+        unitType: true,
+        stockDeducted: true,
+        sale: {
+          select: {
+            storeId: true,
+          },
+        },
       },
     });
 
     const salesMap = new Map<string, number>();
-    for (const item of salesAggregation) {
-      salesMap.set(item.productId, item._sum.quantity || 0);
+    for (const item of recentSaleItems) {
+      const key = `${item.sale.storeId}:${item.productId}`;
+      const packSize = productPackSizeMap.get(item.productId) ?? 1;
+      const stockUnitsSold =
+        item.stockDeducted > 0
+          ? item.stockDeducted
+          : item.unitType === 'UNIT'
+            ? item.quantity / packSize
+            : item.quantity;
+      salesMap.set(key, (salesMap.get(key) || 0) + stockUnitsSold);
     }
 
+    const consumedForecastDemandByStoreProduct = new Map<string, number>();
+    const queuedStockByStoreProduct = new Map<string, number>();
     const now = new Date();
     const analyzedBatches = batches.map((batch) => {
       const expiry = new Date(batch.expiryDate);
@@ -850,8 +1000,10 @@ export class InventoryService {
       const daysUntilExpiry = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
       const isExpired = daysUntilExpiry <= 0;
 
-      const totalUnitsSold = salesMap.get(batch.productId) || 0;
-      const rawVelocity = totalUnitsSold / timeframeDays;
+      const storeProdKey = `${batch.storeId}:${batch.productId}`;
+      const rawTotalSold = salesMap.get(storeProdKey) || 0;
+      const totalUnitsSold = Math.round(rawTotalSold * 100) / 100;
+      const rawVelocity = rawTotalSold / timeframeDays;
       const dailySalesVelocity = Math.round(rawVelocity * 100) / 100; // 2 decimal places
 
       const costPrice = Number(batch.costPrice);
@@ -889,8 +1041,12 @@ export class InventoryService {
         projectedSoldBeforeExpiry = 0;
         projectedUnsoldQuantity = batch.quantityRemaining;
         actionRecommendation = 'IMMEDIATE_QUARANTINE_OR_WRITEOFF';
-        actionSummary = `Expired ${Math.abs(daysUntilExpiry)} days ago. Quarantined for write-off or supplier claim.`;
-      } else if (dailySalesVelocity === 0) {
+        const expiredDaysAgo = Math.abs(daysUntilExpiry);
+        actionSummary =
+          expiredDaysAgo === 0
+            ? 'Expires today. Quarantined for write-off or supplier return.'
+            : `Expired ${expiredDaysAgo} day${expiredDaysAgo === 1 ? '' : 's'} ago. Quarantined for write-off or supplier return.`;
+      } else if (rawVelocity === 0) {
         projectedSoldBeforeExpiry = 0;
         projectedUnsoldQuantity = batch.quantityRemaining;
         if (daysUntilExpiry <= 90) {
@@ -910,15 +1066,29 @@ export class InventoryService {
           actionSummary = `Zero sales in ${timeframeDays}d, but ${daysUntilExpiry}d shelf life remains. Monitor for movement.`;
         }
       } else {
-        // dailySalesVelocity > 0
-        estimatedDaysToDeplete = Math.ceil(batch.quantityRemaining / dailySalesVelocity);
+        // rawVelocity > 0: allocate projected demand across batches in FEFO order per store & product
+        const queuedBefore = queuedStockByStoreProduct.get(storeProdKey) ?? 0;
+        const cumulativeStockNeeded = queuedBefore + batch.quantityRemaining;
+        queuedStockByStoreProduct.set(storeProdKey, cumulativeStockNeeded);
+
+        estimatedDaysToDeplete = Math.ceil(cumulativeStockNeeded / rawVelocity);
         const depDate = new Date();
         depDate.setDate(depDate.getDate() + estimatedDaysToDeplete);
         depletionDate = depDate.toISOString();
 
+        const alreadyAllocatedDemand = consumedForecastDemandByStoreProduct.get(storeProdKey) ?? 0;
+        const cumulativeDemandUntilExpiry = rawVelocity * Math.max(0, daysUntilExpiry);
+        const availableDemandForBatch = Math.max(
+          0,
+          cumulativeDemandUntilExpiry - alreadyAllocatedDemand,
+        );
         projectedSoldBeforeExpiry = Math.min(
           batch.quantityRemaining,
-          Math.floor(dailySalesVelocity * Math.max(0, daysUntilExpiry)),
+          Math.floor(availableDemandForBatch),
+        );
+        consumedForecastDemandByStoreProduct.set(
+          storeProdKey,
+          alreadyAllocatedDemand + projectedSoldBeforeExpiry,
         );
         projectedUnsoldQuantity = Math.max(0, batch.quantityRemaining - projectedSoldBeforeExpiry);
         const unsoldRatio = projectedUnsoldQuantity / batch.quantityRemaining;

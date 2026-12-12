@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -8,7 +9,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { DiscountType, PaymentMethod } from '@prisma/client';
 
 export class CartItemDto {
@@ -25,9 +26,12 @@ export class CartItemDto {
   @IsOptional()
   unitPrice?: number;
 
-  @IsString()
   @IsOptional()
-  unitType?: 'BOX' | 'UNIT';
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsIn(['BOX', 'UNIT', 'PACK'])
+  unitType?: 'BOX' | 'UNIT' | 'PACK';
 
   @IsNumber()
   @Min(0)

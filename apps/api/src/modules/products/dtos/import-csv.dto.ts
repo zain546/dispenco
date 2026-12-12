@@ -1,5 +1,16 @@
-import { IsString, IsOptional, IsObject, IsArray, ValidateNested, IsNumber, IsBoolean } from 'class-validator';
-import { Type } from 'class-transformer';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsObject,
+  IsArray,
+  ValidateNested,
+  IsNumber,
+  IsInt,
+  Min,
+  IsBoolean,
+} from 'class-validator';
+import { Type, Transform } from 'class-transformer';
 
 export class ParseCsvImportDto {
   @IsString()
@@ -11,7 +22,9 @@ export class ParseCsvImportDto {
 }
 
 export class CsvProductImportItemDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'Product name is required' })
   name!: string;
 
   @IsOptional()
@@ -26,13 +39,15 @@ export class CsvProductImportItemDto {
   @IsString()
   unit?: string;
 
-  @IsNumber()
   @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
   unitPrice!: number;
 
   @IsOptional()
-  @IsNumber()
   @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
   costPrice?: number;
 
   @IsOptional()
@@ -40,8 +55,9 @@ export class CsvProductImportItemDto {
   barcode?: string;
 
   @IsOptional()
-  @IsNumber()
   @Type(() => Number)
+  @IsInt()
+  @Min(0)
   initialStockQuantity?: number;
 
   @IsOptional()
@@ -65,8 +81,9 @@ export class CsvProductImportItemDto {
   rackNumber?: string;
 
   @IsOptional()
-  @IsNumber()
   @Type(() => Number)
+  @IsInt()
+  @Min(0)
   lowStockThreshold?: number;
 
   @IsOptional()

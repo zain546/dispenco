@@ -9,8 +9,13 @@ import {
   Min,
   IsObject,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+const trimString = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 export class CreateProductDto {
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty({ message: 'Product name is required' })
   name!: string;
@@ -19,10 +24,12 @@ export class CreateProductDto {
   @IsOptional()
   genericName?: string;
 
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty({ message: 'Category is required' })
   category!: string;
 
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty({ message: 'Unit of measure is required' })
   unit!: string;

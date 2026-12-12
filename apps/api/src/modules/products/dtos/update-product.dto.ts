@@ -57,10 +57,6 @@ export class UpdateProductDto {
 
   @IsString()
   @IsOptional()
-  batchNumber?: string;
-
-  @IsString()
-  @IsOptional()
   rackNumber?: string;
 
   @IsString()

@@ -17,6 +17,88 @@ export class SalesService {
     private readonly cache: RedisCacheService,
   ) {}
 
+  private formatSaleReceiptResponse(
+    sale: {
+      id: string;
+      receiptNumber: string | null;
+      totalAmount: any;
+      discountAmount: any;
+      taxAmount: any;
+      status: SaleStatus;
+      createdAt: Date;
+      doctorName: string | null;
+      customer?: { id: string; name: string; phone: string | null } | null;
+      user?: { id: string; name: string | null; email: string | null } | null;
+      saleItems: Array<{
+        id: string;
+        productId: string;
+        quantity: number;
+        unitPrice: any;
+        discount: any;
+        taxApplied: any;
+        product: { name: string; unit: string };
+        batch: { batchNumber: string; expiryDate?: Date | null };
+      }>;
+    },
+    opts: {
+      message: string;
+      paymentMethod: PaymentMethod;
+      walkInCustomerName?: string | null;
+      walkInCustomerPhone?: string | null;
+      subtotal?: number;
+    },
+  ) {
+    const walkInName = opts.walkInCustomerName?.trim() || null;
+    const walkInPhone = opts.walkInCustomerPhone?.trim() || null;
+    const computedSubtotal =
+      opts.subtotal ??
+      sale.saleItems.reduce(
+        (sum, si) => sum + Number(si.unitPrice) * si.quantity,
+        0,
+      );
+
+    return {
+      success: true,
+      message: opts.message,
+      sale: {
+        id: sale.id,
+        receiptNumber: sale.receiptNumber,
+        totalAmount: Number(sale.totalAmount),
+        discountAmount: Number(sale.discountAmount),
+        taxAmount: Number(sale.taxAmount),
+        subtotal: computedSubtotal,
+        status: sale.status,
+        createdAt: sale.createdAt.toISOString(),
+        customerName: sale.customer?.name || walkInName || null,
+        customer: sale.customer
+          ? { id: sale.customer.id, name: sale.customer.name, phone: sale.customer.phone }
+          : walkInName
+            ? { id: 'walkin', name: walkInName, phone: walkInPhone }
+            : null,
+        doctorName: sale.doctorName || 'Self',
+        paymentMethod: opts.paymentMethod,
+        itemsCount: sale.saleItems.length,
+        cashierName: sale.user?.name || 'Staff',
+        user: sale.user ? { id: sale.user.id, name: sale.user.name, email: sale.user.email } : undefined,
+        items: sale.saleItems.map((si) => ({
+          id: si.id,
+          productId: si.productId,
+          productName: si.product.name,
+          unit: si.product.unit,
+          batchNumber: si.batch.batchNumber,
+          ...(si.batch.expiryDate ? { expiryDate: si.batch.expiryDate.toISOString() } : {}),
+          quantity: si.quantity,
+          unitPrice: Number(si.unitPrice),
+          discount: Number(si.discount),
+          discountAmount: Number(si.discount),
+          taxApplied: Number(si.taxApplied),
+          taxAmount: Number(si.taxApplied),
+          lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount) + Number(si.taxApplied),
+        })),
+      },
+    };
+  }
+
   async createSale(tenantId: string, userId: string, dto: CreateSaleDto) {
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException('Sale cart must contain at least one medicine item');
@@ -51,12 +133,16 @@ export class SalesService {
     } else {
       const defaultStore = await this.prisma.store.findFirst({
         where: { tenantId, isActive: true },
+        orderBy: { createdAt: 'asc' },
       });
       if (!defaultStore) {
         throw new NotFoundException('No active store found for this tenant');
       }
       targetStoreId = defaultStore.id;
     }
+
+    let customerCreated = false;
+    let replayedFromDb = false;
 
     // Execute atomic transaction
     const result = await this.prisma.$transaction(async (tx) => {
@@ -79,6 +165,11 @@ export class SalesService {
                 },
                 customer: true,
                 store: true,
+                payments: {
+                  select: { method: true },
+                  orderBy: { createdAt: 'desc' },
+                  take: 1,
+                },
                 user: {
                   select: {
                     id: true,
@@ -92,47 +183,33 @@ export class SalesService {
         });
 
         if (existingPayment?.sale) {
+          replayedFromDb = true;
           const s = existingPayment.sale;
-          return {
-            success: true,
+          const replayPaymentMethod =
+            existingPayment.method ||
+            s.payments?.[0]?.method ||
+            dto.paymentMethod ||
+            PaymentMethod.CASH;
+
+          return this.formatSaleReceiptResponse(s, {
             message: `Sale already processed (recovered from transaction record). Receipt: ${s.receiptNumber}`,
-            sale: {
-              id: s.id,
-              receiptNumber: s.receiptNumber,
-              totalAmount: Number(s.totalAmount),
-              discountAmount: Number(s.discountAmount),
-              taxAmount: Number(s.taxAmount),
-              subtotal: Number(s.totalAmount) + Number(s.discountAmount) - Number(s.taxAmount),
-              status: s.status,
-              createdAt: s.createdAt.toISOString(),
-              customerName: s.customer?.name || dto.customerName?.trim() || 'Walk-in Customer',
-              customer: s.customer,
-              doctorName: s.doctorName || 'Self',
-              cashierName: s.user?.name || 'Staff',
-              itemsCount: s.saleItems.length,
-              items: s.saleItems.map((si) => ({
-                id: si.id,
-                productId: si.productId,
-                productName: si.product.name,
-                unit: si.product.unit,
-                batchNumber: si.batch.batchNumber,
-                expiryDate: si.batch.expiryDate.toISOString(),
-                quantity: si.quantity,
-                unitPrice: Number(si.unitPrice),
-                discount: Number(si.discount),
-                discountAmount: Number(si.discount),
-                taxApplied: Number(si.taxApplied),
-                taxAmount: Number(si.taxApplied),
-                lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount),
-              })),
-            },
-          };
+            paymentMethod: replayPaymentMethod,
+            walkInCustomerName: dto.customerName,
+            walkInCustomerPhone: dto.customerPhone,
+          });
         }
       }
 
-      // 1. Customer linkage: only link or auto-create a Customer ledger row if customerId was provided OR a valid phone is supplied
+      // 1. Customer linkage: verify explicit customerId belongs to tenant or resolve/create by phone
       let customerId = dto.customerId;
-      if (!customerId && dto.customerPhone?.trim()) {
+      if (customerId) {
+        const selectedCustomer = await tx.customer.findFirst({
+          where: { id: customerId, tenantId },
+        });
+        if (!selectedCustomer) {
+          throw new NotFoundException(`Customer with ID "${customerId}" not found`);
+        }
+      } else if (dto.customerPhone?.trim()) {
         const cleanPhone = dto.customerPhone.trim();
         const existingCustomer = await tx.customer.findFirst({
           where: { tenantId, phone: cleanPhone },
@@ -149,6 +226,7 @@ export class SalesService {
             },
           });
           customerId = newCust.id;
+          customerCreated = true;
         }
       }
 
@@ -221,31 +299,34 @@ export class SalesService {
           }
         }
 
-        // Determine effective tax rate percent for product from taxCode or item override
-        let effectiveTaxRatePercent = item.taxRatePercent ?? 0;
-        if (effectiveTaxRatePercent === 0 && product.taxCode) {
-          const cleanCode = product.taxCode.toUpperCase().trim();
-          const rateFromDb = taxRateMap.get(cleanCode);
+        // Determine effective tax rate percent (preserve explicit 0 override from POS)
+        let effectiveTaxRatePercent = item.taxRatePercent;
+        if (effectiveTaxRatePercent === undefined) {
+          effectiveTaxRatePercent = 0;
+          if (product.taxCode) {
+            const cleanCode = product.taxCode.toUpperCase().trim();
+            const rateFromDb = taxRateMap.get(cleanCode);
 
-          if (rateFromDb !== undefined) {
-            effectiveTaxRatePercent = rateFromDb;
-          } else {
-            switch (cleanCode) {
-              case 'EXEMPT':
-              case 'ZERO':
-                effectiveTaxRatePercent = 0;
-                break;
-              case 'REDUCED_5':
-              case 'REDUCED':
-                effectiveTaxRatePercent = 5;
-                break;
-              case 'STANDARD':
-              case 'GST_18':
-              case 'DEFAULT':
-                effectiveTaxRatePercent = 18;
-                break;
-              default:
-                effectiveTaxRatePercent = 0;
+            if (rateFromDb !== undefined) {
+              effectiveTaxRatePercent = rateFromDb;
+            } else {
+              switch (cleanCode) {
+                case 'EXEMPT':
+                case 'ZERO':
+                  effectiveTaxRatePercent = 0;
+                  break;
+                case 'REDUCED_5':
+                case 'REDUCED':
+                  effectiveTaxRatePercent = 5;
+                  break;
+                case 'STANDARD':
+                case 'GST_18':
+                case 'DEFAULT':
+                  effectiveTaxRatePercent = 18;
+                  break;
+                default:
+                  effectiveTaxRatePercent = 0;
+              }
             }
           }
         }
@@ -256,7 +337,9 @@ export class SalesService {
           );
         }
 
-        const packSize = Number((product.attributes as Record<string, unknown>)?.packSize) || 1;
+        const rawPackSize = Number((product.attributes as Record<string, unknown>)?.packSize);
+        const packSize =
+          Number.isInteger(rawPackSize) && rawPackSize > 0 ? rawPackSize : 1;
         const isSingleUnit = item.unitType === 'UNIT';
         const stockQuantityToDeduct = isSingleUnit
           ? Math.max(1, Math.ceil(item.quantity / packSize))
@@ -278,10 +361,12 @@ export class SalesService {
 
         // Deduct from selected FEFO batches
         for (const alloc of fefoResult.allocations) {
-          // Decrement batch quantityRemaining atomically with concurrency guard
+          // Decrement batch quantityRemaining atomically with tenant, store, and concurrency guard
           const updateResult = await tx.batch.updateMany({
             where: {
               id: alloc.batchId,
+              tenantId,
+              storeId: targetStoreId,
               quantityRemaining: { gte: alloc.quantityToDeduct },
             },
             data: {
@@ -420,14 +505,28 @@ export class SalesService {
 
       // 5. Update Customer Khata balance if sale is on credit
       if (isOnCredit && customerId) {
-        await tx.customer.update({
-          where: { id: customerId },
-          data: {
-            creditBalance: {
-              increment: new Prisma.Decimal(totalAmount),
+        if (typeof (tx.customer as any).updateMany === 'function') {
+          const custUpdate = await tx.customer.updateMany({
+            where: { id: customerId, tenantId },
+            data: {
+              creditBalance: {
+                increment: new Prisma.Decimal(totalAmount),
+              },
             },
-          },
-        });
+          });
+          if (custUpdate.count === 0) {
+            throw new NotFoundException(`Customer with ID "${customerId}" not found`);
+          }
+        } else {
+          await tx.customer.update({
+            where: { id: customerId },
+            data: {
+              creditBalance: {
+                increment: new Prisma.Decimal(totalAmount),
+              },
+            },
+          });
+        }
       }
 
       // 6. Create Payment Record if payment method provided
@@ -459,48 +558,20 @@ export class SalesService {
         },
       });
 
-      return {
-        success: true,
+      return this.formatSaleReceiptResponse(sale, {
         message: `Sale completed successfully. Receipt: ${receiptNumber}`,
-        sale: {
-          id: sale.id,
-          receiptNumber: sale.receiptNumber,
-          totalAmount: Number(sale.totalAmount),
-          discountAmount: Number(sale.discountAmount),
-          taxAmount: Number(sale.taxAmount),
-          subtotal: Number(runningSubtotal),
-          status: sale.status,
-        createdAt: sale.createdAt.toISOString(),
-          customerName: sale.customer?.name || dto.customerName?.trim() || null,
-          customer: sale.customer
-            ? { id: sale.customer.id, name: sale.customer.name, phone: sale.customer.phone }
-            : dto.customerName?.trim()
-            ? { id: 'walkin', name: dto.customerName.trim(), phone: dto.customerPhone?.trim() || null }
-            : null,
-          doctorName: sale.doctorName || 'Self',
-          paymentMethod,
-          itemsCount: sale.saleItems.length,
-          cashierName: sale.user?.name || 'Staff',
-          user: sale.user ? { id: sale.user.id, name: sale.user.name, email: sale.user.email } : undefined,
-          items: sale.saleItems.map((si) => ({
-            id: si.id,
-            productId: si.productId,
-            productName: si.product.name,
-            unit: si.product.unit,
-            batchNumber: si.batch.batchNumber,
-            quantity: si.quantity,
-            unitPrice: Number(si.unitPrice),
-            discount: Number(si.discount),
-            taxApplied: Number(si.taxApplied),
-            lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount) + Number(si.taxApplied),
-          })),
-        },
-      };
+        paymentMethod,
+        walkInCustomerName: dto.customerName,
+        walkInCustomerPhone: dto.customerPhone,
+        subtotal: Number(runningSubtotal),
+      });
     });
 
-    await this.cache.invalidateStoreInventory(tenantId, targetStoreId);
-    if (isOnCredit || dto.customerId) {
-      await this.cache.del(`customers:summary:${tenantId}`);
+    if (!replayedFromDb) {
+      await this.cache.invalidateStoreInventory(tenantId, targetStoreId);
+      if (isOnCredit || dto.customerId || customerCreated) {
+        await this.cache.del(`customers:summary:${tenantId}`);
+      }
     }
 
     // Cache idempotent response for 24 hours to prevent duplicate sale creation on network retry
@@ -823,6 +894,7 @@ export class SalesService {
         include: {
           saleItems: true,
           returns: { select: { id: true, returnNumber: true } },
+          payments: { select: { gatewayRef: true } },
         },
       });
 
@@ -855,32 +927,49 @@ export class SalesService {
         throw new BadRequestException(`Sale #${sale.receiptNumber || saleId} is already voided`);
       }
 
-      // Restore quantityRemaining for each batch affected
+      // Restore quantityRemaining for each batch affected with tenant & store scoping
       for (const item of sale.saleItems) {
         const packsToRestore = item.stockDeducted && item.stockDeducted > 0
           ? item.stockDeducted
           : item.quantity;
 
-        await tx.batch.update({
-          where: { id: item.batchId },
+        const batchRestore = await tx.batch.updateMany({
+          where: { id: item.batchId, tenantId, storeId: sale.storeId },
           data: {
             quantityRemaining: {
               increment: packsToRestore,
             },
           },
         });
+        if (batchRestore.count === 0) {
+          throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+        }
       }
 
       // Revert customer credit balance if sale was on credit
       if (sale.status === SaleStatus.ON_CREDIT && sale.customerId) {
-        await tx.customer.update({
-          where: { id: sale.customerId },
-          data: {
-            creditBalance: {
-              decrement: sale.totalAmount,
+        if (typeof (tx.customer as any).updateMany === 'function') {
+          const custRestore = await tx.customer.updateMany({
+            where: { id: sale.customerId, tenantId },
+            data: {
+              creditBalance: {
+                decrement: sale.totalAmount,
+              },
             },
-          },
-        });
+          });
+          if (custRestore.count === 0) {
+            throw new NotFoundException(`Customer "${sale.customerId}" not found`);
+          }
+        } else {
+          await tx.customer.update({
+            where: { id: sale.customerId },
+            data: {
+              creditBalance: {
+                decrement: sale.totalAmount,
+              },
+            },
+          });
+        }
       }
 
       // Write AuditLog entry
@@ -900,22 +989,32 @@ export class SalesService {
         },
       });
 
+      const gatewayRefs = (sale.payments ?? [])
+        .map((p) => p.gatewayRef)
+        .filter((ref): ref is string => Boolean(ref));
+
       return {
-        success: true,
-        message: `Sale #${sale.receiptNumber} has been successfully voided and inventory stock was restored.`,
-        saleId: sale.id,
-        status: SaleStatus.VOIDED,
-        storeId: sale.storeId,
-        wasOnCredit: sale.status === SaleStatus.ON_CREDIT,
+        response: {
+          success: true,
+          message: `Sale #${sale.receiptNumber} has been successfully voided and inventory stock was restored.`,
+          saleId: sale.id,
+          status: SaleStatus.VOIDED,
+          storeId: sale.storeId,
+          wasOnCredit: sale.status === SaleStatus.ON_CREDIT,
+        },
+        gatewayRefs,
       };
     });
 
-    await this.cache.invalidateStoreInventory(tenantId, result.storeId);
-    if (result.wasOnCredit) {
+    await this.cache.invalidateStoreInventory(tenantId, result.response.storeId);
+    if (result.response.wasOnCredit) {
       await this.cache.del(`customers:summary:${tenantId}`);
     }
+    for (const ref of result.gatewayRefs) {
+      await this.cache.del(`idempotency:sale:${tenantId}:${ref}`);
+    }
 
-    return result;
+    return result.response;
   }
 
   /**
@@ -927,6 +1026,21 @@ export class SalesService {
   async createReturn(tenantId: string, userId: string, dto: CreateReturnDto) {
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException('At least one item must be selected for return');
+    }
+
+    const idempotencyKey = dto.clientReturnId
+      ? `idempotency:return:${tenantId}:${dto.clientReturnId}`
+      : null;
+    if (idempotencyKey) {
+      const cachedReturn = await this.cache.get<any>(idempotencyKey);
+      if (cachedReturn) {
+        return cachedReturn;
+      }
+    }
+
+    const trimmedReason = dto.reason.trim();
+    if (!trimmedReason) {
+      throw new BadRequestException('Return reason is required');
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -974,6 +1088,18 @@ export class SalesService {
       if (refundMethod === 'CREDIT' && !sale.customerId) {
         throw new BadRequestException(
           'Cannot issue a Khata credit adjustment for a walk-in sale without a registered customer account.',
+        );
+      }
+
+      if (sale.status === SaleStatus.ON_CREDIT && refundMethod !== 'CREDIT') {
+        throw new BadRequestException(
+          'Returns against an unpaid Khata credit sale must use CREDIT adjustment rather than cash or digital payout.',
+        );
+      }
+
+      if (sale.status !== SaleStatus.ON_CREDIT && refundMethod === 'CREDIT') {
+        throw new BadRequestException(
+          'Khata CREDIT adjustment is only allowed for sales originally billed on credit (ON_CREDIT).',
         );
       }
 
@@ -1045,8 +1171,15 @@ export class SalesService {
           lineNetBeforeOverall - lineOverallDiscountShare + lineTax,
         );
 
-        const refundAmount =
-          Math.round((lineEffectiveTotal * (requestedQty / saleItem.quantity)) * 100) / 100;
+        const newCumulativeReturned = previouslyReturned + requestedQty;
+        const cumulativeRefundTargetCents = Math.round(
+          lineEffectiveTotal * (newCumulativeReturned / saleItem.quantity) * 100,
+        );
+        const previouslyRefundedCents = Math.round(
+          saleItem.returnItems.reduce((acc, ri) => acc + Number(ri.refundAmount || 0), 0) * 100,
+        );
+        const refundCents = Math.max(0, cumulativeRefundTargetCents - previouslyRefundedCents);
+        const refundAmount = refundCents / 100;
         const unitRefund =
           requestedQty > 0
             ? Math.round((refundAmount / requestedQty) * 100) / 100
@@ -1090,7 +1223,7 @@ export class SalesService {
           saleId: sale.id,
           processedByUserId: userId,
           returnNumber,
-          reason: dto.reason.trim(),
+          reason: trimmedReason,
           notes: dto.notes?.trim() || null,
           refundAmount: new Prisma.Decimal(totalRefund),
           refundMethod,
@@ -1140,32 +1273,49 @@ export class SalesService {
         },
       });
 
-      // 5. Restore batch stock quantity atomically
+      // 5. Restore batch stock quantity atomically with tenant & store scoping
       let totalPacksRestored = 0;
       for (const item of preparedReturnItems) {
         if (item.packsToRestore > 0) {
           totalPacksRestored += item.packsToRestore;
-          await tx.batch.update({
-            where: { id: item.batchId },
+          const restoreRes = await tx.batch.updateMany({
+            where: { id: item.batchId, tenantId, storeId: sale.storeId },
             data: {
               quantityRemaining: {
                 increment: item.packsToRestore,
               },
             },
           });
+          if (restoreRes.count === 0) {
+            throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+          }
         }
       }
 
       // 6. Adjust customer credit balance strictly when refundMethod is CREDIT and customer exists
       if (refundMethod === 'CREDIT' && sale.customerId) {
-        await tx.customer.update({
-          where: { id: sale.customerId },
-          data: {
-            creditBalance: {
-              decrement: new Prisma.Decimal(totalRefund),
+        if (typeof (tx.customer as any).updateMany === 'function') {
+          const custRes = await tx.customer.updateMany({
+            where: { id: sale.customerId, tenantId },
+            data: {
+              creditBalance: {
+                decrement: new Prisma.Decimal(totalRefund),
+              },
             },
-          },
-        });
+          });
+          if (custRes.count === 0) {
+            throw new NotFoundException(`Customer "${sale.customerId}" not found`);
+          }
+        } else {
+          await tx.customer.update({
+            where: { id: sale.customerId },
+            data: {
+              creditBalance: {
+                decrement: new Prisma.Decimal(totalRefund),
+              },
+            },
+          });
+        }
       }
 
       // 7. Write AuditLog entry
@@ -1184,7 +1334,7 @@ export class SalesService {
             refundMethod,
             itemsCount: preparedReturnItems.length,
             quantityRestored: totalPacksRestored,
-            reason: dto.reason,
+            reason: trimmedReason,
           },
         },
       });
@@ -1198,6 +1348,10 @@ export class SalesService {
       result.sale?.storeId ? this.cache.del(`returns:summary:${tenantId}:${result.sale.storeId}`) : Promise.resolve(),
       result.refundMethod === 'CREDIT' ? this.cache.del(`customers:summary:${tenantId}`) : Promise.resolve(),
     ]);
+
+    if (idempotencyKey) {
+      await this.cache.set(idempotencyKey, result, 86400);
+    }
 
     return result;
   }
@@ -1278,17 +1432,30 @@ export class SalesService {
       }),
       this.prisma.return.count({ where }),
       this.cache.wrap(summaryCacheKey, 45, async () => {
-        const [storeTotals, storeUnitsAggregate, todayReturnsCount] = await Promise.all([
+        const [storeTotals, storeReturnItems, todayReturnsCount] = await Promise.all([
           this.prisma.return.aggregate({
             where: baseStoreWhere,
             _count: { id: true },
             _sum: { refundAmount: true },
           }),
-          this.prisma.returnItem.aggregate({
+          this.prisma.returnItem.findMany({
             where: {
               return: baseStoreWhere,
             },
-            _sum: { quantity: true },
+            orderBy: [
+              { return: { createdAt: 'asc' } },
+              { id: 'asc' },
+            ],
+            select: {
+              saleItemId: true,
+              quantity: true,
+              saleItem: {
+                select: {
+                  quantity: true,
+                  stockDeducted: true,
+                },
+              },
+            },
           }),
           this.prisma.return.count({
             where: {
@@ -1298,10 +1465,28 @@ export class SalesService {
           }),
         ]);
 
+        const cumulativeReturnedBySaleItem = new Map<string, number>();
+        let totalUnitsRestocked = 0;
+        for (const ri of storeReturnItems) {
+          const prevQty = cumulativeReturnedBySaleItem.get(ri.saleItemId) ?? 0;
+          const nextQty = prevQty + ri.quantity;
+          cumulativeReturnedBySaleItem.set(ri.saleItemId, nextQty);
+
+          const stockDeducted = ri.saleItem?.stockDeducted ?? 0;
+          const soldQty = ri.saleItem?.quantity ?? 0;
+          if (stockDeducted > 0 && soldQty > 0) {
+            const targetAfter = Math.floor((stockDeducted * nextQty) / soldQty);
+            const targetBefore = Math.floor((stockDeducted * prevQty) / soldQty);
+            totalUnitsRestocked += Math.max(0, targetAfter - targetBefore);
+          } else {
+            totalUnitsRestocked += ri.quantity;
+          }
+        }
+
         return {
           totalReturns: storeTotals._count.id || 0,
           totalRefundAmount: Number(storeTotals._sum.refundAmount || 0),
-          totalUnitsRestocked: Number(storeUnitsAggregate._sum.quantity || 0),
+          totalUnitsRestocked,
           todayReturnsCount,
         };
       }),

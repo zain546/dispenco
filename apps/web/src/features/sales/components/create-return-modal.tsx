@@ -735,17 +735,29 @@ export function CreateReturnModal({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="CASH" className="text-xs">
+                      <SelectItem
+                        value="CASH"
+                        disabled={selectedSale.status === 'ON_CREDIT'}
+                        className="text-xs"
+                      >
                         Cash Refund (Hand cash to customer)
                       </SelectItem>
                       <SelectItem
                         value="CREDIT"
-                        disabled={!selectedSale.customer?.id || selectedSale.customer.id === 'walkin'}
+                        disabled={
+                          selectedSale.status !== 'ON_CREDIT' ||
+                          !selectedSale.customer?.id ||
+                          selectedSale.customer.id === 'walkin'
+                        }
                         className="text-xs"
                       >
                         Khata / Credit Adjustment (Reduce customer debt)
                       </SelectItem>
-                      <SelectItem value="DIGITAL" className="text-xs">
+                      <SelectItem
+                        value="DIGITAL"
+                        disabled={selectedSale.status === 'ON_CREDIT'}
+                        className="text-xs"
+                      >
                         Digital Payment Reversal
                       </SelectItem>
                     </SelectContent>
