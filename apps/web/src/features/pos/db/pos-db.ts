@@ -48,6 +48,7 @@ export interface OfflineSaleRecord {
     grandTotal: number;
   };
   deductions?: Record<string, number>;
+  deductionMode?: 'legacy' | 'dual';
   status: 'pending_sync' | 'synced' | 'conflict';
   errorReason?: string;
   conflictDetails?: {

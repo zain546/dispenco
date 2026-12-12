@@ -165,6 +165,64 @@ export const getMaxAllowedQuantity = (
   const committedUnits = otherBoxCommitted * packSize + otherUnitCommitted;
   const remainingUnits = Math.max(0, totalAvailableUnits - committedUnits);
 
+  // When FEFO batch pools exist, simulate other cart lines in cart order to capture batch splits
+  if (Array.isArray(product.batches) && product.batches.length > 0) {
+    const nowMs = Date.now();
+    const pools = [...product.batches]
+      .filter(
+        (b) =>
+          new Date(b.expiryDate).getTime() > nowMs &&
+          (b.quantityRemaining > 0 || (b.looseUnitsRemaining ?? 0) > 0),
+      )
+      .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime())
+      .map((b) => ({
+        sealed: Math.max(0, b.quantityRemaining),
+        loose: Math.max(0, b.looseUnitsRemaining ?? 0),
+      }));
+
+    cartItems.forEach((item, idx) => {
+      if (idx === excludeIndex || item.product.id !== product.id) return;
+      let qty = Math.max(0, item.quantity);
+      if (item.unitType === 'UNIT') {
+        for (const pool of pools) {
+          if (qty <= 0) break;
+          const avail = pool.sealed * packSize + pool.loose;
+          if (avail <= 0) continue;
+          const take = Math.min(avail, qty);
+          if (take <= pool.loose) {
+            pool.loose -= take;
+          } else {
+            const needSealed = take - pool.loose;
+            const broken = Math.ceil(needSealed / packSize);
+            pool.sealed = Math.max(0, pool.sealed - broken);
+            pool.loose = broken * packSize - needSealed;
+          }
+          qty -= take;
+        }
+      } else {
+        for (const pool of pools) {
+          if (qty <= 0) break;
+          if (pool.sealed <= 0) continue;
+          const take = Math.min(pool.sealed, qty);
+          pool.sealed -= take;
+          qty -= take;
+        }
+      }
+    });
+
+    const simulatedRemainingBoxes = pools.reduce((s, p) => s + p.sealed, 0);
+    const simulatedRemainingUnits = pools.reduce(
+      (s, p) => s + p.sealed * packSize + p.loose,
+      0,
+    );
+    return {
+      maxAllowed: unitType === 'UNIT' ? simulatedRemainingUnits : simulatedRemainingBoxes,
+      totalAvailableUnits,
+      committedUnits,
+      remainingUnits: simulatedRemainingUnits,
+    };
+  }
+
   if (unitType === 'UNIT') {
     return { maxAllowed: remainingUnits, totalAvailableUnits, committedUnits, remainingUnits };
   }

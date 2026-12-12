@@ -105,7 +105,7 @@ export class InventoryService {
 
       if (Object.keys(metadataUpdates).length > 0) {
         await tx.$queryRawUnsafe(
-          `SELECT id FROM "Product" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+          `SELECT id FROM "Product" WHERE id = $1 AND "tenantId" = $2 FOR NO KEY UPDATE`,
           product.id,
           tenantId,
         );
@@ -643,9 +643,11 @@ export class InventoryService {
       }
 
       const oldQuantity = existingBatch.quantityRemaining;
-      const oldLoose = existingBatch.looseUnitsRemaining ?? 0;
+      const oldLooseQuantity = existingBatch.looseUnitsRemaining ?? 0;
+      const newLooseQuantity = newQuantity === 0 ? 0 : oldLooseQuantity;
       const difference = newQuantity - oldQuantity;
-      const clearsLooseRemainder = newQuantity === 0 && oldLoose > 0;
+      const looseDifference = newLooseQuantity - oldLooseQuantity;
+      const clearsLooseRemainder = newQuantity === 0 && oldLooseQuantity > 0;
 
       if (difference === 0 && !clearsLooseRemainder) {
         return {
@@ -653,6 +655,9 @@ export class InventoryService {
           existingBatch,
           oldQuantity,
           difference,
+          oldLooseQuantity,
+          newLooseQuantity,
+          looseDifference,
         };
       }
 
@@ -705,6 +710,13 @@ export class InventoryService {
             oldQuantity,
             newQuantity,
             difference,
+            ...(looseDifference !== 0
+              ? {
+                  oldLooseQuantity,
+                  newLooseQuantity,
+                  looseDifference,
+                }
+              : {}),
             reason: dto.reason,
             notes: dto.notes?.trim() || null,
             adjustedAt: new Date().toISOString(),
@@ -717,6 +729,9 @@ export class InventoryService {
         existingBatch,
         oldQuantity,
         difference,
+        oldLooseQuantity,
+        newLooseQuantity,
+        looseDifference,
         updatedBatch,
         auditLog,
       };
@@ -730,23 +745,38 @@ export class InventoryService {
           id: txOutcome.existingBatch.id,
           batchNumber: txOutcome.existingBatch.batchNumber,
           quantityRemaining: txOutcome.existingBatch.quantityRemaining,
+          looseUnitsRemaining: txOutcome.existingBatch.looseUnitsRemaining ?? 0,
         },
       };
     }
 
-    const { existingBatch, oldQuantity, difference, ...result } = txOutcome;
+    const { existingBatch, oldQuantity, difference, oldLooseQuantity, newLooseQuantity, looseDifference, ...result } = txOutcome;
 
     await this.cache.invalidateStoreInventory(tenantId, existingBatch.storeId);
 
+    const messageText =
+      difference === 0 && looseDifference !== 0
+        ? `Batch ${result.updatedBatch.batchNumber} loose remainder cleared from ${oldLooseQuantity} to ${newLooseQuantity} (${looseDifference} loose units). Reason: ${dto.reason}`
+        : `Batch ${result.updatedBatch.batchNumber} stock adjusted from ${oldQuantity} to ${newQuantity} (${difference > 0 ? '+' : ''}${difference} units)${
+            looseDifference !== 0 ? ` and ${oldLooseQuantity} to ${newLooseQuantity} loose units` : ''
+          }. Reason: ${dto.reason}`;
+
     return {
       success: true,
-      message: `Batch ${result.updatedBatch.batchNumber} stock adjusted from ${oldQuantity} to ${newQuantity} (${difference > 0 ? '+' : ''}${difference} units). Reason: ${dto.reason}`,
+      message: messageText,
       batch: {
         id: result.updatedBatch.id,
         batchNumber: result.updatedBatch.batchNumber,
         oldQuantity,
         newQuantity: result.updatedBatch.quantityRemaining,
         difference,
+        ...(looseDifference !== 0
+          ? {
+              oldLooseQuantity,
+              newLooseQuantity,
+              looseDifference,
+            }
+          : {}),
       },
       auditLogId: result.auditLog.id,
     };
@@ -915,7 +945,7 @@ export class InventoryService {
     // Filter if inStockOnly, lowStockOnly, expiringSoonOnly, priorityOnly or unstockedOnly specified
     let filtered = aggregated;
     if (query.inStockOnly) {
-      filtered = filtered.filter((p) => p.totalStock > 0);
+      filtered = filtered.filter((p) => !p.isOutofStock);
     }
     if (query.lowStockOnly) {
       filtered = filtered.filter((p) => p.isLowStock || p.isOutofStock);
@@ -927,14 +957,14 @@ export class InventoryService {
       filtered = filtered.filter((p) => p.isPriority);
     }
     if ((query as any).unstockedOnly) {
-      filtered = filtered.filter((p) => p.totalStock === 0 || p.batchCount === 0);
+      filtered = filtered.filter((p) => p.isOutofStock || p.batchCount === 0);
     }
 
     const totalCatalogItems = aggregated.length;
-    const stockedCount = aggregated.filter((p) => p.totalStock > 0).length;
+    const stockedCount = aggregated.filter((p) => !p.isOutofStock).length;
     const unstockedCount = totalCatalogItems - stockedCount;
     const priorityUnstockedCount = aggregated.filter(
-      (p) => p.isPriority && (p.totalStock === 0 || p.batchCount === 0),
+      (p) => p.isPriority && (p.isOutofStock || p.batchCount === 0),
     ).length;
     const completionPercentage =
       totalCatalogItems > 0 ? Math.round((stockedCount / totalCatalogItems) * 100) : 100;
@@ -1013,17 +1043,23 @@ export class InventoryService {
       where: {
         tenantId,
         ...(effectiveStoreId ? { storeId: effectiveStoreId } : {}),
-        OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
-        ...(search
-          ? {
-              OR: [
-                { batchNumber: { contains: search, mode: 'insensitive' } },
-                { product: { name: { contains: search, mode: 'insensitive' } } },
-                { product: { genericName: { contains: search, mode: 'insensitive' } } },
-                { product: { barcode: { contains: search, mode: 'insensitive' } } },
-              ],
-            }
-          : {}),
+        AND: [
+          {
+            OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
+          },
+          ...(search
+            ? [
+                {
+                  OR: [
+                    { batchNumber: { contains: search, mode: 'insensitive' as const } },
+                    { product: { name: { contains: search, mode: 'insensitive' as const } } },
+                    { product: { genericName: { contains: search, mode: 'insensitive' as const } } },
+                    { product: { barcode: { contains: search, mode: 'insensitive' as const } } },
+                  ],
+                },
+              ]
+            : []),
+        ],
       },
       include: {
         product: {
@@ -1107,26 +1143,35 @@ export class InventoryService {
       },
     });
 
-    const salesMap = new Map<string, number>();
+    const packSalesMap = new Map<string, number>();
+    const unitSalesMap = new Map<string, number>();
     for (const item of recentSaleItems) {
       const key = `${item.sale.storeId}:${item.productId}`;
       const packSize = productPackSizeMap.get(item.productId) ?? 1;
+      const isUnitSale = String(item.unitType || '').toUpperCase() === 'UNIT';
       const stockUnitsSold =
         (item.looseUnitsDeducted ?? 0) > 0
           ? item.looseUnitsDeducted / packSize
           : item.stockDeducted > 0
             ? item.stockDeducted
-            : item.unitType === 'UNIT'
+            : isUnitSale
               ? item.quantity / packSize
               : item.quantity;
-      salesMap.set(key, (salesMap.get(key) || 0) + stockUnitsSold);
+
+      if (isUnitSale) {
+        unitSalesMap.set(key, (unitSalesMap.get(key) || 0) + stockUnitsSold);
+      } else {
+        packSalesMap.set(key, (packSalesMap.get(key) || 0) + stockUnitsSold);
+      }
     }
 
-    const consumedForecastDemandByStoreProduct = new Map<string, number>();
-    const queuedStockByStoreProduct = new Map<string, number>();
+    const cursorDayByStoreProduct = new Map<string, number>();
     const now = new Date();
     const analyzedBatches = batches.map((batch) => {
       const packSize = productPackSizeMap.get(batch.productId) ?? 1;
+      const sealedPacks = Math.max(0, batch.quantityRemaining);
+      const looseEquiv =
+        packSize > 1 ? Math.max(0, batch.looseUnitsRemaining ?? 0) / packSize : 0;
       const batchEquivPacks = getBatchEquivalentPacks(batch, packSize);
       const expiry = new Date(batch.expiryDate);
       const diffMs = expiry.getTime() - now.getTime();
@@ -1134,8 +1179,12 @@ export class InventoryService {
       const isExpired = daysUntilExpiry <= 0;
 
       const storeProdKey = `${batch.storeId}:${batch.productId}`;
-      const rawTotalSold = salesMap.get(storeProdKey) || 0;
+      const rawPackSold = packSalesMap.get(storeProdKey) || 0;
+      const rawUnitSold = unitSalesMap.get(storeProdKey) || 0;
+      const rawTotalSold = rawPackSold + rawUnitSold;
       const totalUnitsSold = Math.round(rawTotalSold * 100) / 100;
+      const rawPackVel = rawPackSold / timeframeDays;
+      const rawUnitVel = rawUnitSold / timeframeDays;
       const rawVelocity = rawTotalSold / timeframeDays;
       const dailySalesVelocity = Math.round(rawVelocity * 100) / 100; // 2 decimal places
 
@@ -1168,6 +1217,9 @@ export class InventoryService {
         | 'ON_TRACK_NO_ACTION' = 'ON_TRACK_NO_ACTION';
       let actionSummary = '';
 
+      const effectiveBatchCanMove =
+        sealedPacks > 0 ? rawVelocity > 0 : rawUnitVel > 0;
+
       if (isExpired) {
         riskScore = 100;
         riskLevel = 'EXPIRED';
@@ -1179,55 +1231,92 @@ export class InventoryService {
           expiredDaysAgo === 0
             ? 'Expires today. Quarantined for write-off or supplier return.'
             : `Expired ${expiredDaysAgo} day${expiredDaysAgo === 1 ? '' : 's'} ago. Quarantined for write-off or supplier return.`;
-      } else if (rawVelocity === 0) {
+      } else if (!effectiveBatchCanMove) {
         projectedSoldBeforeExpiry = 0;
         projectedUnsoldQuantity = Math.round(batchEquivPacks * 100) / 100;
         if (daysUntilExpiry <= 90) {
           riskScore = 95;
           riskLevel = 'CRITICAL_NO_SALES';
           actionRecommendation = 'MARKDOWN_OR_VENDOR_RETURN';
-          actionSummary = `Zero sales in ${timeframeDays}d with only ${daysUntilExpiry}d left. Immediate return or 50%+ discount needed.`;
+          actionSummary = `Zero applicable sales in ${timeframeDays}d with only ${daysUntilExpiry}d left. Immediate return or 50%+ discount needed.`;
         } else if (daysUntilExpiry <= 180) {
           riskScore = 80;
           riskLevel = 'HIGH_RISK';
           actionRecommendation = 'PUSH_PROMOTION_OR_TRANSFER';
-          actionSummary = `Zero sales in ${timeframeDays}d. Initiate counter promotion or transfer to higher footfall store.`;
+          actionSummary = `Zero applicable sales in ${timeframeDays}d. Initiate counter promotion or transfer to higher footfall store.`;
         } else {
           riskScore = 50;
           riskLevel = 'STAGNANT';
           actionRecommendation = 'MONITOR_VELOCITY';
-          actionSummary = `Zero sales in ${timeframeDays}d, but ${daysUntilExpiry}d shelf life remains. Monitor for movement.`;
+          actionSummary = `Zero applicable sales in ${timeframeDays}d, but ${daysUntilExpiry}d shelf life remains. Monitor for movement.`;
         }
       } else {
-        // rawVelocity > 0: allocate projected demand across batches in FEFO order per store & product
-        const queuedBefore = queuedStockByStoreProduct.get(storeProdKey) ?? 0;
-        const cumulativeStockNeeded = queuedBefore + batchEquivPacks;
-        queuedStockByStoreProduct.set(storeProdKey, cumulativeStockNeeded);
+        // Expiry-aware FEFO queue: track day cursor where earlier batches expire or sell out;
+        // keep PACK demand restricted to sealed packs while UNIT demand can consume loose + sealed.
+        const cursorDay = cursorDayByStoreProduct.get(storeProdKey) ?? 0;
+        const availableSellingDays = Math.max(0, daysUntilExpiry - cursorDay);
 
-        estimatedDaysToDeplete = Math.ceil(cumulativeStockNeeded / rawVelocity);
-        const depDate = new Date();
-        depDate.setDate(depDate.getDate() + estimatedDaysToDeplete);
-        depletionDate = depDate.toISOString();
+        // Compute how many days this batch would take to deplete starting from cursorDay
+        let batchDepletionDurationDays: number;
+        if (looseEquiv <= 0) {
+          batchDepletionDurationDays = sealedPacks / rawVelocity;
+        } else if (sealedPacks <= 0) {
+          batchDepletionDurationDays = rawUnitVel > 0 ? looseEquiv / rawUnitVel : Infinity;
+        } else {
+          const tLoose = rawUnitVel > 0 ? looseEquiv / rawUnitVel : Infinity;
+          const sealedRemainingAfterLoose = Math.max(0, sealedPacks - rawPackVel * tLoose);
+          if (tLoose === Infinity || sealedPacks <= rawPackVel * tLoose) {
+            batchDepletionDurationDays = tLoose === Infinity ? Infinity : sealedPacks / rawPackVel;
+          } else {
+            batchDepletionDurationDays = tLoose + sealedRemainingAfterLoose / rawVelocity;
+          }
+        }
 
-        const alreadyAllocatedDemand = consumedForecastDemandByStoreProduct.get(storeProdKey) ?? 0;
-        const cumulativeDemandUntilExpiry = rawVelocity * Math.max(0, daysUntilExpiry);
-        const availableDemandForBatch = Math.max(
-          0,
-          cumulativeDemandUntilExpiry - alreadyAllocatedDemand,
-        );
+        // Compute projected sold within [cursorDay, daysUntilExpiry]
+        let looseSold = 0;
+        let sealedSold = 0;
+        if (availableSellingDays > 0) {
+          if (looseEquiv > 0) {
+            const tLoose = rawUnitVel > 0 ? looseEquiv / rawUnitVel : Infinity;
+            if (availableSellingDays <= tLoose) {
+              looseSold = rawUnitVel * availableSellingDays;
+              sealedSold = Math.min(sealedPacks, rawPackVel * availableSellingDays);
+            } else {
+              looseSold = looseEquiv;
+              const sealedSoldDuringLoose = Math.min(sealedPacks, rawPackVel * tLoose);
+              const remSealed = Math.max(0, sealedPacks - sealedSoldDuringLoose);
+              const remDays = availableSellingDays - tLoose;
+              sealedSold = sealedSoldDuringLoose + Math.min(remSealed, rawVelocity * remDays);
+            }
+          } else {
+            sealedSold = Math.min(sealedPacks, rawVelocity * availableSellingDays);
+          }
+        }
+
         projectedSoldBeforeExpiry = Math.min(
           batchEquivPacks,
-          Math.floor(availableDemandForBatch * 100) / 100,
-        );
-        consumedForecastDemandByStoreProduct.set(
-          storeProdKey,
-          alreadyAllocatedDemand + projectedSoldBeforeExpiry,
+          Math.floor((looseSold + sealedSold) * 100) / 100,
         );
         projectedUnsoldQuantity = Math.max(
           0,
           Math.round((batchEquivPacks - projectedSoldBeforeExpiry) * 100) / 100,
         );
         const unsoldRatio = batchEquivPacks > 0 ? projectedUnsoldQuantity / batchEquivPacks : 0;
+
+        if (Number.isFinite(batchDepletionDurationDays)) {
+          estimatedDaysToDeplete = Math.ceil(cursorDay + batchDepletionDurationDays);
+          const depDate = new Date();
+          depDate.setDate(depDate.getDate() + estimatedDaysToDeplete);
+          depletionDate = depDate.toISOString();
+        }
+
+        // Advance expiry-aware cursor: if batch sells out, advance by its depletion time;
+        // if part expires unsold, expired remainder leaves stock on daysUntilExpiry so later batches sell after.
+        const nextCursorDay =
+          projectedUnsoldQuantity === 0 && Number.isFinite(batchDepletionDurationDays)
+            ? cursorDay + batchDepletionDurationDays
+            : Math.max(cursorDay, daysUntilExpiry);
+        cursorDayByStoreProduct.set(storeProdKey, nextCursorDay);
 
         if (projectedUnsoldQuantity > 0) {
           // Will not sell out before expiry
@@ -1249,7 +1338,8 @@ export class InventoryService {
           }
         } else {
           // Will sell out before expiry
-          const safetyBufferDays = daysUntilExpiry - estimatedDaysToDeplete;
+          const safetyBufferDays =
+            estimatedDaysToDeplete !== null ? daysUntilExpiry - estimatedDaysToDeplete : daysUntilExpiry;
           if (safetyBufferDays <= 15) {
             riskScore = 35;
             riskLevel = 'TIGHT_WINDOW';

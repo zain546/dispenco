@@ -381,4 +381,127 @@ describe('Dual-Counter Loose Units Inventory & POS Math', () => {
     assert.equal(dbBatch.quantityRemaining, 123);
     assert.equal(dbBatch.looseUnitsRemaining, 0);
   });
+
+  test('8. createReturn reconciles multi-item cent rounding to Sale.totalAmount and enforces DB clientReturnId idempotency', async () => {
+    const returnsStore = [];
+    let batchRestoreCount = 0;
+
+    const saleRecord = {
+      id: 'sale-2',
+      tenantId: 'tenant-1',
+      storeId: 'store-1',
+      receiptNumber: 'REC-002',
+      status: 'COMPLETED',
+      totalAmount: 10.01,
+      discountAmount: 0,
+      taxAmount: 0,
+      customerId: null,
+      customer: null,
+      saleItems: [
+        {
+          id: 'si-a',
+          batchId: 'b-a',
+          quantity: 1,
+          unitPrice: 5.005,
+          discount: 0,
+          taxApplied: 0,
+          stockDeducted: 1,
+          looseUnitsDeducted: 0,
+          product: { id: 'p-1', name: 'Med A', attributes: { packSize: 1 } },
+          batch: { id: 'b-a', batchNumber: 'BA' },
+          returnItems: [],
+        },
+        {
+          id: 'si-b',
+          batchId: 'b-b',
+          quantity: 1,
+          unitPrice: 5.005,
+          discount: 0,
+          taxApplied: 0,
+          stockDeducted: 1,
+          looseUnitsDeducted: 0,
+          product: { id: 'p-1', name: 'Med A', attributes: { packSize: 1 } },
+          batch: { id: 'b-b', batchNumber: 'BB' },
+          returnItems: [],
+        },
+      ],
+    };
+
+    const mockTx = {
+      sale: { findFirst: async () => saleRecord },
+      return: {
+        findFirst: async ({ where }) =>
+          returnsStore.find(
+            (r) => r.tenantId === where.tenantId && r.clientReturnId === where.clientReturnId,
+          ) || null,
+        create: async ({ data }) => {
+          const rec = {
+            id: `ret-${returnsStore.length + 1}`,
+            tenantId: data.tenantId,
+            clientReturnId: data.clientReturnId,
+            returnNumber: data.returnNumber,
+            refundAmount: Number(data.refundAmount),
+            refundMethod: data.refundMethod,
+            returnItems: data.returnItems.create,
+            sale: { id: saleRecord.id, receiptNumber: saleRecord.receiptNumber, storeId: saleRecord.storeId },
+            processedByUser: { id: 'user-1', name: 'Pharmacist', email: 'p@dispenco.com' },
+          };
+          returnsStore.push(rec);
+          return rec;
+        },
+      },
+      batch: {
+        updateMany: async () => {
+          batchRestoreCount += 1;
+          return { count: 1 };
+        },
+      },
+      auditLog: { create: async () => ({ id: 'log-1' }) },
+    };
+
+    const mockPrisma = {
+      nextSequence: async () => ({ seq: returnsStore.length + 1, formatted: `RET-${returnsStore.length + 1}` }),
+      $transaction: async (cb) => cb(mockTx),
+    };
+
+    const sales = new SalesService(
+      mockPrisma,
+      {},
+      { sendMessage: async () => true },
+      {
+        get: async () => null,
+        set: async () => undefined,
+        del: async () => undefined,
+        invalidateStoreInventory: async () => undefined,
+      },
+    );
+
+    const first = await sales.createReturn('tenant-1', 'user-1', {
+      saleId: 'sale-2',
+      clientReturnId: 'ret-key-1',
+      reason: 'Full return of split FEFO lines',
+      items: [
+        { saleItemId: 'si-a', quantity: 1 },
+        { saleItemId: 'si-b', quantity: 1 },
+      ],
+    });
+
+    assert.equal(first.refundAmount, 10.01);
+    assert.equal(batchRestoreCount, 2);
+
+    // Replay same clientReturnId without Redis cache hit -> hits DB findFirst and avoids double restore
+    const replay = await sales.createReturn('tenant-1', 'user-1', {
+      saleId: 'sale-2',
+      clientReturnId: 'ret-key-1',
+      reason: 'Full return of split FEFO lines',
+      items: [
+        { saleItemId: 'si-a', quantity: 1 },
+        { saleItemId: 'si-b', quantity: 1 },
+      ],
+    });
+
+    assert.equal(replay.id, first.id);
+    assert.equal(returnsStore.length, 1);
+    assert.equal(batchRestoreCount, 2);
+  });
 });

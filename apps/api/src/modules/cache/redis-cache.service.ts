@@ -184,7 +184,10 @@ export class RedisCacheService implements OnModuleInit, OnModuleDestroy {
       patterns.push(`inv:${tenantId}:store:*`);
     }
 
-    await Promise.all(patterns.map((p) => this.delByPattern(p)));
+    await Promise.all([
+      ...patterns.map((p) => this.delByPattern(p)),
+      this.del(`chain:overview:${tenantId}`),
+    ]);
   }
 
   /**

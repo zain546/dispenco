@@ -3,12 +3,27 @@
  * sealed packs (`quantityRemaining`) and opened-pack remainder (`looseUnitsRemaining`).
  */
 
+import { BadRequestException } from '@nestjs/common';
+
+export const MAX_PACK_SIZE = 100000;
+export const PG_INT_MAX = 2147483647;
+
 /**
- * Resolves a positive integer `packSize` from a product's JSON attributes, defaulting to 1.
+ * Resolves a validated positive integer `packSize` from a product's JSON attributes
+ * (defaulting to 1 only when omitted/null/empty, and rejecting invalid/out-of-range sizes).
  */
 export function getPackSizeFromAttributes(attributes: unknown): number {
-  const raw = Number((attributes as Record<string, unknown> | null | undefined)?.packSize);
-  return Number.isInteger(raw) && raw > 0 ? raw : 1;
+  const rawAttr = (attributes as Record<string, unknown> | null | undefined)?.packSize;
+  if (rawAttr === undefined || rawAttr === null || rawAttr === '') {
+    return 1;
+  }
+  const raw = Number(rawAttr);
+  if (!Number.isInteger(raw) || raw < 1 || raw > MAX_PACK_SIZE) {
+    throw new BadRequestException(
+      `Invalid packSize (${String(rawAttr)}): must be a whole integer between 1 and ${MAX_PACK_SIZE}.`,
+    );
+  }
+  return raw;
 }
 
 /**

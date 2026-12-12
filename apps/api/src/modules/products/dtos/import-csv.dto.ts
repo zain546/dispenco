@@ -8,9 +8,12 @@ import {
   IsNumber,
   IsInt,
   Min,
+  Max,
   IsBoolean,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
+
+const PG_INT_MAX = 2147483647;
 
 export class ParseCsvImportDto {
   @IsString()
@@ -58,6 +61,7 @@ export class CsvProductImportItemDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(PG_INT_MAX)
   initialStockQuantity?: number;
 
   @IsOptional()
@@ -84,6 +88,7 @@ export class CsvProductImportItemDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(PG_INT_MAX)
   lowStockThreshold?: number;
 
   @IsOptional()

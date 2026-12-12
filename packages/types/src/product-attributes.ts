@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const MAX_PACK_SIZE = 100000;
+
 const optionalNumber = z.preprocess(
   (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? undefined : Number(val)),
   z.number().positive().optional()
@@ -10,6 +12,19 @@ const optionalInt = z.preprocess(
   z.number().int().positive().optional()
 );
 
+const optionalPackSizeInt = z.preprocess(
+  (val) => {
+    if (val === '' || val === null || val === undefined) return undefined;
+    return Number(val);
+  },
+  z
+    .number({ error: 'Units per pack must be a valid integer' })
+    .int('Units per pack must be a whole integer')
+    .positive('Units per pack must be at least 1')
+    .max(MAX_PACK_SIZE, `Units per pack cannot exceed ${MAX_PACK_SIZE}`)
+    .optional(),
+);
+
 const optionalNonNegativeInt = z.preprocess(
   (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? undefined : Number(val)),
   z.number().int().min(0).optional()
@@ -18,7 +33,7 @@ const optionalNonNegativeInt = z.preprocess(
 export const tabletCapsuleAttributesSchema = z.object({
   dosageForm: z.string().optional(),
   strength: z.string().optional(),
-  packSize: optionalInt,
+  packSize: optionalPackSizeInt,
   stripCount: optionalNonNegativeInt,
   manufacturer: z.string().optional(),
   prescriptionRequired: z.boolean().optional(),

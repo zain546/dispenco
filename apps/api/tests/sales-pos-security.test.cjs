@@ -28,6 +28,7 @@ describe('SalesService - Security & Accounting Guardrails', () => {
         findFirst: async () => null,
         create: async (args) => ({ id: 'new-cust', ...args.data }),
         update: async () => ({ id: 'cust-1' }),
+        updateMany: async () => ({ count: 1 }),
       },
       sale: {
         findFirst: async () => null,

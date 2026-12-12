@@ -12,7 +12,8 @@ import { Prisma } from '@prisma/client';
 import * as Papa from 'papaparse';
 import { SearchService } from '../search/search.service';
 import { RedisCacheService } from '../cache/redis-cache.service';
-import { getPackSizeFromAttributes } from '../../common/utils/stock-units.util';
+import { randomUUID } from 'node:crypto';
+import { getPackSizeFromAttributes, PG_INT_MAX } from '../../common/utils/stock-units.util';
 
 @Injectable()
 export class ProductsService {
@@ -21,6 +22,23 @@ export class ProductsService {
     private readonly searchService: SearchService,
     private readonly cache: RedisCacheService,
   ) {}
+
+  private isExpiryDateBeforeToday(
+    rawExpiry: string | Date,
+    now = new Date(),
+  ): { parsed: Date; isValid: boolean; isPast: boolean } {
+    const parsed = rawExpiry instanceof Date ? rawExpiry : new Date(rawExpiry);
+    if (isNaN(parsed.getTime())) {
+      return { parsed, isValid: false, isPast: false };
+    }
+    const utcTodayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const parsedDayStart = Date.UTC(
+      parsed.getUTCFullYear(),
+      parsed.getUTCMonth(),
+      parsed.getUTCDate(),
+    );
+    return { parsed, isValid: true, isPast: parsedDayStart < utcTodayStart };
+  }
 
   /**
    * Create a new product and optional initial stock batch in a single flow
@@ -94,16 +112,17 @@ export class ProductsService {
           );
         }
 
-        const parsedExpiry = new Date(dto.expiryDate);
-        if (isNaN(parsedExpiry.getTime())) {
+        const expiryCheck = this.isExpiryDateBeforeToday(dto.expiryDate);
+        if (!expiryCheck.isValid) {
           throw new BadRequestException('Invalid expiry date format. Please provide a valid date.');
         }
 
-        if (parsedExpiry <= new Date()) {
+        if (expiryCheck.isPast) {
           throw new BadRequestException(
             'Expiry date cannot be in the past for new stock intake. Please select a valid future date.'
           );
         }
+        const parsedExpiry = expiryCheck.parsed;
         // Find or fallback to primary store for tenant (deterministic oldest active store)
         let store: { id: string; name: string } | null = null;
         if (dto.storeId) {
@@ -212,6 +231,7 @@ export class ProductsService {
     const storeBatchFilter = effectiveStoreId ? { storeId: effectiveStoreId } : {};
     const stockStatus = query.stockStatus ? query.stockStatus.trim().toUpperCase() : null;
     const activeStockBatchPredicate = {
+      tenantId,
       OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
     };
 
@@ -283,55 +303,59 @@ export class ProductsService {
 
     if (stockStatus === 'LOW') {
       // Compute stock sums in PostgreSQL first, filter low-stock IDs, then load batches only for the current page
-      const [candidates, stockSums] = await Promise.all([
-        this.prisma.product.findMany({
-          where,
-          orderBy: { createdAt: 'desc' },
-          select: { id: true, lowStockThreshold: true },
-        }),
-        this.prisma.batch.groupBy({
-          by: ['productId'],
-          where: {
-            tenantId,
-            ...activeStockBatchPredicate,
-            ...storeBatchFilter,
-          },
-          _sum: { quantityRemaining: true, looseUnitsRemaining: true },
-        }),
-      ]);
+      await this.prisma.$transaction(
+        async (tx) => {
+          const [candidates, stockSums] = await Promise.all([
+            tx.product.findMany({
+              where,
+              orderBy: { createdAt: 'desc' },
+              select: { id: true, lowStockThreshold: true },
+            }),
+            tx.batch.groupBy({
+              by: ['productId'],
+              where: {
+                ...activeStockBatchPredicate,
+                ...storeBatchFilter,
+              },
+              _sum: { quantityRemaining: true, looseUnitsRemaining: true },
+            }),
+          ]);
 
-      const stockMap = new Map(
-        stockSums.map((s) => [
-          s.productId,
-          {
-            packs: s._sum.quantityRemaining ?? 0,
-            loose: s._sum.looseUnitsRemaining ?? 0,
-          },
-        ]),
+          const stockMap = new Map(
+            stockSums.map((s) => [
+              s.productId,
+              {
+                packs: s._sum.quantityRemaining ?? 0,
+                loose: s._sum.looseUnitsRemaining ?? 0,
+              },
+            ]),
+          );
+          let lowIds = candidates
+            .filter((c) => {
+              const entry = stockMap.get(c.id);
+              if (!entry) return false;
+              const hasAnyStock = entry.packs > 0 || entry.loose > 0;
+              return hasAnyStock && entry.packs <= c.lowStockThreshold;
+            })
+            .map((c) => c.id);
+
+          if (rankMap) {
+            lowIds = lowIds.sort((a, b) => (rankMap.get(a) ?? 9999) - (rankMap.get(b) ?? 9999));
+          }
+
+          total = lowIds.length;
+          const pageIds = lowIds.slice(skip, skip + limit);
+          if (pageIds.length > 0) {
+            rawProducts = await tx.product.findMany({
+              where: { tenantId, id: { in: pageIds } },
+              include: batchInclude,
+            });
+            const idOrder = new Map(pageIds.map((id, idx) => [id, idx]));
+            rawProducts.sort((a, b) => (idOrder.get(a.id) ?? 9999) - (idOrder.get(b.id) ?? 9999));
+          }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
       );
-      let lowIds = candidates
-        .filter((c) => {
-          const entry = stockMap.get(c.id);
-          if (!entry) return false;
-          const hasAnyStock = entry.packs > 0 || entry.loose > 0;
-          return hasAnyStock && entry.packs <= c.lowStockThreshold;
-        })
-        .map((c) => c.id);
-
-      if (rankMap) {
-        lowIds = lowIds.sort((a, b) => (rankMap.get(a) ?? 9999) - (rankMap.get(b) ?? 9999));
-      }
-
-      total = lowIds.length;
-      const pageIds = lowIds.slice(skip, skip + limit);
-      if (pageIds.length > 0) {
-        rawProducts = await this.prisma.product.findMany({
-          where: { tenantId, id: { in: pageIds } },
-          include: batchInclude,
-        });
-        const idOrder = new Map(pageIds.map((id, idx) => [id, idx]));
-        rawProducts.sort((a, b) => (idOrder.get(a.id) ?? 9999) - (idOrder.get(b.id) ?? 9999));
-      }
     } else if (rankMap) {
       // Preserve Meilisearch relevance order before slicing the requested page
       const matchedIdRows = await this.prisma.product.findMany({
@@ -475,6 +499,7 @@ export class ProductsService {
       include: {
         batches: {
           where: {
+            tenantId,
             ...(effectiveStoreId ? { storeId: effectiveStoreId } : {}),
           },
           orderBy: { expiryDate: 'asc' },
@@ -543,9 +568,19 @@ export class ProductsService {
    * Update catalog product details
    */
   async updateProduct(tenantId: string, id: string, dto: UpdateProductDto) {
-    const normalizedName = dto.name !== undefined ? dto.name.trim() : undefined;
-    const normalizedCategory = dto.category !== undefined ? dto.category.trim() : undefined;
-    const normalizedUnit = dto.unit !== undefined ? dto.unit.trim() : undefined;
+    if (dto.name === null) {
+      throw new BadRequestException('Product name cannot be blank');
+    }
+    if (dto.category === null) {
+      throw new BadRequestException('Category cannot be blank');
+    }
+    if (dto.unit === null) {
+      throw new BadRequestException('Unit of measure cannot be blank');
+    }
+
+    const normalizedName = typeof dto.name === 'string' ? dto.name.trim() : undefined;
+    const normalizedCategory = typeof dto.category === 'string' ? dto.category.trim() : undefined;
+    const normalizedUnit = typeof dto.unit === 'string' ? dto.unit.trim() : undefined;
 
     if (normalizedName !== undefined && !normalizedName) {
       throw new BadRequestException('Product name cannot be blank');
@@ -560,7 +595,7 @@ export class ProductsService {
     const updatedId = await this.prisma.$transaction(async (tx) => {
       if (typeof (tx as any).$queryRawUnsafe === 'function') {
         await tx.$queryRawUnsafe(
-          `SELECT "id" FROM "Product" WHERE "id" = $1 AND "tenantId" = $2 FOR UPDATE`,
+          `SELECT "id" FROM "Product" WHERE "id" = $1 AND "tenantId" = $2 FOR NO KEY UPDATE`,
           id,
           tenantId,
         );
@@ -987,22 +1022,25 @@ export class ProductsService {
       }
 
       const initialStock = rawStock ? Number(rawStock) : 0;
-      if (rawStock && (!Number.isInteger(initialStock) || initialStock < 0)) {
-        errors.push('Initial stock quantity must be a non-negative integer');
+      if (rawStock && (!Number.isInteger(initialStock) || initialStock < 0 || initialStock > PG_INT_MAX)) {
+        errors.push(`Initial stock quantity must be a non-negative integer up to ${PG_INT_MAX}`);
       }
 
       if (rawExpiry) {
-        const parsedExpiry = new Date(rawExpiry);
-        if (isNaN(parsedExpiry.getTime())) {
+        const expiryCheck = this.isExpiryDateBeforeToday(rawExpiry, now);
+        if (!expiryCheck.isValid) {
           errors.push('Expiry date format is invalid');
-        } else if (initialStock > 0 && parsedExpiry <= now) {
+        } else if (initialStock > 0 && expiryCheck.isPast) {
           errors.push('Expiry date cannot be in the past for opening stock');
         }
       }
 
       const lowStockThreshold = rawThreshold ? Number(rawThreshold) : 10;
-      if (rawThreshold && (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0)) {
-        errors.push('Low stock alert threshold must be a non-negative integer');
+      if (
+        rawThreshold &&
+        (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0 || lowStockThreshold > PG_INT_MAX)
+      ) {
+        errors.push(`Low stock alert threshold must be a non-negative integer up to ${PG_INT_MAX}`);
       }
 
       const category = rawCategory
@@ -1095,11 +1133,31 @@ export class ProductsService {
       if (!item.name?.trim()) {
         throw new BadRequestException(`Row ${i + 1}: Product name is required`);
       }
+      if (
+        item.initialStockQuantity !== undefined &&
+        (!Number.isInteger(item.initialStockQuantity) ||
+          item.initialStockQuantity < 0 ||
+          item.initialStockQuantity > PG_INT_MAX)
+      ) {
+        throw new BadRequestException(
+          `Row ${i + 1} ("${item.name.trim()}"): Initial stock quantity must be a non-negative integer up to ${PG_INT_MAX}`,
+        );
+      }
+      if (
+        item.lowStockThreshold !== undefined &&
+        (!Number.isInteger(item.lowStockThreshold) ||
+          item.lowStockThreshold < 0 ||
+          item.lowStockThreshold > PG_INT_MAX)
+      ) {
+        throw new BadRequestException(
+          `Row ${i + 1} ("${item.name.trim()}"): Low stock threshold must be a non-negative integer up to ${PG_INT_MAX}`,
+        );
+      }
       if (item.initialStockQuantity && item.initialStockQuantity > 0 && item.expiryDate) {
-        const parsedExpiry = new Date(item.expiryDate);
-        if (isNaN(parsedExpiry.getTime()) || parsedExpiry <= now) {
+        const expiryCheck = this.isExpiryDateBeforeToday(item.expiryDate, now);
+        if (!expiryCheck.isValid || expiryCheck.isPast) {
           throw new BadRequestException(
-            `Row ${i + 1} ("${item.name.trim()}"): Expiry date must be a valid future date for opening stock`,
+            `Row ${i + 1} ("${item.name.trim()}"): Expiry date must be a valid today-or-future date for opening stock`,
           );
         }
       }
@@ -1149,6 +1207,7 @@ export class ProductsService {
               };
 
               return {
+                id: randomUUID(),
                 tenantId,
                 name: item.name.trim(),
                 genericName: item.genericName?.trim() || null,
@@ -1162,7 +1221,7 @@ export class ProductsService {
               };
             });
 
-            const results = await tx.product.createManyAndReturn({
+            await tx.product.createMany({
               data: productDataRows,
             });
 
@@ -1181,7 +1240,7 @@ export class ProductsService {
 
               chunk.forEach((item, idx) => {
                 if (item.initialStockQuantity && item.initialStockQuantity > 0) {
-                  const createdProduct = results[idx];
+                  const createdProductId = productDataRows[idx].id;
                   const costPrice = item.costPrice ?? item.unitPrice * 0.8;
                   const expiry = item.expiryDate
                     ? new Date(item.expiryDate)
@@ -1190,7 +1249,7 @@ export class ProductsService {
                   batchDataRows.push({
                     tenantId,
                     storeId: resolvedActiveStoreId!,
-                    productId: createdProduct.id,
+                    productId: createdProductId,
                     batchNumber:
                       item.batchNumber?.trim() ||
                       `IMP-${Date.now().toString().slice(-6)}-${idx}-${Math.floor(Math.random() * 1000)}`,
@@ -1208,7 +1267,9 @@ export class ProductsService {
               }
             }
 
-            return results;
+            return tx.product.findMany({
+              where: { tenantId, id: { in: productDataRows.map((p) => p.id) } },
+            });
           },
           { timeout: 30000 },
         );
