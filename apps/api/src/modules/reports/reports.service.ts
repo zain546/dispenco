@@ -5,6 +5,10 @@ import { GetSalesReportDto, GroupByFrequency } from './dto/get-sales-report.dto'
 import { GetOrgOverviewDto } from './dto/get-org-overview.dto';
 import { SaleStatus } from '@prisma/client';
 import { computeEffectiveUnitCost, type CogsItemInput } from '../../common/utils/cogs.util';
+import {
+  getPackSizeFromAttributes,
+  getBatchTotalUnits,
+} from '../../common/utils/stock-units.util';
 
 @Injectable()
 export class ReportsService {
@@ -116,12 +120,18 @@ export class ReportsService {
       this.prisma.batch.findMany({
         where: {
           tenantId,
-          quantityRemaining: { gt: 0 },
+          OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
         },
         select: {
           storeId: true,
           productId: true,
           quantityRemaining: true,
+          looseUnitsRemaining: true,
+          product: {
+            select: {
+              attributes: true,
+            },
+          },
         },
       }),
     ]);
@@ -229,7 +239,10 @@ export class ReportsService {
           : 0;
 
       const uniqueProductsStocked = new Set(storeBatches.map((b) => b.productId)).size;
-      const totalUnitsInStock = storeBatches.reduce((sum, b) => sum + b.quantityRemaining, 0);
+      const totalUnitsInStock = storeBatches.reduce((sum, b) => {
+        const packSize = getPackSizeFromAttributes(b.product?.attributes);
+        return sum + getBatchTotalUnits(b, packSize);
+      }, 0);
       const revenueSharePercent =
         totalRevenue > 0 ? Number(((storeRevenue / totalRevenue) * 100).toFixed(1)) : 0;
 

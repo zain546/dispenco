@@ -175,10 +175,10 @@ export function CreateReturnModal({
         const hasRegisteredCustomer = Boolean(
           res.sale.customer?.id && res.sale.customer.id !== 'walkin',
         );
-        if (
-          hasRegisteredCustomer &&
-          (res.sale.payment?.method === 'CREDIT' || res.sale.status === 'ON_CREDIT')
-        ) {
+        const isCreditSale =
+          res.sale.payment?.method === 'CREDIT' ||
+          (!res.sale.payment?.method && res.sale.status === 'ON_CREDIT');
+        if (hasRegisteredCustomer && isCreditSale) {
           setRefundMethod('CREDIT');
         } else if (res.sale.payment?.method === 'DIGITAL') {
           setRefundMethod('DIGITAL');
@@ -723,41 +723,60 @@ export function CreateReturnModal({
                   )}
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="refund-method" className="text-xs font-semibold">
-                    Refund Issuance Method
-                  </Label>
-                  <Select
-                    value={refundMethod}
-                    onValueChange={(val: 'CASH' | 'CREDIT' | 'DIGITAL') => setRefundMethod(val)}
-                  >
-                    <SelectTrigger id="refund-method" className="h-9 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="CASH" className="text-xs">
-                        Cash Refund (Hand cash to customer)
-                      </SelectItem>
-                      <SelectItem
-                        value="CREDIT"
-                        disabled={!selectedSale.customer?.id || selectedSale.customer.id === 'walkin'}
-                        className="text-xs"
+                {(() => {
+                  const isOriginalCreditSale =
+                    selectedSale.payment?.method === 'CREDIT' ||
+                    (!selectedSale.payment?.method && selectedSale.status === 'ON_CREDIT');
+                  return (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="refund-method" className="text-xs font-semibold">
+                        Refund Issuance Method
+                      </Label>
+                      <Select
+                        value={refundMethod}
+                        onValueChange={(val: 'CASH' | 'CREDIT' | 'DIGITAL') => setRefundMethod(val)}
                       >
-                        Khata / Credit Adjustment (Reduce customer debt)
-                      </SelectItem>
-                      <SelectItem value="DIGITAL" className="text-xs">
-                        Digital Payment Reversal
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-micro text-muted-foreground">
+                        <SelectTrigger id="refund-method" className="h-9 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem
+                            value="CASH"
+                            disabled={isOriginalCreditSale}
+                            className="text-xs"
+                          >
+                            Cash Refund (Hand cash to customer)
+                          </SelectItem>
+                          <SelectItem
+                            value="CREDIT"
+                            disabled={
+                              !isOriginalCreditSale ||
+                              !selectedSale.customer?.id ||
+                              selectedSale.customer.id === 'walkin'
+                            }
+                            className="text-xs"
+                          >
+                            Khata / Credit Adjustment (Reduce customer debt)
+                          </SelectItem>
+                          <SelectItem
+                            value="DIGITAL"
+                            disabled={isOriginalCreditSale}
+                            className="text-xs"
+                          >
+                            Digital Payment Reversal
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-micro text-muted-foreground">
                     {refundMethod === 'CREDIT'
                       ? "Automatically decreases customer's outstanding Khata balance."
                       : !selectedSale.customer?.id || selectedSale.customer.id === 'walkin'
                       ? 'Walk-in receipt — refund via counter cash or digital reversal.'
                       : 'Cashier pays refund from active counter register.'}
                   </p>
-                </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="space-y-1.5">

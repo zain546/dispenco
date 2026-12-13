@@ -1,23 +1,28 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { InventoryService } from './inventory.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisCacheService } from '../cache/redis-cache.service';
+import { ProductsService } from '../products/products.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { StockAdjustmentReason } from './dtos/adjust-stock.dto';
 
 describe('InventoryService', () => {
   let service: InventoryService;
 
-  const mockPrismaService = {
+  const mockPrismaService: any = {
     product: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     batch: {
       findFirst: jest.fn(),
+      findFirstOrThrow: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     store: {
       findFirst: jest.fn(),
@@ -26,11 +31,33 @@ describe('InventoryService', () => {
     auditLog: {
       create: jest.fn(),
     },
+    $queryRawUnsafe: jest.fn(),
     $transaction: jest.fn(),
+  };
+
+  const mockCacheService = {
+    wrap: jest.fn(async (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn()),
+    invalidateStoreInventory: jest.fn(),
+  };
+
+  const mockProductsService = {
+    lookupByBarcode: jest.fn(),
   };
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    mockPrismaService.store.findFirst.mockResolvedValue({
+      id: 'store-1',
+      name: 'Main Store',
+      isActive: true,
+    });
+    mockPrismaService.$queryRawUnsafe.mockResolvedValue([]);
+    mockPrismaService.$transaction.mockImplementation(async (cb: (tx: any) => Promise<unknown>) =>
+      cb(mockPrismaService),
+    );
+    mockCacheService.wrap.mockImplementation(
+      async (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -38,6 +65,14 @@ describe('InventoryService', () => {
         {
           provide: PrismaService,
           useValue: mockPrismaService,
+        },
+        {
+          provide: RedisCacheService,
+          useValue: mockCacheService,
+        },
+        {
+          provide: ProductsService,
+          useValue: mockProductsService,
         },
       ],
     }).compile();
@@ -122,6 +157,16 @@ describe('InventoryService', () => {
 
       const result = await service.selectBatchesForSale('tenant-1', 'prod-1', 5);
 
+      expect(mockPrismaService.batch.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: 'tenant-1',
+            productId: 'prod-1',
+            expiryDate: { gt: expect.any(Date) },
+          }),
+          orderBy: { expiryDate: 'asc' },
+        }),
+      );
       expect(result.totalQuantityAllocated).toBe(5);
       expect(result.allocations).toHaveLength(1);
       expect(result.allocations[0].batchId).toBe('batch-earliest');
@@ -157,6 +202,16 @@ describe('InventoryService', () => {
 
       const result = await service.selectBatchesForSale('tenant-1', 'prod-1', 5);
 
+      expect(mockPrismaService.batch.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: 'tenant-1',
+            productId: 'prod-1',
+            expiryDate: { gt: expect.any(Date) },
+          }),
+          orderBy: { expiryDate: 'asc' },
+        }),
+      );
       expect(result.totalQuantityAllocated).toBe(5);
       expect(result.allocations).toHaveLength(2);
 
@@ -171,56 +226,73 @@ describe('InventoryService', () => {
   });
 
   describe('lookupByBarcode', () => {
-    it('should throw BadRequestException if barcode parameter is empty', async () => {
+    it('should forward BadRequestException if barcode parameter is empty', async () => {
+      mockProductsService.lookupByBarcode.mockRejectedValue(
+        new BadRequestException('Barcode parameter cannot be empty'),
+      );
+
       await expect(service.lookupByBarcode('tenant-1', '  ')).rejects.toThrow(
         BadRequestException,
       );
+      expect(mockProductsService.lookupByBarcode).toHaveBeenCalledWith(
+        'tenant-1',
+        '  ',
+        undefined,
+      );
     });
 
-    it('should throw NotFoundException if no product matches barcode', async () => {
-      mockPrismaService.product.findFirst.mockResolvedValue(null);
+    it('should forward NotFoundException if no product matches barcode', async () => {
+      mockProductsService.lookupByBarcode.mockRejectedValue(
+        new NotFoundException('Product not found'),
+      );
 
       await expect(service.lookupByBarcode('tenant-1', '123456789')).rejects.toThrow(
         NotFoundException,
       );
     });
 
-    it('should return product and FEFO-ordered active batches when barcode matches', async () => {
-      mockPrismaService.product.findFirst.mockResolvedValue({
-        id: 'prod-barcode-1',
-        name: 'Panadol Extra',
-        genericName: 'Paracetamol + Caffeine',
-        category: 'TABLET',
-        unit: 'Box',
-        barcode: '8901234567890',
-        lowStockThreshold: 10,
-        attributes: {},
+    it('should delegate to ProductsService and return FEFO-ordered batches when barcode matches', async () => {
+      const delegatedResponse = {
+        success: true,
+        product: {
+          id: 'prod-barcode-1',
+          name: 'Panadol Extra',
+          genericName: 'Paracetamol + Caffeine',
+          category: 'TABLET',
+          unit: 'Box',
+          barcode: '8901234567890',
+          totalStock: 75,
+        },
         batches: [
           {
             id: 'batch-fefo-1',
             batchNumber: 'BN-FEFO-01',
-            expiryDate: new Date('2026-09-30'),
+            expiryDate: '2026-09-30T00:00:00.000Z',
             costPrice: 50,
             sellPrice: 80,
             quantityReceived: 100,
             quantityRemaining: 25,
-            createdAt: new Date(),
           },
           {
             id: 'batch-fefo-2',
             batchNumber: 'BN-FEFO-02',
-            expiryDate: new Date('2027-03-31'),
+            expiryDate: '2027-03-31T00:00:00.000Z',
             costPrice: 50,
             sellPrice: 80,
             quantityReceived: 100,
             quantityRemaining: 50,
-            createdAt: new Date(),
           },
         ],
-      });
+      };
+      mockProductsService.lookupByBarcode.mockResolvedValue(delegatedResponse);
 
-      const result = await service.lookupByBarcode('tenant-1', '8901234567890');
+      const result = await service.lookupByBarcode('tenant-1', '8901234567890', 'store-1');
 
+      expect(mockProductsService.lookupByBarcode).toHaveBeenCalledWith(
+        'tenant-1',
+        '8901234567890',
+        'store-1',
+      );
       expect(result.success).toBe(true);
       expect(result.product.id).toBe('prod-barcode-1');
       expect(result.product.barcode).toBe('8901234567890');

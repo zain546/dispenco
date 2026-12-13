@@ -61,7 +61,7 @@ export class EmailProvider {
         replyTo:
           options.replyTo ||
           this.config.get<string>('RESEND_REPLY_TO') ||
-          'dispenco@gmail.com',
+          'contact@dispenco.com',
       });
 
       if (response.error) {

@@ -48,6 +48,7 @@ export interface OfflineSaleRecord {
     grandTotal: number;
   };
   deductions?: Record<string, number>;
+  deductionMode?: 'legacy' | 'dual';
   status: 'pending_sync' | 'synced' | 'conflict';
   errorReason?: string;
   conflictDetails?: {
@@ -69,6 +70,7 @@ export interface LocalBatchRecord {
   costPrice: number;
   sellPrice: number;
   quantityRemaining: number;
+  looseUnitsRemaining?: number;
 }
 
 export interface LocalProductRecord {
@@ -86,6 +88,8 @@ export interface LocalProductRecord {
   totalStock: number;
   sellableStock?: number;
   expiredStock?: number;
+  looseUnitsRemaining?: number;
+  sellableLooseUnitsRemaining?: number;
   latestSellPrice?: number | null;
   latestCostPrice?: number | null;
   nearestExpiryDate?: string | null;

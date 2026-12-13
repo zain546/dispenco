@@ -1,3 +1,5 @@
+import { marketingConfig } from './config';
+
 interface LegalSection {
   id: string;
   title: string;
@@ -61,7 +63,7 @@ export const legalDocuments = {
         id: 'requests',
         title: '6. Data export, correction, and deletion',
         paragraphs: [
-          'Store owners may export inventory, audit logs, and ledger records from the application or contact us at dispenco@gmail.com or WhatsApp (+92 318 6942546) to request data correction, export, or account deletion after identity verification.',
+          `Store owners may export inventory, audit logs, and ledger records from the application or contact us at ${marketingConfig.email} or WhatsApp (+92 318 6942546) to request data correction, export, or account deletion after identity verification.`,
         ],
       },
       {
@@ -121,14 +123,14 @@ export const legalDocuments = {
         paragraphs: [
           'Service Delivery Policy: Dispenco is a 100% cloud-based software (SaaS) service. There is no physical shipping or courier delivery; access to your workspace is provisioned immediately upon signup and subscription renewals activate within seconds of payment confirmation.',
           'Return and Refund Policy: Every store receives a 30-day free trial before any charge is required. Duplicate, accidental, or erroneous subscription charges are refunded in full within 7 business days upon verification. If you experience an unresolved technical issue preventing normal use of the service within 7 days of a renewal charge, contact us for a full refund.',
-          'Cancellation Policy: You may cancel your subscription at any time before your next billing period with no cancellation penalty by contacting support at dispenco@gmail.com or WhatsApp (+92 318 6942546). Export any records you need prior to requesting permanent account deletion.',
+          `Cancellation Policy: You may cancel your subscription at any time before your next billing period with no cancellation penalty by contacting support at ${marketingConfig.email} or WhatsApp (+92 318 6942546). Export any records you need prior to requesting permanent account deletion.`,
         ],
       },
       {
         id: 'contact',
         title: '7. Governing law and contact',
         paragraphs: [
-          'These terms are governed by the laws of Pakistan. For legal notices, refund requests, billing questions, or support inquiries, contact Dispenco at dispenco@gmail.com, +92 318 6942546, or our office at Milaad Chowk, Jhang City, Jhang, Pakistan.',
+          `These terms are governed by the laws of Pakistan. For legal notices, refund requests, billing questions, or support inquiries, contact Dispenco at ${marketingConfig.email}, +92 318 6942546, or our office at Milaad Chowk, Jhang City, Jhang, Pakistan.`,
         ],
       },
     ],

@@ -12,6 +12,7 @@ import { CreateSaleDto } from './dtos/create-sale.dto';
 import { VoidSaleDto } from './dtos/void-sale.dto';
 import { CreateReturnDto } from './dtos/create-return.dto';
 import { QueryReturnsDto } from './dtos/query-returns.dto';
+import { QueryRecentSalesDto } from './dtos/query-recent-sales.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
@@ -45,10 +46,9 @@ export class SalesController {
   @RequirePermissions(Permission.SALES_READ)
   async getRecentSales(
     @CurrentUser('tenantId') tenantId: string,
-    @Query('limit') limit?: string,
-    @Query('storeId') storeId?: string,
+    @Query() query: QueryRecentSalesDto,
   ) {
-    return this.salesService.getRecentSales(tenantId, limit ? Number(limit) : 20, storeId);
+    return this.salesService.getRecentSales(tenantId, query.limit ?? 20, query.storeId);
   }
 
   /**
@@ -124,7 +124,7 @@ export class SalesController {
    * Step 3.13 — Send invoice to customer via WhatsApp/SMS
    */
   @Post(':id/send-digital-invoice')
-  @RequirePermissions(Permission.SALES_READ)
+  @RequirePermissions(Permission.SALES_CREATE)
   async sendDigitalInvoice(
     @CurrentUser('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,

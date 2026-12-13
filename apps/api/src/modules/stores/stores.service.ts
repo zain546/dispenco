@@ -6,6 +6,11 @@ import { CreateStoreDto } from './dtos/create-store.dto';
 import { UpdateStoreDto } from './dtos/update-store.dto';
 import { BulkPricePushDto } from './dtos/bulk-price-push.dto';
 import { BroadcastSettingDto } from './dtos/broadcast-setting.dto';
+import {
+  getPackSizeFromAttributes,
+  getBatchEquivalentPacks,
+  getBatchTotalUnits,
+} from '../../common/utils/stock-units.util';
 
 @Injectable()
 export class StoresService {
@@ -183,16 +188,19 @@ export class StoresService {
           where: {
             tenantId,
             storeId: { in: storeIds },
-            quantityRemaining: { gt: 0 },
+            OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
           },
           select: {
             storeId: true,
+            productId: true,
             quantityRemaining: true,
+            looseUnitsRemaining: true,
             costPrice: true,
             sellPrice: true,
             product: {
               select: {
                 lowStockThreshold: true,
+                attributes: true,
               },
             },
           },
@@ -228,22 +236,39 @@ export class StoresService {
         cost: number;
         retail: number;
         lowStock: number;
+        productStocks: Map<string, { equivPacks: number; threshold: number }>;
       }
       const inventoryByStore = new Map<string, StoreInventoryMetrics>();
       for (const batch of activeBatches) {
         let entry = inventoryByStore.get(batch.storeId);
         if (!entry) {
-          entry = { count: 0, units: 0, cost: 0, retail: 0, lowStock: 0 };
+          entry = { count: 0, units: 0, cost: 0, retail: 0, lowStock: 0, productStocks: new Map() };
           inventoryByStore.set(batch.storeId, entry);
         }
-        const qty = batch.quantityRemaining;
+        const packSize = getPackSizeFromAttributes(batch.product?.attributes);
+        const equivPacks = getBatchEquivalentPacks(batch, packSize);
+        const totalBatchUnits = getBatchTotalUnits(batch, packSize);
         entry.count++;
-        entry.units += qty;
-        entry.cost += Number(batch.costPrice) * qty;
-        entry.retail += Number(batch.sellPrice) * qty;
-        if (qty <= (batch.product?.lowStockThreshold ?? 10)) {
-          entry.lowStock++;
+        entry.units += totalBatchUnits;
+        entry.cost += Number(batch.costPrice) * equivPacks;
+        entry.retail += Number(batch.sellPrice) * equivPacks;
+
+        const existingProd = entry.productStocks.get(batch.productId) ?? {
+          equivPacks: 0,
+          threshold: batch.product?.lowStockThreshold ?? 10,
+        };
+        existingProd.equivPacks += equivPacks;
+        entry.productStocks.set(batch.productId, existingProd);
+      }
+
+      for (const entry of inventoryByStore.values()) {
+        let lowCount = 0;
+        for (const prodAgg of entry.productStocks.values()) {
+          if (prodAgg.equivPacks <= prodAgg.threshold) {
+            lowCount++;
+          }
         }
+        entry.lowStock = lowCount;
       }
 
       // Group pending transfers by storeId
@@ -345,7 +370,7 @@ export class StoresService {
     const batchWhere: Prisma.BatchWhereInput = {
       tenantId,
       storeId: { in: storeIds },
-      quantityRemaining: { gt: 0 },
+      OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
     };
 
     if (dto.productId) {
@@ -366,23 +391,36 @@ export class StoresService {
       });
       updatedBatchesCount = result.count;
     } else if (dto.percentageAdjustment !== undefined) {
-      const batches = await this.prisma.batch.findMany({
-        where: batchWhere,
-        select: { id: true, sellPrice: true },
-      });
-
       const multiplier = 1 + dto.percentageAdjustment / 100;
-      const results = await this.prisma.$transaction(
-        batches.map((b) =>
-          this.prisma.batch.updateMany({
-            where: { id: b.id, quantityRemaining: { gt: 0 } },
-            data: {
-              sellPrice: Math.max(0, Math.round(Number(b.sellPrice) * multiplier * 100) / 100),
+      updatedBatchesCount = await this.prisma.$transaction(async (tx) => {
+        const batches = await tx.batch.findMany({
+          where: batchWhere,
+          select: { id: true, sellPrice: true },
+        });
+        if (batches.length === 0) return 0;
+
+        let count = 0;
+        for (const b of batches) {
+          const newPrice = Math.max(0, Math.round(Number(b.sellPrice) * multiplier * 100) / 100);
+          const res = await tx.batch.updateMany({
+            where: {
+              id: b.id,
+              tenantId,
+              storeId: { in: storeIds },
+              sellPrice: b.sellPrice,
+              OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
             },
-          }),
-        ),
-      );
-      updatedBatchesCount = results.reduce((sum, r) => sum + r.count, 0);
+            data: { sellPrice: newPrice },
+          });
+          if (res.count === 0) {
+            throw new BadRequestException(
+              'A batch price or stock state changed concurrently during percentage price push. Please retry.',
+            );
+          }
+          count += res.count;
+        }
+        return count;
+      });
     } else {
       throw new BadRequestException('Must provide either newSellPrice or percentageAdjustment');
     }

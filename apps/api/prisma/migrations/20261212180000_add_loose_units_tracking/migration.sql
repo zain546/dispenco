@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "Batch" ADD COLUMN IF NOT EXISTS "looseUnitsRemaining" INTEGER NOT NULL DEFAULT 0;
+
+-- AlterTable
+ALTER TABLE "SaleItem" ADD COLUMN IF NOT EXISTS "looseUnitsDeducted" INTEGER NOT NULL DEFAULT 0;

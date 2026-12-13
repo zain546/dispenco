@@ -45,29 +45,84 @@ function resolveCurrentSellableStock(prod: LocalProductRecord): number {
   return Math.max(0, prod.totalStock);
 }
 
-function adjustLocalBatchesFefo(
+function resolveCurrentSellableLoose(prod: LocalProductRecord): number {
+  if (Array.isArray(prod.batches) && prod.batches.length > 0) {
+    const now = Date.now();
+    return prod.batches.reduce((sum, b) => {
+      if ((b.looseUnitsRemaining ?? 0) > 0 && new Date(b.expiryDate).getTime() > now) {
+        return sum + (b.looseUnitsRemaining ?? 0);
+      }
+      return sum;
+    }, 0);
+  }
+  if (prod.nearestExpiryDate && new Date(prod.nearestExpiryDate).getTime() <= Date.now()) {
+    return 0;
+  }
+  return Math.max(0, prod.sellableLooseUnitsRemaining ?? 0);
+}
+
+function adjustLocalBatchesDualFefo(
   batches: LocalProductRecord['batches'],
-  delta: number,
+  packsDelta: number,
+  looseUnitsDelta: number,
+  packSize: number,
 ): LocalProductRecord['batches'] {
-  if (!Array.isArray(batches) || batches.length === 0 || delta === 0) return batches;
+  if (!Array.isArray(batches) || batches.length === 0) return batches;
   const now = Date.now();
-  const cloned = batches.map((b) => ({ ...b }));
-  if (delta < 0) {
-    let remainingToDeduct = Math.abs(delta);
+  const safePack = packSize > 0 ? packSize : 1;
+  const cloned = batches.map((b) => ({ ...b, looseUnitsRemaining: b.looseUnitsRemaining ?? 0 }));
+
+  if (packsDelta < 0) {
+    let packsToTake = Math.abs(packsDelta);
     for (const batch of cloned) {
-      if (remainingToDeduct <= 0) break;
+      if (packsToTake <= 0) break;
       if (batch.quantityRemaining > 0 && new Date(batch.expiryDate).getTime() > now) {
-        const take = Math.min(batch.quantityRemaining, remainingToDeduct);
+        const take = Math.min(batch.quantityRemaining, packsToTake);
         batch.quantityRemaining -= take;
-        remainingToDeduct -= take;
+        packsToTake -= take;
       }
     }
-  } else {
+  } else if (packsDelta > 0) {
     const firstValid = cloned.find((b) => new Date(b.expiryDate).getTime() > now);
     if (firstValid) {
-      firstValid.quantityRemaining += delta;
+      firstValid.quantityRemaining += packsDelta;
     }
   }
+
+  if (looseUnitsDelta < 0) {
+    let unitsToTake = Math.abs(looseUnitsDelta);
+    for (const batch of cloned) {
+      if (unitsToTake <= 0) break;
+      if (new Date(batch.expiryDate).getTime() <= now) continue;
+      const looseAvail = batch.looseUnitsRemaining ?? 0;
+      const totalUnitsAvail = batch.quantityRemaining * safePack + looseAvail;
+      if (totalUnitsAvail <= 0) continue;
+
+      const take = Math.min(totalUnitsAvail, unitsToTake);
+      if (take <= looseAvail) {
+        batch.looseUnitsRemaining = looseAvail - take;
+      } else {
+        const needSealed = take - looseAvail;
+        const packsBroken = Math.ceil(needSealed / safePack);
+        batch.quantityRemaining = Math.max(0, batch.quantityRemaining - packsBroken);
+        batch.looseUnitsRemaining = packsBroken * safePack - needSealed;
+      }
+      unitsToTake -= take;
+    }
+  } else if (looseUnitsDelta > 0) {
+    const firstValid = cloned.find((b) => new Date(b.expiryDate).getTime() > now);
+    if (firstValid) {
+      const totalLoose = (firstValid.looseUnitsRemaining ?? 0) + looseUnitsDelta;
+      if (safePack > 1) {
+        firstValid.quantityRemaining += Math.floor(totalLoose / safePack);
+        firstValid.looseUnitsRemaining = totalLoose % safePack;
+      } else {
+        firstValid.quantityRemaining += totalLoose;
+        firstValid.looseUnitsRemaining = 0;
+      }
+    }
+  }
+
   return cloned;
 }
 
@@ -136,6 +191,8 @@ export const posLocalDataService = {
         totalStock: p.totalStock !== undefined ? p.totalStock : 0,
         sellableStock: p.sellableStock !== undefined ? p.sellableStock : (p.totalStock ?? 0),
         expiredStock: p.expiredStock !== undefined ? p.expiredStock : 0,
+        looseUnitsRemaining: p.looseUnitsRemaining ?? 0,
+        sellableLooseUnitsRemaining: p.sellableLooseUnitsRemaining ?? 0,
         latestSellPrice: p.latestSellPrice ?? null,
         latestCostPrice: p.latestCostPrice ?? null,
         nearestExpiryDate: p.nearestExpiryDate || null,
@@ -146,6 +203,7 @@ export const posLocalDataService = {
           sellPrice: b.sellPrice,
           costPrice: b.costPrice,
           quantityRemaining: b.quantityRemaining,
+          looseUnitsRemaining: b.looseUnitsRemaining ?? 0,
         })),
         updatedAt: p.updatedAt || now,
       }));
@@ -331,16 +389,11 @@ export const posLocalDataService = {
     const clientTxId = payload.clientTxId || generateClientTxId();
     const createdAt = new Date().toISOString();
 
-    // Calculate deductions per line item matching backend SalesService.createSale
     const deductions: Record<string, number> = {};
     for (const item of payload.items) {
-      const prod = await posDb.localProducts.get(item.productId);
-      if (prod) {
-        const packSize = Number((prod.attributes as Record<string, unknown>)?.packSize) || 1;
-        const deduct = item.unitType === 'UNIT'
-          ? Math.max(1, Math.ceil(item.quantity / packSize))
-          : Math.max(1, Math.ceil(item.quantity));
-        deductions[item.productId] = (deductions[item.productId] || 0) + deduct;
+      if (item.unitType !== 'UNIT') {
+        const qty = Math.max(1, Math.ceil(item.quantity));
+        deductions[item.productId] = (deductions[item.productId] || 0) + qty;
       }
     }
 
@@ -350,29 +403,92 @@ export const posLocalDataService = {
       payload: { ...payload, clientTxId },
       totals,
       deductions,
+      deductionMode: 'dual',
       status: 'pending_sync',
       createdAt,
     };
 
-    // Save transaction and decrement local product stock atomically
+    // Save transaction and decrement local product stock atomically in exact payload order
     const id = await posDb.transaction(
       'rw',
       [posDb.offlineSales, posDb.localProducts],
       async () => {
         const recordId = await posDb.offlineSales.add(record);
+        const nowMs = Date.now();
+        const touchedProducts = new Map<string, LocalProductRecord>();
 
-        for (const [productId, deduct] of Object.entries(deductions)) {
-          const prod = await posDb.localProducts.get(productId);
-          if (prod) {
-            const newStock = Math.max(0, prod.totalStock - deduct);
-            const currentSellable = resolveCurrentSellableStock(prod);
-            const newSellable = Math.max(0, currentSellable - deduct);
-            await posDb.localProducts.update(productId, {
-              totalStock: newStock,
-              sellableStock: newSellable,
-              batches: adjustLocalBatchesFefo(prod.batches, -deduct),
-            });
+        for (const item of payload.items) {
+          let prod = touchedProducts.get(item.productId);
+          if (!prod) {
+            prod = await posDb.localProducts.get(item.productId);
+            if (!prod) continue;
+            prod = {
+              ...prod,
+              batches: Array.isArray(prod.batches)
+                ? prod.batches.map((b) => ({ ...b, looseUnitsRemaining: b.looseUnitsRemaining ?? 0 }))
+                : prod.batches,
+            };
+            touchedProducts.set(item.productId, prod);
           }
+
+          const packSize = Math.max(1, Number((prod.attributes as Record<string, unknown>)?.packSize) || 1);
+          const qty = Math.max(1, Math.ceil(item.quantity));
+          const packsDelta = item.unitType === 'UNIT' ? 0 : -qty;
+          const looseDelta = item.unitType === 'UNIT' ? -qty : 0;
+
+          const updatedBatches = adjustLocalBatchesDualFefo(
+            prod.batches,
+            packsDelta,
+            looseDelta,
+            packSize,
+          );
+          const hasBatches = Array.isArray(updatedBatches) && updatedBatches.length > 0;
+          if (hasBatches) {
+            prod.batches = updatedBatches;
+            prod.sellableStock = updatedBatches!.reduce(
+              (s, b) => (new Date(b.expiryDate).getTime() > nowMs ? s + b.quantityRemaining : s),
+              0,
+            );
+            prod.totalStock = updatedBatches!.reduce((s, b) => s + b.quantityRemaining, 0);
+            prod.sellableLooseUnitsRemaining = updatedBatches!.reduce(
+              (s, b) => (new Date(b.expiryDate).getTime() > nowMs ? s + (b.looseUnitsRemaining ?? 0) : s),
+              0,
+            );
+            prod.looseUnitsRemaining = updatedBatches!.reduce(
+              (s, b) => s + (b.looseUnitsRemaining ?? 0),
+              0,
+            );
+          } else {
+            if (looseDelta < 0 && packSize > 1) {
+              const currentLoose = resolveCurrentSellableLoose(prod);
+              if (qty <= currentLoose) {
+                prod.sellableLooseUnitsRemaining = currentLoose - qty;
+                prod.looseUnitsRemaining = prod.sellableLooseUnitsRemaining;
+              } else {
+                const needSealed = qty - currentLoose;
+                const broken = Math.ceil(needSealed / packSize);
+                const newLoose = broken * packSize - needSealed;
+                prod.sellableStock = Math.max(0, resolveCurrentSellableStock(prod) - broken);
+                prod.totalStock = Math.max(0, prod.totalStock - broken);
+                prod.sellableLooseUnitsRemaining = newLoose;
+                prod.looseUnitsRemaining = newLoose;
+              }
+            } else {
+              const packsUsed = item.unitType === 'UNIT' ? qty : -packsDelta;
+              prod.sellableStock = Math.max(0, resolveCurrentSellableStock(prod) - packsUsed);
+              prod.totalStock = Math.max(0, prod.totalStock - packsUsed);
+            }
+          }
+        }
+
+        for (const [productId, prod] of touchedProducts.entries()) {
+          await posDb.localProducts.update(productId, {
+            totalStock: prod.totalStock,
+            sellableStock: prod.sellableStock,
+            looseUnitsRemaining: prod.looseUnitsRemaining,
+            sellableLooseUnitsRemaining: prod.sellableLooseUnitsRemaining,
+            batches: prod.batches,
+          });
         }
 
         return recordId;
@@ -523,37 +639,116 @@ export const posLocalDataService = {
     if (!record) return false;
 
     if (resolution === 'CANCEL') {
-      // Restore local stock using recorded deductions, or per-line fallback for older records
-      if (record.deductions && Object.keys(record.deductions).length > 0) {
-        for (const [productId, packsToRestore] of Object.entries(record.deductions)) {
-          const prod = await posDb.localProducts.get(productId);
-          if (prod) {
-            const currentSellable = resolveCurrentSellableStock(prod);
-            await posDb.localProducts.update(productId, {
-              totalStock: prod.totalStock + packsToRestore,
-              sellableStock: currentSellable + packsToRestore,
-              batches: adjustLocalBatchesFefo(prod.batches, packsToRestore),
-            });
+      await posDb.transaction(
+        'rw',
+        [posDb.offlineSales, posDb.localProducts],
+        async () => {
+          const nowMs = Date.now();
+          const touchedProducts = new Map<string, LocalProductRecord>();
+
+          if (record.deductionMode !== 'dual' && record.deductions) {
+            // Legacy queue records stored pack-equivalent deductions per productId
+            for (const [productId, packsDeducted] of Object.entries(record.deductions)) {
+              if (!packsDeducted || packsDeducted <= 0) continue;
+              const prod = await posDb.localProducts.get(productId);
+              if (!prod) continue;
+              const packSize = Math.max(1, Number((prod.attributes as Record<string, unknown>)?.packSize) || 1);
+              const updatedBatches = adjustLocalBatchesDualFefo(
+                prod.batches,
+                packsDeducted,
+                0,
+                packSize,
+              );
+              const hasBatches = Array.isArray(updatedBatches) && updatedBatches.length > 0;
+              await posDb.localProducts.update(productId, {
+                totalStock: hasBatches
+                  ? updatedBatches!.reduce((s, b) => s + b.quantityRemaining, 0)
+                  : prod.totalStock + packsDeducted,
+                sellableStock: hasBatches
+                  ? updatedBatches!.reduce(
+                      (s, b) => (new Date(b.expiryDate).getTime() > nowMs ? s + b.quantityRemaining : s),
+                      0,
+                    )
+                  : resolveCurrentSellableStock(prod) + packsDeducted,
+                batches: updatedBatches,
+              });
+            }
+          } else {
+            // Dual-counter records restore sealed packs & loose units per line in reverse order
+            for (const item of [...record.payload.items].reverse()) {
+              let prod = touchedProducts.get(item.productId);
+              if (!prod) {
+                prod = await posDb.localProducts.get(item.productId);
+                if (!prod) continue;
+                prod = {
+                  ...prod,
+                  batches: Array.isArray(prod.batches)
+                    ? prod.batches.map((b) => ({
+                        ...b,
+                        looseUnitsRemaining: b.looseUnitsRemaining ?? 0,
+                      }))
+                    : prod.batches,
+                };
+                touchedProducts.set(item.productId, prod);
+              }
+              const packSize = Math.max(
+                1,
+                Number((prod.attributes as Record<string, unknown>)?.packSize) || 1,
+              );
+              const qty = Math.max(1, Math.ceil(item.quantity));
+              const updatedBatches = adjustLocalBatchesDualFefo(
+                prod.batches,
+                item.unitType === 'UNIT' ? 0 : qty,
+                item.unitType === 'UNIT' ? qty : 0,
+                packSize,
+              );
+              const hasBatches = Array.isArray(updatedBatches) && updatedBatches.length > 0;
+              if (hasBatches) {
+                prod.batches = updatedBatches;
+                prod.totalStock = updatedBatches!.reduce((s, b) => s + b.quantityRemaining, 0);
+                prod.sellableStock = updatedBatches!.reduce(
+                  (s, b) => (new Date(b.expiryDate).getTime() > nowMs ? s + b.quantityRemaining : s),
+                  0,
+                );
+                prod.looseUnitsRemaining = updatedBatches!.reduce(
+                  (s, b) => s + (b.looseUnitsRemaining ?? 0),
+                  0,
+                );
+                prod.sellableLooseUnitsRemaining = updatedBatches!.reduce(
+                  (s, b) =>
+                    new Date(b.expiryDate).getTime() > nowMs
+                      ? s + (b.looseUnitsRemaining ?? 0)
+                      : s,
+                  0,
+                );
+              } else if (item.unitType === 'UNIT' && packSize > 1) {
+                const totalLoose = resolveCurrentSellableLoose(prod) + qty;
+                const extraPacks = Math.floor(totalLoose / packSize);
+                const remLoose = totalLoose % packSize;
+                prod.totalStock += extraPacks;
+                prod.sellableStock = resolveCurrentSellableStock(prod) + extraPacks;
+                prod.looseUnitsRemaining = remLoose;
+                prod.sellableLooseUnitsRemaining = remLoose;
+              } else {
+                prod.totalStock += qty;
+                prod.sellableStock = resolveCurrentSellableStock(prod) + qty;
+              }
+            }
+
+            for (const [productId, prod] of touchedProducts.entries()) {
+              await posDb.localProducts.update(productId, {
+                totalStock: prod.totalStock,
+                sellableStock: prod.sellableStock,
+                looseUnitsRemaining: prod.looseUnitsRemaining,
+                sellableLooseUnitsRemaining: prod.sellableLooseUnitsRemaining,
+                batches: prod.batches,
+              });
+            }
           }
-        }
-      } else {
-        for (const item of record.payload.items) {
-          const prod = await posDb.localProducts.get(item.productId);
-          if (prod) {
-            const packSize = Number((prod.attributes as Record<string, unknown>)?.packSize) || 1;
-            const packsToRestore = item.unitType === 'UNIT'
-              ? Math.max(1, Math.ceil(item.quantity / packSize))
-              : Math.max(1, Math.ceil(item.quantity));
-            const currentSellable = resolveCurrentSellableStock(prod);
-            await posDb.localProducts.update(item.productId, {
-              totalStock: prod.totalStock + packsToRestore,
-              sellableStock: currentSellable + packsToRestore,
-              batches: adjustLocalBatchesFefo(prod.batches, packsToRestore),
-            });
-          }
-        }
-      }
-      await posDb.offlineSales.delete(recordId);
+
+          await posDb.offlineSales.delete(recordId);
+        },
+      );
       toast.info(`Conflicting sale #${record.localReceiptNumber} was cancelled.`);
       return true;
     }

@@ -121,13 +121,13 @@ export function ProductBatchesModal({
     : null;
   const CategoryIcon = iconConfig?.Icon || Pill;
 
-  // Partition Batches: Active (Stock > 0) vs Depleted (Stock = 0)
+  // Partition Batches: Active (Sealed Packs > 0 OR Loose Units > 0) vs Depleted (0)
   const activeBatches = useMemo(
-    () => batches.filter((b) => b.quantityRemaining > 0),
+    () => batches.filter((b) => b.quantityRemaining > 0 || (b.looseUnitsRemaining ?? 0) > 0),
     [batches]
   );
   const depletedBatches = useMemo(
-    () => batches.filter((b) => b.quantityRemaining <= 0),
+    () => batches.filter((b) => b.quantityRemaining <= 0 && (b.looseUnitsRemaining ?? 0) <= 0),
     [batches]
   );
 
@@ -206,6 +206,14 @@ export function ProductBatchesModal({
     setEditModalOpen(true);
   };
 
+  const formatWriteOffBalance = (batch: BatchData) => {
+    const packsText = formatUnitPlural(productInfo?.unit || 'Unit', batch.quantityRemaining);
+    const loose = batch.looseUnitsRemaining ?? 0;
+    if (loose <= 0) return packsText;
+    const looseText = `${loose} loose unit${loose === 1 ? '' : 's'}`;
+    return batch.quantityRemaining > 0 ? `${packsText} + ${looseText}` : looseText;
+  };
+
   const handleConfirmWriteOff = async () => {
     if (!batchForWriteOff) return;
     setIsWritingOff(true);
@@ -216,7 +224,7 @@ export function ProductBatchesModal({
         notes: `Expired batch #${batchForWriteOff.batchNumber} written off from active inventory`,
       });
       toast.success(
-        `Expired batch #${batchForWriteOff.batchNumber} (${batchForWriteOff.quantityRemaining} ${productInfo?.unit || 'units'}) written off and logged to audit trail.`
+        `Expired batch #${batchForWriteOff.batchNumber} (${formatWriteOffBalance(batchForWriteOff)}) written off and logged to audit trail.`
       );
       setBatchForWriteOff(null);
       await queryClient.invalidateQueries({ queryKey: ['inventory'] });
@@ -453,7 +461,8 @@ export function ProductBatchesModal({
                     </TableHeader>
                     <TableBody>
                       {paginatedBatches.map((batch) => {
-                        const isDepleted = batch.quantityRemaining <= 0;
+                        const isDepleted =
+                          batch.quantityRemaining <= 0 && (batch.looseUnitsRemaining ?? 0) <= 0;
                         return (
                           <TableRow key={batch.id} className="hover:bg-muted/30">
                             <TableCell className="py-2 px-3 font-mono font-bold text-foreground">
@@ -492,13 +501,18 @@ export function ProductBatchesModal({
                             </TableCell>
                             <TableCell className="py-2 px-3 text-right font-bold text-foreground tabular-nums">
                               {formatUnitPlural(productInfo?.unit || 'Unit', batch.quantityRemaining)}
+                              {(batch.looseUnitsRemaining ?? 0) > 0 && (
+                                <span className="text-micro font-medium text-primary ml-1">
+                                  +{batch.looseUnitsRemaining} u
+                                </span>
+                              )}
                             </TableCell>
                             <TableCell className="py-2 px-3 text-muted-foreground">
                               {batch.rackNumber || '—'}
                             </TableCell>
                             <TableCell className="py-2 px-3 text-right">
                               <div className="inline-flex items-center justify-end gap-1">
-                                {batch.isExpired && batch.quantityRemaining > 0 && (
+                                {batch.isExpired && (batch.quantityRemaining > 0 || (batch.looseUnitsRemaining ?? 0) > 0) && (
                                   <Button
                                     variant="ghost"
                                     size="sm"
@@ -531,7 +545,8 @@ export function ProductBatchesModal({
                 /* Rich Card Layout (Visual with 3-box grid & progress bar) */
                 <div className="space-y-2.5 overflow-y-auto pr-1 flex-1 custom-scrollbar">
                   {paginatedBatches.map((batch) => {
-                    const isDepleted = batch.quantityRemaining <= 0;
+                    const isDepleted =
+                      batch.quantityRemaining <= 0 && (batch.looseUnitsRemaining ?? 0) <= 0;
                     const stockPercent =
                       batch.quantityReceived > 0
                         ? Math.min(100, Math.round((batch.quantityRemaining / batch.quantityReceived) * 100))
@@ -593,7 +608,8 @@ export function ProductBatchesModal({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {batch.isExpired && batch.quantityRemaining > 0 && (
+                            {batch.isExpired &&
+                              (batch.quantityRemaining > 0 || (batch.looseUnitsRemaining ?? 0) > 0) && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -656,6 +672,11 @@ export function ProductBatchesModal({
                               </div>
                               <span className="font-bold text-foreground text-xs shrink-0">
                                 {formatUnitPlural(productInfo?.unit || 'Unit', batch.quantityRemaining)}
+                                {(batch.looseUnitsRemaining ?? 0) > 0 && (
+                                  <span className="text-micro font-medium text-primary ml-1">
+                                    +{batch.looseUnitsRemaining} u
+                                  </span>
+                                )}
                               </span>
                             </div>
                           </div>
@@ -748,7 +769,7 @@ export function ProductBatchesModal({
               This will permanently set remaining stock for expired batch{' '}
               <strong className="font-mono text-foreground">#{batchForWriteOff.batchNumber}</strong> from{' '}
               <strong className="text-foreground">
-                {formatUnitPlural(productInfo?.unit || 'Unit', batchForWriteOff.quantityRemaining)}
+                {formatWriteOffBalance(batchForWriteOff)}
               </strong>{' '}
               to <strong className="text-destructive">0</strong> and record an{' '}
               <strong className="text-foreground">EXPIRED_WRITEOFF</strong> entry in the Compliance Audit Log.

@@ -175,7 +175,10 @@ export function ProductForm({
       // Category attributes
       dosageForm: initialAttrs.dosageForm ? String(initialAttrs.dosageForm) : '',
       strength: initialAttrs.strength ? String(initialAttrs.strength) : '',
-      packSize: initialAttrs.packSize ? Number(initialAttrs.packSize) : undefined,
+      packSize: (() => {
+        const parsed = Number(initialAttrs.packSize);
+        return Number.isInteger(parsed) && parsed >= 1 ? parsed : undefined;
+      })(),
       manufacturer: initialAttrs.manufacturer ? String(initialAttrs.manufacturer) : '',
       volumeMl: initialAttrs.volumeMl ? Number(initialAttrs.volumeMl) : undefined,
       flavor: initialAttrs.flavor ? String(initialAttrs.flavor) : '',
@@ -273,7 +276,12 @@ export function ProductForm({
             if (p.latestSellPrice && !parsedData?.mrp) setValue('sellPrice', Number(p.latestSellPrice));
             const attrs = (p.attributes || {}) as Record<string, unknown>;
             if (attrs.rackNumber) setValue('rackNumber', String(attrs.rackNumber));
-            if (attrs.packSize) setValue('packSize', Number(attrs.packSize));
+            if (attrs.packSize !== undefined) {
+              const parsedPack = Number(attrs.packSize);
+              if (Number.isInteger(parsedPack) && parsedPack >= 1) {
+                setValue('packSize', parsedPack);
+              }
+            }
             if (attrs.manufacturer) setValue('manufacturer', String(attrs.manufacturer));
             toast.info(`Found existing medicine "${p.name}" — details pre-filled!`);
           } else {

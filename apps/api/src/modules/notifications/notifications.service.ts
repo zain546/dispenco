@@ -65,6 +65,7 @@ export class NotificationsService {
     productName: string,
     currentStock: number,
     threshold: number,
+    stockLabel?: string,
   ) {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -93,7 +94,8 @@ export class NotificationsService {
 
     if (users.length === 0) return { skipped: true };
 
-    const message = `Low Stock Alert: ${productName} has ${currentStock} units remaining (Threshold: ${threshold}).`;
+    const displayStock = stockLabel || `${currentStock} units`;
+    const message = `Low Stock Alert: ${productName} has ${displayStock} remaining (Threshold: ${threshold}).`;
 
     await this.prisma.notification.createMany({
       data: users.map((user) => ({

@@ -3,13 +3,15 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Receipt, RotateCcw, ShoppingCart, Trash2, Minus, Plus, Package, Pill, Settings2 } from 'lucide-react';
+import { Receipt, RotateCcw, ShoppingCart, Trash2, Minus, Plus, Package, Pill } from 'lucide-react';
 import { DraftQuantityInput } from './draft-quantity-input';
 import { DraftPriceInput } from './draft-price-input';
 import type { CartItem, UnitType, DiscountType } from '../types/pos-types';
 import {
   getPackSize,
   getSingleUnitPrice,
+  getSellableStock,
+  getSellableLooseUnits,
   getMaxAllowedQuantity,
   getProductExpiryStatus,
   isMultiUnitPackage,
@@ -37,8 +39,8 @@ interface CartItemUnitControlsProps {
   isContainer: boolean;
   singleUnitPrice: number;
   availableStockBoxes: number;
+  availableLooseUnits: number;
   onToggleUnitType: (index: number, unitType: UnitType) => void;
-  onOpenPackSizeModal: (index: number, productName: string, currentSize: number) => void;
 }
 
 function CartItemUnitControls({
@@ -48,8 +50,8 @@ function CartItemUnitControls({
   isContainer,
   singleUnitPrice,
   availableStockBoxes,
+  availableLooseUnits,
   onToggleUnitType,
-  onOpenPackSizeModal,
 }: CartItemUnitControlsProps) {
   const packageLabel = item.product.unit || 'Box';
   const { Icon: UnitIcon } = getMedicineIconConfig(
@@ -58,6 +60,10 @@ function CartItemUnitControls({
     item.product.unit,
   );
   const SubUnitIcon = UnitIcon !== Package ? UnitIcon : Pill;
+  const stockDisplay =
+    availableLooseUnits > 0 && packSize > 1
+      ? `${formatUnitPlural(packageLabel, availableStockBoxes)} · ${availableLooseUnits} ${availableLooseUnits === 1 ? 'unit' : 'units'}`
+      : formatUnitPlural(packageLabel, availableStockBoxes);
 
   return (
     <>
@@ -65,11 +71,14 @@ function CartItemUnitControls({
         <div className="inline-flex items-center p-0.5 rounded-lg bg-muted/50 border border-border/70 gap-0.5 mt-0.5">
           <button
             type="button"
+            disabled={availableStockBoxes <= 0}
             onClick={() => onToggleUnitType(index, 'BOX')}
-            className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap cursor-pointer inline-flex items-center ${
-              item.unitType === 'BOX'
-                ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal'
+            className={`px-2 py-0.5 text-micro rounded-md transition-all whitespace-nowrap inline-flex items-center ${
+              availableStockBoxes <= 0
+                ? 'opacity-45 cursor-not-allowed text-muted-foreground border border-transparent'
+                : item.unitType === 'BOX'
+                ? 'bg-primary/15 text-primary border border-primary/30 shadow-2xs font-medium cursor-pointer'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent font-normal cursor-pointer'
             }`}
           >
             <Package className="size-3 mr-1" />
@@ -103,40 +112,17 @@ function CartItemUnitControls({
       <div className="text-micro pt-0.5 truncate text-muted-foreground">
         {!isContainer ? (
           <span>
-            Stock: <span className="font-mono">{formatUnitPlural(packageLabel, availableStockBoxes)}</span>
+            Stock: <span className="font-mono">{stockDisplay}</span>
           </span>
         ) : item.unitType === 'UNIT' ? (
-          <span className="flex items-center gap-1.5 flex-wrap">
-            <span>
-              <span className="font-mono">{singleUnitPrice.toFixed(2)}</span> PKR/unit • 1/{packSize} {packageLabel}
-            </span>
-            {packSize === 1 && (
-              <button
-                type="button"
-                onClick={() => onOpenPackSizeModal(index, item.product.name, packSize)}
-                className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
-              >
-                <Settings2 className="size-2.5 mr-0.5" />
-                <span>Set Pack Size</span>
-              </button>
-            )}
+          <span>
+            <span className="font-mono">{singleUnitPrice.toFixed(2)}</span> PKR/unit • 1/{packSize} {packageLabel} • Stock:{' '}
+            <span className="font-mono">{stockDisplay}</span>
           </span>
         ) : (
-          <span className="flex items-center gap-1.5 flex-wrap">
-            <span>
-              {packSize} {packSize === 1 ? 'unit' : 'units'}/{packageLabel.toLowerCase()} • Stock:{' '}
-              <span className="font-mono">{formatUnitPlural(packageLabel, availableStockBoxes)}</span>
-            </span>
-            {packSize === 1 && (
-              <button
-                type="button"
-                onClick={() => onOpenPackSizeModal(index, item.product.name, packSize)}
-                className="text-micro underline font-medium text-amber-500 hover:underline cursor-pointer inline-flex items-center"
-              >
-                <Settings2 className="size-2.5 mr-0.5" />
-                <span>Set Pack Size</span>
-              </button>
-            )}
+          <span>
+            {packSize} {packSize === 1 ? 'unit' : 'units'}/{packageLabel.toLowerCase()} • Stock:{' '}
+            <span className="font-mono">{stockDisplay}</span>
           </span>
         )}
       </div>
@@ -152,7 +138,6 @@ export const PosCartSection = React.memo(function PosCartSection({
   onUpdateUnitPrice,
   onUpdateDiscount,
   onToggleUnitType,
-  onOpenPackSizeModal,
 }: PosCartSectionProps) {
   return (
     <Card className="shadow-2xs border-border/70 bg-card overflow-hidden">
@@ -215,7 +200,8 @@ export const PosCartSection = React.memo(function PosCartSection({
                 const packSize = getPackSize(item.product);
                 const isContainer = isMultiUnitPackage(item.product);
                 const singleUnitPrice = getSingleUnitPrice(item.product);
-                const availableStockBoxes = item.product.totalStock ?? 0;
+                const availableStockBoxes = getSellableStock(item.product);
+                const availableLooseUnits = getSellableLooseUnits(item.product);
                 const { maxAllowed: lineMaxStock } = getMaxAllowedQuantity(cart, item.product, item.unitType, idx);
 
                 return (
@@ -257,8 +243,8 @@ export const PosCartSection = React.memo(function PosCartSection({
                           isContainer={isContainer}
                           singleUnitPrice={singleUnitPrice}
                           availableStockBoxes={availableStockBoxes}
+                          availableLooseUnits={availableLooseUnits}
                           onToggleUnitType={onToggleUnitType}
-                          onOpenPackSizeModal={onOpenPackSizeModal}
                         />
                       </div>
 
@@ -400,7 +386,8 @@ export const PosCartSection = React.memo(function PosCartSection({
                     const packSize = getPackSize(item.product);
                     const isContainer = isMultiUnitPackage(item.product);
                     const singleUnitPrice = getSingleUnitPrice(item.product);
-                    const availableStockBoxes = item.product.totalStock ?? 0;
+                    const availableStockBoxes = getSellableStock(item.product);
+                    const availableLooseUnits = getSellableLooseUnits(item.product);
                     const { maxAllowed: lineMaxStock } = getMaxAllowedQuantity(cart, item.product, item.unitType, idx);
 
                     return (
@@ -442,8 +429,8 @@ export const PosCartSection = React.memo(function PosCartSection({
                               isContainer={isContainer}
                               singleUnitPrice={singleUnitPrice}
                               availableStockBoxes={availableStockBoxes}
+                              availableLooseUnits={availableLooseUnits}
                               onToggleUnitType={onToggleUnitType}
-                              onOpenPackSizeModal={onOpenPackSizeModal}
                             />
                           </div>
                         </td>

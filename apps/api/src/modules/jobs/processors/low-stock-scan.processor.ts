@@ -2,6 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
+import {
+  getPackSizeFromAttributes,
+  getBatchEquivalentPacks,
+} from '../../../common/utils/stock-units.util';
 
 @Injectable()
 export class LowStockScanProcessor {
@@ -41,8 +45,11 @@ export class LowStockScanProcessor {
         },
         include: {
           batches: {
-            where: { quantityRemaining: { gt: 0 } },
-            select: { quantityRemaining: true },
+            where: {
+              tenantId: tenant.id,
+              OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
+            },
+            select: { quantityRemaining: true, looseUnitsRemaining: true },
           },
         },
       });
@@ -50,19 +57,33 @@ export class LowStockScanProcessor {
       totalProcessed += products.length;
 
       for (const product of products) {
-        const totalStock = product.batches.reduce(
+        const packSize = getPackSizeFromAttributes(product.attributes);
+        const sealedPacks = product.batches.reduce(
           (sum, batch) => sum + batch.quantityRemaining,
           0,
         );
+        const looseUnits = product.batches.reduce(
+          (sum, batch) => sum + (batch.looseUnitsRemaining ?? 0),
+          0,
+        );
+        const equivalentStock = product.batches.reduce(
+          (sum, batch) => sum + getBatchEquivalentPacks(batch, packSize),
+          0,
+        );
+        const stockLabel =
+          looseUnits > 0 && packSize > 1
+            ? `${sealedPacks} ${product.unit}(s) + ${looseUnits} loose unit(s)`
+            : `${sealedPacks} ${product.unit}(s)`;
 
-        if (totalStock <= product.lowStockThreshold) {
+        if (equivalentStock <= product.lowStockThreshold) {
           totalFlagged++;
           await this.notificationsService.createLowStockNotifications(
             product.tenantId,
             product.id,
             product.name,
-            totalStock,
+            sealedPacks,
             product.lowStockThreshold,
+            stockLabel,
           );
 
           // Cached owner phone lookup per tenant to avoid repeated DB roundtrips in loop
@@ -87,7 +108,10 @@ export class LowStockScanProcessor {
                 {
                   storeName: 'Pharmacy Dispensary',
                   productName: product.name,
-                  currentStock: totalStock,
+                  currentStock:
+                    looseUnits > 0 && packSize > 1
+                      ? `${sealedPacks} ${product.unit} + ${looseUnits} loose`
+                      : sealedPacks,
                   threshold: product.lowStockThreshold,
                 },
                 'WHATSAPP',

@@ -7,6 +7,10 @@ import { CreateReturnDto } from './dtos/create-return.dto';
 import { QueryReturnsDto } from './dtos/query-returns.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Prisma, DiscountType, PaymentMethod, PaymentStatus, SaleStatus } from '@prisma/client';
+import {
+  getPackSizeFromAttributes,
+  addLooseUnitsToBatch,
+} from '../../common/utils/stock-units.util';
 
 @Injectable()
 export class SalesService {
@@ -16,6 +20,88 @@ export class SalesService {
     private readonly notificationsService: NotificationsService,
     private readonly cache: RedisCacheService,
   ) {}
+
+  private formatSaleReceiptResponse(
+    sale: {
+      id: string;
+      receiptNumber: string | null;
+      totalAmount: any;
+      discountAmount: any;
+      taxAmount: any;
+      status: SaleStatus;
+      createdAt: Date;
+      doctorName: string | null;
+      customer?: { id: string; name: string; phone: string | null } | null;
+      user?: { id: string; name: string | null; email: string | null } | null;
+      saleItems: Array<{
+        id: string;
+        productId: string;
+        quantity: number;
+        unitPrice: any;
+        discount: any;
+        taxApplied: any;
+        product: { name: string; unit: string };
+        batch: { batchNumber: string; expiryDate?: Date | null };
+      }>;
+    },
+    opts: {
+      message: string;
+      paymentMethod: PaymentMethod;
+      walkInCustomerName?: string | null;
+      walkInCustomerPhone?: string | null;
+      subtotal?: number;
+    },
+  ) {
+    const walkInName = opts.walkInCustomerName?.trim() || null;
+    const walkInPhone = opts.walkInCustomerPhone?.trim() || null;
+    const computedSubtotal =
+      opts.subtotal ??
+      sale.saleItems.reduce(
+        (sum, si) => sum + Number(si.unitPrice) * si.quantity,
+        0,
+      );
+
+    return {
+      success: true,
+      message: opts.message,
+      sale: {
+        id: sale.id,
+        receiptNumber: sale.receiptNumber,
+        totalAmount: Number(sale.totalAmount),
+        discountAmount: Number(sale.discountAmount),
+        taxAmount: Number(sale.taxAmount),
+        subtotal: computedSubtotal,
+        status: sale.status,
+        createdAt: sale.createdAt.toISOString(),
+        customerName: sale.customer?.name || walkInName || null,
+        customer: sale.customer
+          ? { id: sale.customer.id, name: sale.customer.name, phone: sale.customer.phone }
+          : walkInName
+            ? { id: 'walkin', name: walkInName, phone: walkInPhone }
+            : null,
+        doctorName: sale.doctorName || 'Self',
+        paymentMethod: opts.paymentMethod,
+        itemsCount: sale.saleItems.length,
+        cashierName: sale.user?.name || 'Staff',
+        user: sale.user ? { id: sale.user.id, name: sale.user.name, email: sale.user.email } : undefined,
+        items: sale.saleItems.map((si) => ({
+          id: si.id,
+          productId: si.productId,
+          productName: si.product.name,
+          unit: si.product.unit,
+          batchNumber: si.batch.batchNumber,
+          ...(si.batch.expiryDate ? { expiryDate: si.batch.expiryDate.toISOString() } : {}),
+          quantity: si.quantity,
+          unitPrice: Number(si.unitPrice),
+          discount: Number(si.discount),
+          discountAmount: Number(si.discount),
+          taxApplied: Number(si.taxApplied),
+          taxAmount: Number(si.taxApplied),
+          lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount) + Number(si.taxApplied),
+        })),
+      },
+    };
+  }
 
   async createSale(tenantId: string, userId: string, dto: CreateSaleDto) {
     if (!dto.items || dto.items.length === 0) {
@@ -51,12 +137,16 @@ export class SalesService {
     } else {
       const defaultStore = await this.prisma.store.findFirst({
         where: { tenantId, isActive: true },
+        orderBy: { createdAt: 'asc' },
       });
       if (!defaultStore) {
         throw new NotFoundException('No active store found for this tenant');
       }
       targetStoreId = defaultStore.id;
     }
+
+    let customerCreated = false;
+    let replayedFromDb = false;
 
     // Execute atomic transaction
     const result = await this.prisma.$transaction(async (tx) => {
@@ -79,6 +169,11 @@ export class SalesService {
                 },
                 customer: true,
                 store: true,
+                payments: {
+                  select: { method: true },
+                  orderBy: { createdAt: 'desc' },
+                  take: 1,
+                },
                 user: {
                   select: {
                     id: true,
@@ -92,47 +187,33 @@ export class SalesService {
         });
 
         if (existingPayment?.sale) {
+          replayedFromDb = true;
           const s = existingPayment.sale;
-          return {
-            success: true,
+          const replayPaymentMethod =
+            existingPayment.method ||
+            s.payments?.[0]?.method ||
+            dto.paymentMethod ||
+            PaymentMethod.CASH;
+
+          return this.formatSaleReceiptResponse(s, {
             message: `Sale already processed (recovered from transaction record). Receipt: ${s.receiptNumber}`,
-            sale: {
-              id: s.id,
-              receiptNumber: s.receiptNumber,
-              totalAmount: Number(s.totalAmount),
-              discountAmount: Number(s.discountAmount),
-              taxAmount: Number(s.taxAmount),
-              subtotal: Number(s.totalAmount) + Number(s.discountAmount) - Number(s.taxAmount),
-              status: s.status,
-              createdAt: s.createdAt.toISOString(),
-              customerName: s.customer?.name || dto.customerName?.trim() || 'Walk-in Customer',
-              customer: s.customer,
-              doctorName: s.doctorName || 'Self',
-              cashierName: s.user?.name || 'Staff',
-              itemsCount: s.saleItems.length,
-              items: s.saleItems.map((si) => ({
-                id: si.id,
-                productId: si.productId,
-                productName: si.product.name,
-                unit: si.product.unit,
-                batchNumber: si.batch.batchNumber,
-                expiryDate: si.batch.expiryDate.toISOString(),
-                quantity: si.quantity,
-                unitPrice: Number(si.unitPrice),
-                discount: Number(si.discount),
-                discountAmount: Number(si.discount),
-                taxApplied: Number(si.taxApplied),
-                taxAmount: Number(si.taxApplied),
-                lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount),
-              })),
-            },
-          };
+            paymentMethod: replayPaymentMethod,
+            walkInCustomerName: dto.customerName,
+            walkInCustomerPhone: dto.customerPhone,
+          });
         }
       }
 
-      // 1. Customer linkage: only link or auto-create a Customer ledger row if customerId was provided OR a valid phone is supplied
+      // 1. Customer linkage: verify explicit customerId belongs to tenant or resolve/create by phone
       let customerId = dto.customerId;
-      if (!customerId && dto.customerPhone?.trim()) {
+      if (customerId) {
+        const selectedCustomer = await tx.customer.findFirst({
+          where: { id: customerId, tenantId },
+        });
+        if (!selectedCustomer) {
+          throw new NotFoundException(`Customer with ID "${customerId}" not found`);
+        }
+      } else if (dto.customerPhone?.trim()) {
         const cleanPhone = dto.customerPhone.trim();
         const existingCustomer = await tx.customer.findFirst({
           where: { tenantId, phone: cleanPhone },
@@ -149,6 +230,7 @@ export class SalesService {
             },
           });
           customerId = newCust.id;
+          customerCreated = true;
         }
       }
 
@@ -165,6 +247,7 @@ export class SalesService {
         quantity: number;
         unitType: string;
         stockDeducted: number;
+        looseUnitsDeducted: number;
         unitPrice: Prisma.Decimal;
         discount: Prisma.Decimal;
         discountType: DiscountType;
@@ -175,7 +258,14 @@ export class SalesService {
       const preparedSaleItems: PreparedSaleItem[] = [];
 
       // Pre-fetch all cart products in a single bulk query (replaces sequential per-item queries)
-      const cartProductIds = Array.from(new Set(dto.items.map((i) => i.productId)));
+      const cartProductIds = Array.from(new Set(dto.items.map((i) => i.productId))).sort();
+      if (cartProductIds.length > 0 && typeof (tx as any).$queryRawUnsafe === 'function') {
+        await tx.$queryRawUnsafe(
+          `SELECT "id" FROM "Product" WHERE "id" = ANY($1::text[]) AND "tenantId" = $2 ORDER BY "id" ASC FOR NO KEY UPDATE`,
+          cartProductIds,
+          tenantId,
+        );
+      }
       const productsList = await tx.product.findMany({
         where: { id: { in: cartProductIds }, tenantId },
       });
@@ -196,7 +286,7 @@ export class SalesService {
               tenantId,
               productId: { in: cartProductIds },
               storeId: targetStoreId,
-              quantityRemaining: { gt: 0 },
+              OR: [{ quantityRemaining: { gt: 0 } }, { looseUnitsRemaining: { gt: 0 } }],
               expiryDate: { gt: new Date() },
             },
             orderBy: { expiryDate: 'asc' },
@@ -221,31 +311,34 @@ export class SalesService {
           }
         }
 
-        // Determine effective tax rate percent for product from taxCode or item override
-        let effectiveTaxRatePercent = item.taxRatePercent ?? 0;
-        if (effectiveTaxRatePercent === 0 && product.taxCode) {
-          const cleanCode = product.taxCode.toUpperCase().trim();
-          const rateFromDb = taxRateMap.get(cleanCode);
+        // Determine effective tax rate percent (preserve explicit 0 override from POS)
+        let effectiveTaxRatePercent = item.taxRatePercent;
+        if (effectiveTaxRatePercent === undefined || effectiveTaxRatePercent === null) {
+          effectiveTaxRatePercent = 0;
+          if (product.taxCode) {
+            const cleanCode = product.taxCode.toUpperCase().trim();
+            const rateFromDb = taxRateMap.get(cleanCode);
 
-          if (rateFromDb !== undefined) {
-            effectiveTaxRatePercent = rateFromDb;
-          } else {
-            switch (cleanCode) {
-              case 'EXEMPT':
-              case 'ZERO':
-                effectiveTaxRatePercent = 0;
-                break;
-              case 'REDUCED_5':
-              case 'REDUCED':
-                effectiveTaxRatePercent = 5;
-                break;
-              case 'STANDARD':
-              case 'GST_18':
-              case 'DEFAULT':
-                effectiveTaxRatePercent = 18;
-                break;
-              default:
-                effectiveTaxRatePercent = 0;
+            if (rateFromDb !== undefined) {
+              effectiveTaxRatePercent = rateFromDb;
+            } else {
+              switch (cleanCode) {
+                case 'EXEMPT':
+                case 'ZERO':
+                  effectiveTaxRatePercent = 0;
+                  break;
+                case 'REDUCED_5':
+                case 'REDUCED':
+                  effectiveTaxRatePercent = 5;
+                  break;
+                case 'STANDARD':
+                case 'GST_18':
+                case 'DEFAULT':
+                  effectiveTaxRatePercent = 18;
+                  break;
+                default:
+                  effectiveTaxRatePercent = 0;
+              }
             }
           }
         }
@@ -256,11 +349,9 @@ export class SalesService {
           );
         }
 
-        const packSize = Number((product.attributes as Record<string, unknown>)?.packSize) || 1;
+        const packSize = getPackSizeFromAttributes(product.attributes);
         const isSingleUnit = item.unitType === 'UNIT';
-        const stockQuantityToDeduct = isSingleUnit
-          ? Math.max(1, Math.ceil(item.quantity / packSize))
-          : Math.max(1, Math.ceil(item.quantity));
+        const stockQuantityToDeduct = Math.max(1, Math.ceil(item.quantity));
 
         // FEFO batch allocation using current transaction client (with pre-loaded product and batches to eliminate N+1)
         const fefoResult = await this.inventoryService.selectBatchesForSale(
@@ -272,24 +363,54 @@ export class SalesService {
           tx,
           product,
           allBatches,
+          isSingleUnit ? 'UNIT' : 'PACK',
+          packSize,
         );
 
         let remainingItemQuantity = item.quantity;
 
         // Deduct from selected FEFO batches
         for (const alloc of fefoResult.allocations) {
-          // Decrement batch quantityRemaining atomically with concurrency guard
-          const updateResult = await tx.batch.updateMany({
-            where: {
-              id: alloc.batchId,
-              quantityRemaining: { gte: alloc.quantityToDeduct },
-            },
-            data: {
-              quantityRemaining: {
-                decrement: alloc.quantityToDeduct,
-              },
-            },
-          });
+          const allocAny = alloc as typeof alloc & {
+            looseUnitsDeducted?: number;
+            looseUnitsRemainingBefore?: number;
+            looseUnitsRemainingAfter?: number;
+            unitsAllocated?: number;
+          };
+
+          const hasLooseMutation =
+            allocAny.looseUnitsRemainingAfter !== undefined &&
+            allocAny.looseUnitsRemainingBefore !== undefined &&
+            allocAny.looseUnitsRemainingAfter !== allocAny.looseUnitsRemainingBefore;
+
+          // Atomically update batch sealed & loose stock with concurrency guard
+          const updateResult = hasLooseMutation
+            ? await tx.batch.updateMany({
+                where: {
+                  id: alloc.batchId,
+                  tenantId,
+                  storeId: targetStoreId,
+                  quantityRemaining: alloc.quantityRemainingBefore,
+                  looseUnitsRemaining: allocAny.looseUnitsRemainingBefore,
+                },
+                data: {
+                  quantityRemaining: alloc.quantityRemainingAfter,
+                  looseUnitsRemaining: allocAny.looseUnitsRemainingAfter,
+                },
+              })
+            : await tx.batch.updateMany({
+                where: {
+                  id: alloc.batchId,
+                  tenantId,
+                  storeId: targetStoreId,
+                  quantityRemaining: { gte: alloc.quantityToDeduct },
+                },
+                data: {
+                  quantityRemaining: {
+                    decrement: alloc.quantityToDeduct,
+                  },
+                },
+              });
 
           if (updateResult.count === 0) {
             throw new ConflictException(
@@ -303,7 +424,9 @@ export class SalesService {
 
           const isLastAllocation = alloc === fefoResult.allocations[fefoResult.allocations.length - 1];
           const allocQuantity = isSingleUnit
-            ? (isLastAllocation ? remainingItemQuantity : Math.min(remainingItemQuantity, alloc.quantityToDeduct * packSize))
+            ? (isLastAllocation
+                ? remainingItemQuantity
+                : (allocAny.unitsAllocated ?? Math.min(remainingItemQuantity, alloc.quantityToDeduct * packSize)))
             : (isLastAllocation ? remainingItemQuantity : alloc.quantityToDeduct);
           remainingItemQuantity = Math.max(0, remainingItemQuantity - allocQuantity);
 
@@ -338,6 +461,7 @@ export class SalesService {
             quantity: allocQuantity,
             unitType: item.unitType || 'PACK',
             stockDeducted: alloc.quantityToDeduct,
+            looseUnitsDeducted: allocAny.looseUnitsDeducted ?? 0,
             unitPrice: new Prisma.Decimal(unitPrice),
             discount: new Prisma.Decimal(itemDiscount),
             discountType: item.discountType || DiscountType.FLAT,
@@ -420,14 +544,17 @@ export class SalesService {
 
       // 5. Update Customer Khata balance if sale is on credit
       if (isOnCredit && customerId) {
-        await tx.customer.update({
-          where: { id: customerId },
+        const custUpdate = await tx.customer.updateMany({
+          where: { id: customerId, tenantId },
           data: {
             creditBalance: {
               increment: new Prisma.Decimal(totalAmount),
             },
           },
         });
+        if (custUpdate.count === 0) {
+          throw new NotFoundException(`Customer with ID "${customerId}" not found`);
+        }
       }
 
       // 6. Create Payment Record if payment method provided
@@ -459,48 +586,20 @@ export class SalesService {
         },
       });
 
-      return {
-        success: true,
+      return this.formatSaleReceiptResponse(sale, {
         message: `Sale completed successfully. Receipt: ${receiptNumber}`,
-        sale: {
-          id: sale.id,
-          receiptNumber: sale.receiptNumber,
-          totalAmount: Number(sale.totalAmount),
-          discountAmount: Number(sale.discountAmount),
-          taxAmount: Number(sale.taxAmount),
-          subtotal: Number(runningSubtotal),
-          status: sale.status,
-        createdAt: sale.createdAt.toISOString(),
-          customerName: sale.customer?.name || dto.customerName?.trim() || null,
-          customer: sale.customer
-            ? { id: sale.customer.id, name: sale.customer.name, phone: sale.customer.phone }
-            : dto.customerName?.trim()
-            ? { id: 'walkin', name: dto.customerName.trim(), phone: dto.customerPhone?.trim() || null }
-            : null,
-          doctorName: sale.doctorName || 'Self',
-          paymentMethod,
-          itemsCount: sale.saleItems.length,
-          cashierName: sale.user?.name || 'Staff',
-          user: sale.user ? { id: sale.user.id, name: sale.user.name, email: sale.user.email } : undefined,
-          items: sale.saleItems.map((si) => ({
-            id: si.id,
-            productId: si.productId,
-            productName: si.product.name,
-            unit: si.product.unit,
-            batchNumber: si.batch.batchNumber,
-            quantity: si.quantity,
-            unitPrice: Number(si.unitPrice),
-            discount: Number(si.discount),
-            taxApplied: Number(si.taxApplied),
-            lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount) + Number(si.taxApplied),
-          })),
-        },
-      };
+        paymentMethod,
+        walkInCustomerName: dto.customerName,
+        walkInCustomerPhone: dto.customerPhone,
+        subtotal: Number(runningSubtotal),
+      });
     });
 
-    await this.cache.invalidateStoreInventory(tenantId, targetStoreId);
-    if (isOnCredit || dto.customerId) {
-      await this.cache.del(`customers:summary:${tenantId}`);
+    if (!replayedFromDb) {
+      await this.cache.invalidateStoreInventory(tenantId, targetStoreId);
+      if (isOnCredit || dto.customerId || customerCreated) {
+        await this.cache.del(`customers:summary:${tenantId}`);
+      }
     }
 
     // Cache idempotent response for 24 hours to prevent duplicate sale creation on network retry
@@ -541,7 +640,7 @@ export class SalesService {
               include: {
                 saleItem: {
                   include: {
-                    product: { select: { id: true, name: true, barcode: true, genericName: true } },
+                    product: { select: { id: true, name: true, barcode: true, genericName: true, attributes: true } },
                   },
                 },
               },
@@ -821,8 +920,13 @@ export class SalesService {
       const sale = await tx.sale.findFirst({
         where: { id: saleId, tenantId },
         include: {
-          saleItems: true,
+          saleItems: {
+            include: {
+              product: { select: { attributes: true } },
+            },
+          },
           returns: { select: { id: true, returnNumber: true } },
+          payments: { select: { gatewayRef: true } },
         },
       });
 
@@ -855,32 +959,74 @@ export class SalesService {
         throw new BadRequestException(`Sale #${sale.receiptNumber || saleId} is already voided`);
       }
 
-      // Restore quantityRemaining for each batch affected
+      // Restore quantityRemaining (and looseUnitsRemaining when sold in loose units) per batch
       for (const item of sale.saleItems) {
-        const packsToRestore = item.stockDeducted && item.stockDeducted > 0
-          ? item.stockDeducted
-          : item.quantity;
-
-        await tx.batch.update({
-          where: { id: item.batchId },
-          data: {
-            quantityRemaining: {
-              increment: packsToRestore,
+        const looseDeducted = (item as typeof item & { looseUnitsDeducted?: number }).looseUnitsDeducted ?? 0;
+        if (looseDeducted > 0) {
+          if (typeof (tx as any).$queryRawUnsafe === 'function') {
+            await tx.$queryRawUnsafe(
+              `SELECT "id" FROM "Batch" WHERE "id" = $1 AND "tenantId" = $2 AND "storeId" = $3 FOR UPDATE`,
+              item.batchId,
+              tenantId,
+              sale.storeId,
+            );
+          }
+          const currentBatch = await tx.batch.findFirst({
+            where: { id: item.batchId, tenantId, storeId: sale.storeId },
+            select: { quantityRemaining: true, looseUnitsRemaining: true },
+          });
+          if (!currentBatch) {
+            throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+          }
+          const packSize = getPackSizeFromAttributes(item.product?.attributes);
+          const restored = addLooseUnitsToBatch(
+            currentBatch.quantityRemaining,
+            currentBatch.looseUnitsRemaining ?? 0,
+            looseDeducted,
+            packSize,
+          );
+          const batchRestore = await tx.batch.updateMany({
+            where: { id: item.batchId, tenantId, storeId: sale.storeId },
+            data: {
+              quantityRemaining: restored.newQuantityRemaining,
+              looseUnitsRemaining: restored.newLooseUnitsRemaining,
             },
-          },
-        });
+          });
+          if (batchRestore.count === 0) {
+            throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+          }
+        } else {
+          const packsToRestore = item.stockDeducted && item.stockDeducted > 0
+            ? item.stockDeducted
+            : item.quantity;
+
+          const batchRestore = await tx.batch.updateMany({
+            where: { id: item.batchId, tenantId, storeId: sale.storeId },
+            data: {
+              quantityRemaining: {
+                increment: packsToRestore,
+              },
+            },
+          });
+          if (batchRestore.count === 0) {
+            throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+          }
+        }
       }
 
       // Revert customer credit balance if sale was on credit
       if (sale.status === SaleStatus.ON_CREDIT && sale.customerId) {
-        await tx.customer.update({
-          where: { id: sale.customerId },
+        const custRestore = await tx.customer.updateMany({
+          where: { id: sale.customerId, tenantId },
           data: {
             creditBalance: {
               decrement: sale.totalAmount,
             },
           },
         });
+        if (custRestore.count === 0) {
+          throw new NotFoundException(`Customer "${sale.customerId}" not found`);
+        }
       }
 
       // Write AuditLog entry
@@ -900,22 +1046,32 @@ export class SalesService {
         },
       });
 
+      const gatewayRefs = (sale.payments ?? [])
+        .map((p) => p.gatewayRef)
+        .filter((ref): ref is string => Boolean(ref));
+
       return {
-        success: true,
-        message: `Sale #${sale.receiptNumber} has been successfully voided and inventory stock was restored.`,
-        saleId: sale.id,
-        status: SaleStatus.VOIDED,
-        storeId: sale.storeId,
-        wasOnCredit: sale.status === SaleStatus.ON_CREDIT,
+        response: {
+          success: true,
+          message: `Sale #${sale.receiptNumber} has been successfully voided and inventory stock was restored.`,
+          saleId: sale.id,
+          status: SaleStatus.VOIDED,
+          storeId: sale.storeId,
+          wasOnCredit: sale.status === SaleStatus.ON_CREDIT,
+        },
+        gatewayRefs,
       };
     });
 
-    await this.cache.invalidateStoreInventory(tenantId, result.storeId);
-    if (result.wasOnCredit) {
+    await this.cache.invalidateStoreInventory(tenantId, result.response.storeId);
+    if (result.response.wasOnCredit) {
       await this.cache.del(`customers:summary:${tenantId}`);
     }
+    for (const ref of result.gatewayRefs) {
+      await this.cache.del(`idempotency:sale:${tenantId}:${ref}`);
+    }
 
-    return result;
+    return result.response;
   }
 
   /**
@@ -929,16 +1085,81 @@ export class SalesService {
       throw new BadRequestException('At least one item must be selected for return');
     }
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      // 0. Serialize returns per sale to prevent concurrent race conditions
-      // from over-returning quantities or over-incrementing batch stock.
-      if (typeof (tx as any).$queryRawUnsafe === 'function') {
-        await tx.$queryRawUnsafe(
-          `SELECT "id" FROM "Sale" WHERE "id" = $1 AND "tenantId" = $2 FOR UPDATE`,
-          dto.saleId,
-          tenantId,
-        );
+    const trimmedClientReturnId = dto.clientReturnId?.trim() || null;
+    const idempotencyKey = trimmedClientReturnId
+      ? `idempotency:return:${tenantId}:${trimmedClientReturnId}`
+      : null;
+    if (idempotencyKey) {
+      const cachedReturn = await this.cache.get<any>(idempotencyKey);
+      if (cachedReturn) {
+        return cachedReturn;
       }
+    }
+
+    const trimmedReason = dto.reason.trim();
+    if (!trimmedReason) {
+      throw new BadRequestException('Return reason is required');
+    }
+
+    const returnInclude = {
+      returnItems: {
+        include: {
+          saleItem: {
+            include: {
+              product: { select: { id: true, name: true, barcode: true, genericName: true, attributes: true } },
+              batch: { select: { id: true, batchNumber: true, expiryDate: true } },
+            },
+          },
+        },
+      },
+      sale: {
+        select: {
+          id: true,
+          receiptNumber: true,
+          totalAmount: true,
+          createdAt: true,
+          storeId: true,
+          customerId: true,
+          customer: {
+            select: { id: true, name: true, phone: true },
+          },
+          store: {
+            select: { id: true, name: true },
+          },
+        },
+      },
+      processedByUser: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    };
+
+    let txResult: { record: any; deduplicated: boolean };
+    try {
+      txResult = await this.prisma.$transaction(async (tx) => {
+        // 0. Serialize returns per sale to prevent concurrent race conditions
+        // from over-returning quantities or over-incrementing batch stock.
+        if (typeof (tx as any).$queryRawUnsafe === 'function') {
+          await tx.$queryRawUnsafe(
+            `SELECT "id" FROM "Sale" WHERE "id" = $1 AND "tenantId" = $2 FOR UPDATE`,
+            dto.saleId,
+            tenantId,
+          );
+        }
+
+        // Durable DB idempotency check inside transaction (prevents duplicate returns on Redis miss/outage)
+        if (trimmedClientReturnId && typeof tx.return?.findFirst === 'function') {
+          const existingReturn = await tx.return.findFirst({
+            where: { tenantId, clientReturnId: trimmedClientReturnId },
+            include: returnInclude,
+          });
+          if (existingReturn) {
+            return { record: existingReturn, deduplicated: true };
+          }
+        }
 
       // 1. Fetch sale with existing returns and items after acquiring the row lock
       const sale = await tx.sale.findFirst({
@@ -947,7 +1168,7 @@ export class SalesService {
           saleItems: {
             include: {
               returnItems: true,
-              product: { select: { id: true, name: true, barcode: true, genericName: true } },
+              product: { select: { id: true, name: true, barcode: true, genericName: true, attributes: true } },
               batch: { select: { id: true, batchNumber: true } },
             },
           },
@@ -977,6 +1198,18 @@ export class SalesService {
         );
       }
 
+      if (sale.status === SaleStatus.ON_CREDIT && refundMethod !== 'CREDIT') {
+        throw new BadRequestException(
+          'Returns against an unpaid Khata credit sale must use CREDIT adjustment rather than cash or digital payout.',
+        );
+      }
+
+      if (sale.status !== SaleStatus.ON_CREDIT && refundMethod === 'CREDIT') {
+        throw new BadRequestException(
+          'Khata CREDIT adjustment is only allowed for sales originally billed on credit (ON_CREDIT).',
+        );
+      }
+
       // Consolidate duplicate saleItemId entries in the request payload to prevent bypassing remainingReturnable
       const consolidatedItemsMap = new Map<string, number>();
       for (const reqItem of dto.items) {
@@ -1000,6 +1233,45 @@ export class SalesService {
       }
       const overallSaleDiscount = Math.max(0, Number(sale.discountAmount || 0) - totalItemDiscounts);
 
+      // Reconcile paid cents across ALL saleItems against Sale.totalAmount so multi-line/FEFO partial returns sum cleanly
+      const saleTotalCents = Math.max(0, Math.round(Number(sale.totalAmount || 0) * 100));
+      const itemRawShares = sale.saleItems.map((si) => {
+        const lineGross = Number(si.unitPrice) * si.quantity;
+        const lineDiscount = Number(si.discount);
+        const lineNetBeforeOverall = Math.max(0, lineGross - lineDiscount);
+        const lineOverallDiscountShare =
+          totalItemNetBeforeOverall > 0 && overallSaleDiscount > 0
+            ? overallSaleDiscount * (lineNetBeforeOverall / totalItemNetBeforeOverall)
+            : 0;
+        const lineTax = Number(si.taxApplied);
+        const rawCents = Math.max(
+          0,
+          (lineNetBeforeOverall - lineOverallDiscountShare + lineTax) * 100,
+        );
+        return { id: si.id, rawCents };
+      });
+      const itemEffectiveCentsMap = new Map<string, number>();
+      const sumRawCents = itemRawShares.reduce((acc, s) => acc + s.rawCents, 0);
+      if (saleTotalCents === 0 || sumRawCents <= 0) {
+        for (const s of itemRawShares) {
+          itemEffectiveCentsMap.set(s.id, 0);
+        }
+      } else {
+        const scaled = itemRawShares.map((s) => {
+          const exactScaled = (s.rawCents / sumRawCents) * saleTotalCents;
+          const floored = Math.floor(exactScaled);
+          return { id: s.id, floored, remainder: exactScaled - floored };
+        });
+        const remainingCents = saleTotalCents - scaled.reduce((acc, s) => acc + s.floored, 0);
+        const byRemainder = [...scaled].sort((a, b) => b.remainder - a.remainder);
+        for (let i = 0; i < remainingCents && i < byRemainder.length; i++) {
+          byRemainder[i].floored += 1;
+        }
+        for (const entry of scaled) {
+          itemEffectiveCentsMap.set(entry.id, entry.floored);
+        }
+      }
+
       // 2. Validate return quantities and calculate proportional refund per item
       let totalRefund = 0;
       const preparedReturnItems: {
@@ -1007,6 +1279,8 @@ export class SalesService {
         batchId: string;
         quantity: number;
         packsToRestore: number;
+        looseUnitsToRestore: number;
+        packSize: number;
         unitPrice: number;
         refundAmount: number;
       }[] = [];
@@ -1031,22 +1305,16 @@ export class SalesService {
           );
         }
 
-        // Proportional refund math accounting for both item-level discount and proportional share of overall bill discount
-        const lineGross = Number(saleItem.unitPrice) * saleItem.quantity;
-        const lineDiscount = Number(saleItem.discount);
-        const lineNetBeforeOverall = Math.max(0, lineGross - lineDiscount);
-        const lineOverallDiscountShare =
-          totalItemNetBeforeOverall > 0 && overallSaleDiscount > 0
-            ? overallSaleDiscount * (lineNetBeforeOverall / totalItemNetBeforeOverall)
-            : 0;
-        const lineTax = Number(saleItem.taxApplied);
-        const lineEffectiveTotal = Math.max(
-          0,
-          lineNetBeforeOverall - lineOverallDiscountShare + lineTax,
+        const itemEffectiveCents = itemEffectiveCentsMap.get(saleItem.id) ?? 0;
+        const newCumulativeReturned = previouslyReturned + requestedQty;
+        const cumulativeRefundTargetCents = Math.round(
+          (itemEffectiveCents * newCumulativeReturned) / saleItem.quantity,
         );
-
-        const refundAmount =
-          Math.round((lineEffectiveTotal * (requestedQty / saleItem.quantity)) * 100) / 100;
+        const previouslyRefundedCents = Math.round(
+          saleItem.returnItems.reduce((acc, ri) => acc + Number(ri.refundAmount || 0), 0) * 100,
+        );
+        const refundCents = Math.max(0, cumulativeRefundTargetCents - previouslyRefundedCents);
+        const refundAmount = refundCents / 100;
         const unitRefund =
           requestedQty > 0
             ? Math.round((refundAmount / requestedQty) * 100) / 100
@@ -1054,11 +1322,19 @@ export class SalesService {
 
         totalRefund += refundAmount;
 
-        let packsToRestore = requestedQty;
-        if (saleItem.stockDeducted && saleItem.stockDeducted > 0) {
-          // Compute packs to restore from cumulative target minus already-restored packs
-          // to ensure multiple partial returns never permanently lose loose units/packs.
-          const newCumulativeReturned = previouslyReturned + requestedQty;
+        const saleItemLooseDeducted =
+          (saleItem as typeof saleItem & { looseUnitsDeducted?: number }).looseUnitsDeducted ?? 0;
+        const packSize = getPackSizeFromAttributes(
+          (saleItem.product as typeof saleItem.product & { attributes?: unknown }).attributes,
+        );
+
+        let packsToRestore = 0;
+        let looseUnitsToRestore = 0;
+        if (saleItemLooseDeducted > 0) {
+          // Exact loose-unit return restores individual units and re-packs full packs automatically
+          looseUnitsToRestore = requestedQty;
+        } else if (saleItem.stockDeducted && saleItem.stockDeducted > 0) {
+          // Legacy or full-pack sale: compute packs to restore from cumulative target
           const cumulativeTarget = Math.floor(
             (saleItem.stockDeducted * newCumulativeReturned) / saleItem.quantity,
           );
@@ -1066,6 +1342,8 @@ export class SalesService {
             (saleItem.stockDeducted * previouslyReturned) / saleItem.quantity,
           );
           packsToRestore = Math.max(0, cumulativeTarget - alreadyRestored);
+        } else {
+          packsToRestore = requestedQty;
         }
 
         preparedReturnItems.push({
@@ -1073,6 +1351,8 @@ export class SalesService {
           batchId: saleItem.batchId,
           quantity: requestedQty,
           packsToRestore,
+          looseUnitsToRestore,
+          packSize,
           unitPrice: unitRefund,
           refundAmount,
         });
@@ -1090,7 +1370,8 @@ export class SalesService {
           saleId: sale.id,
           processedByUserId: userId,
           returnNumber,
-          reason: dto.reason.trim(),
+          clientReturnId: trimmedClientReturnId,
+          reason: trimmedReason,
           notes: dto.notes?.trim() || null,
           refundAmount: new Prisma.Decimal(totalRefund),
           refundMethod,
@@ -1103,69 +1384,74 @@ export class SalesService {
             })),
           },
         },
-        include: {
-          returnItems: {
-            include: {
-              saleItem: {
-                include: {
-                  product: { select: { id: true, name: true, barcode: true, genericName: true } },
-                  batch: { select: { id: true, batchNumber: true, expiryDate: true } },
-                },
-              },
-            },
-          },
-          sale: {
-            select: {
-              id: true,
-              receiptNumber: true,
-              totalAmount: true,
-              createdAt: true,
-              storeId: true,
-              customerId: true,
-              customer: {
-                select: { id: true, name: true, phone: true },
-              },
-              store: {
-                select: { id: true, name: true },
-              },
-            },
-          },
-          processedByUser: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
+        include: returnInclude,
       });
 
-      // 5. Restore batch stock quantity atomically
+      // 5. Restore batch stock quantity atomically with tenant & store scoping
       let totalPacksRestored = 0;
       for (const item of preparedReturnItems) {
-        if (item.packsToRestore > 0) {
+        if (item.looseUnitsToRestore > 0) {
+          if (typeof (tx as any).$queryRawUnsafe === 'function') {
+            await tx.$queryRawUnsafe(
+              `SELECT "id" FROM "Batch" WHERE "id" = $1 AND "tenantId" = $2 AND "storeId" = $3 FOR UPDATE`,
+              item.batchId,
+              tenantId,
+              sale.storeId,
+            );
+          }
+          const currentBatch = await tx.batch.findFirst({
+            where: { id: item.batchId, tenantId, storeId: sale.storeId },
+            select: { quantityRemaining: true, looseUnitsRemaining: true },
+          });
+          if (!currentBatch) {
+            throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+          }
+          const restored = addLooseUnitsToBatch(
+            currentBatch.quantityRemaining,
+            currentBatch.looseUnitsRemaining ?? 0,
+            item.looseUnitsToRestore,
+            item.packSize,
+          );
+          totalPacksRestored += restored.packsToAdd;
+          const restoreRes = await tx.batch.updateMany({
+            where: { id: item.batchId, tenantId, storeId: sale.storeId },
+            data: {
+              quantityRemaining: restored.newQuantityRemaining,
+              looseUnitsRemaining: restored.newLooseUnitsRemaining,
+            },
+          });
+          if (restoreRes.count === 0) {
+            throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+          }
+        } else if (item.packsToRestore > 0) {
           totalPacksRestored += item.packsToRestore;
-          await tx.batch.update({
-            where: { id: item.batchId },
+          const restoreRes = await tx.batch.updateMany({
+            where: { id: item.batchId, tenantId, storeId: sale.storeId },
             data: {
               quantityRemaining: {
                 increment: item.packsToRestore,
               },
             },
           });
+          if (restoreRes.count === 0) {
+            throw new NotFoundException(`Batch "${item.batchId}" not found for sale store`);
+          }
         }
       }
 
       // 6. Adjust customer credit balance strictly when refundMethod is CREDIT and customer exists
       if (refundMethod === 'CREDIT' && sale.customerId) {
-        await tx.customer.update({
-          where: { id: sale.customerId },
+        const custRes = await tx.customer.updateMany({
+          where: { id: sale.customerId, tenantId },
           data: {
             creditBalance: {
               decrement: new Prisma.Decimal(totalRefund),
             },
           },
         });
+        if (custRes.count === 0) {
+          throw new NotFoundException(`Customer "${sale.customerId}" not found`);
+        }
       }
 
       // 7. Write AuditLog entry
@@ -1184,20 +1470,43 @@ export class SalesService {
             refundMethod,
             itemsCount: preparedReturnItems.length,
             quantityRestored: totalPacksRestored,
-            reason: dto.reason,
+            reason: trimmedReason,
           },
         },
       });
 
-      return createdReturn;
-    });
+        return { record: createdReturn, deduplicated: false };
+      });
+    } catch (err: any) {
+      if (trimmedClientReturnId && err?.code === 'P2002' && typeof this.prisma.return?.findFirst === 'function') {
+        const existingReturn = await this.prisma.return.findFirst({
+          where: { tenantId, clientReturnId: trimmedClientReturnId },
+          include: returnInclude,
+        });
+        if (existingReturn) {
+          txResult = { record: existingReturn, deduplicated: true };
+        } else {
+          throw err;
+        }
+      } else {
+        throw err;
+      }
+    }
 
-    await Promise.all([
-      this.cache.invalidateStoreInventory(tenantId, result.sale?.storeId),
-      this.cache.del(`returns:summary:${tenantId}:all`),
-      result.sale?.storeId ? this.cache.del(`returns:summary:${tenantId}:${result.sale.storeId}`) : Promise.resolve(),
-      result.refundMethod === 'CREDIT' ? this.cache.del(`customers:summary:${tenantId}`) : Promise.resolve(),
-    ]);
+    const result = txResult.record;
+
+    if (!txResult.deduplicated) {
+      await Promise.all([
+        this.cache.invalidateStoreInventory(tenantId, result.sale?.storeId),
+        this.cache.del(`returns:summary:${tenantId}:all`),
+        result.sale?.storeId ? this.cache.del(`returns:summary:${tenantId}:${result.sale.storeId}`) : Promise.resolve(),
+        result.refundMethod === 'CREDIT' ? this.cache.del(`customers:summary:${tenantId}`) : Promise.resolve(),
+      ]);
+    }
+
+    if (idempotencyKey) {
+      await this.cache.set(idempotencyKey, result, 86400);
+    }
 
     return result;
   }
@@ -1268,7 +1577,7 @@ export class SalesService {
             include: {
               saleItem: {
                 include: {
-                  product: { select: { id: true, name: true, barcode: true, genericName: true } },
+                  product: { select: { id: true, name: true, barcode: true, genericName: true, attributes: true } },
                   batch: { select: { id: true, batchNumber: true, expiryDate: true } },
                 },
               },
@@ -1278,17 +1587,31 @@ export class SalesService {
       }),
       this.prisma.return.count({ where }),
       this.cache.wrap(summaryCacheKey, 45, async () => {
-        const [storeTotals, storeUnitsAggregate, todayReturnsCount] = await Promise.all([
+        const [storeTotals, storeReturnItems, todayReturnsCount] = await Promise.all([
           this.prisma.return.aggregate({
             where: baseStoreWhere,
             _count: { id: true },
             _sum: { refundAmount: true },
           }),
-          this.prisma.returnItem.aggregate({
+          this.prisma.returnItem.findMany({
             where: {
               return: baseStoreWhere,
             },
-            _sum: { quantity: true },
+            orderBy: [
+              { return: { createdAt: 'asc' } },
+              { id: 'asc' },
+            ],
+            select: {
+              saleItemId: true,
+              quantity: true,
+              saleItem: {
+                select: {
+                  quantity: true,
+                  stockDeducted: true,
+                  looseUnitsDeducted: true,
+                },
+              },
+            },
           }),
           this.prisma.return.count({
             where: {
@@ -1298,10 +1621,31 @@ export class SalesService {
           }),
         ]);
 
+        const cumulativeReturnedBySaleItem = new Map<string, number>();
+        let totalUnitsRestocked = 0;
+        for (const ri of storeReturnItems) {
+          const prevQty = cumulativeReturnedBySaleItem.get(ri.saleItemId) ?? 0;
+          const nextQty = prevQty + ri.quantity;
+          cumulativeReturnedBySaleItem.set(ri.saleItemId, nextQty);
+
+          const looseDeducted = ri.saleItem?.looseUnitsDeducted ?? 0;
+          const stockDeducted = ri.saleItem?.stockDeducted ?? 0;
+          const soldQty = ri.saleItem?.quantity ?? 0;
+          if (looseDeducted > 0) {
+            totalUnitsRestocked += ri.quantity;
+          } else if (stockDeducted > 0 && soldQty > 0) {
+            const targetAfter = Math.floor((stockDeducted * nextQty) / soldQty);
+            const targetBefore = Math.floor((stockDeducted * prevQty) / soldQty);
+            totalUnitsRestocked += Math.max(0, targetAfter - targetBefore);
+          } else {
+            totalUnitsRestocked += ri.quantity;
+          }
+        }
+
         return {
           totalReturns: storeTotals._count.id || 0,
           totalRefundAmount: Number(storeTotals._sum.refundAmount || 0),
-          totalUnitsRestocked: Number(storeUnitsAggregate._sum.quantity || 0),
+          totalUnitsRestocked,
           todayReturnsCount,
         };
       }),
@@ -1389,7 +1733,7 @@ export class SalesService {
           include: {
             saleItem: {
               include: {
-                product: { select: { id: true, name: true, barcode: true, genericName: true } },
+                product: { select: { id: true, name: true, barcode: true, genericName: true, attributes: true } },
                 batch: { select: { id: true, batchNumber: true, expiryDate: true } },
               },
             },
