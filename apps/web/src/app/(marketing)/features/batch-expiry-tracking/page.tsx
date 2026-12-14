@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, AlertTriangle, CalendarCheck, ShieldCheck, RefreshCw, BarChart3, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, AlertTriangle, CalendarCheck, ShieldCheck, BarChart3, CheckCircle2 } from 'lucide-react';
 import { PublicPage, publicPageMetadata } from '@/components/marketing/public-page';
 import { marketingConfig } from '@/components/marketing/config';
 

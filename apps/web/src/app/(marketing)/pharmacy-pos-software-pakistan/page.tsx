@@ -8,14 +8,15 @@ import {
 import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/pharmacy-pos-software-pakistan';
-const title = 'Pharmacy POS Software in Pakistan';
+const title = 'Pharmacy Point of Sale System in Pakistan';
 const description =
-  'Pharmacy POS software in Pakistan with F2 search, typo-tolerant lookup, thermal printing, and offline queuing. 30-day free trial, PKR 1,500/mo.';
+  'Pharmacy point-of-sale system for Pakistani medical stores with barcode billing, F2 search, thermal receipts, and offline sales queuing. Start free today.';
 const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
   ...baseMetadata,
   keywords: [
+    'pharmacy point of sale systems',
     'Pharmacy POS Software in Pakistan',
     'medical store billing software Pakistan',
     'offline pharmacy POS',
@@ -36,8 +37,8 @@ const config: CommercialLandingConfig = {
   description:
     'Serve evening clinic queues in seconds with keyboard shortcuts (F2 search), typo-tolerant medicine lookup, 58mm/80mm thermal printing, and offline sales queuing.',
   quickAnswer:
-    'Dispenco is a browser-based pharmacy POS software in Pakistan built for busy medical store counters. Cashiers press F2 to search by brand, generic formula, or barcode—even with spelling typos—print 58mm/80mm thermal receipts, and keep billing offline when the internet drops. Try free for 30 days (PKR 0), then PKR 1,500/month with Excel/CSV catalog import.',
-  highlightsHeading: 'Built for 5-Second Counter Checkout',
+    'Dispenco is a pharmacy point-of-sale system for Pakistani medical stores that supports barcode and F2 medicine search, 58mm/80mm thermal receipts, and offline sales queuing. Counter teams can bill quickly when the internet drops, then automatically sync queued sales after reconnecting. Start with a 30-day free trial before PKR 1,500/month.',
+  highlightsHeading: 'Pharmacy Point of Sale Systems for Pakistani Medical Stores',
   highlights: [
     {
       title: 'Keyboard Shortcuts & F2 Instant Search',

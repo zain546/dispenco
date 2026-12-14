@@ -8,14 +8,15 @@ import {
 import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/medicine-expiry-tracking-software';
-const title = 'Medicine Expiry Tracking Software (FEFO)';
+const title = 'Medicine Batch Number Tracking & Expiry Software';
 const description =
-  'Automated FEFO medicine expiry tracking software in Pakistan. Get 13, 45 & 90-day alerts, manage supplier returns, and stop dead-stock losses.';
+  'Medicine batch number tracking and FEFO expiry software for Pakistani pharmacies. Get 13, 45, and 90-day alerts, manage returns, and reduce dead stock.';
 const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
   ...baseMetadata,
   keywords: [
+    'medicine batch number tracking',
     'Medicine Expiry Tracking Software',
     'FEFO batch tracking pharmacy software',
     'pharmacy dead stock software Pakistan',
@@ -36,8 +37,8 @@ const config: CommercialLandingConfig = {
   description:
     'Prioritize nearest-expiry batches automatically at the counter, watch 13-day, 45-day, and 90-day expiry windows, and recover value through timely supplier returns.',
   quickAnswer:
-    'Dispenco is a medicine expiry tracking software built for Pakistani pharmacies using automated FEFO (First-Expired, First-Out) batch prioritization. At every sale, the POS selects the earliest-expiring batch first, flags near-expiry watchlists at 13, 45, and 90 days, and tracks distributor returns. Start with a 30-day free trial (PKR 0), then PKR 1,500/month.',
-  highlightsHeading: 'Complete Batch & Expiry Protection',
+    'Dispenco provides medicine batch number tracking for Pakistani pharmacies through automated FEFO (First-Expired, First-Out) selection. At each sale, the POS prioritizes the earliest valid batch, flags near-expiry stock at 13, 45, and 90 days, and records distributor returns. Start with a 30-day free trial, then PKR 1,500/month.',
+  highlightsHeading: 'Medicine Batch Number Tracking for Pharmacies',
   highlights: [
     {
       title: 'Automated FEFO Batch Dispensing',

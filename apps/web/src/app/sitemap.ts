@@ -11,19 +11,19 @@ const CORE_ROUTES: Array<{
 }> = [
   {
     path: '',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 1.0,
   },
   {
     path: '/pharmacy-pos-software-pakistan',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
   {
     path: '/medicine-expiry-tracking-software',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },

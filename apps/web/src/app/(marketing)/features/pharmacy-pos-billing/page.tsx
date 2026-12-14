@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Zap, ScanBarcode, Printer, WifiOff, ShoppingBag, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Zap, Printer, WifiOff, ShoppingBag, CheckCircle2 } from 'lucide-react';
 import { PublicPage, publicPageMetadata } from '@/components/marketing/public-page';
 import { marketingConfig } from '@/components/marketing/config';
 
@@ -90,7 +90,7 @@ export default function PharmacyPosBillingPage() {
                 Multi-Payment Support
               </div>
               <p className="text-sm text-muted-foreground">
-                Accept Cash, Debit/Credit Card, EasyPaisa, JazzCash, or record transactions directly to a customer's Khata.
+                Accept Cash, Debit/Credit Card, EasyPaisa, JazzCash, or record transactions directly to a customer&apos;s Khata.
               </p>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, UserCheck, MessageSquare, ShieldAlert, History, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, BookOpen, MessageSquare, ShieldAlert, History, CheckCircle2 } from 'lucide-react';
 import { PublicPage, publicPageMetadata } from '@/components/marketing/public-page';
 import { marketingConfig } from '@/components/marketing/config';
 
