@@ -1,5 +1,11 @@
 import Link from 'next/link';
 import { ArrowUpRight, LifeBuoy } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import {
   buildBreadcrumbSchema,
@@ -16,13 +22,45 @@ export const metadata = publicPageMetadata(
   '/support',
 );
 
+const supportFaqs = [
+  {
+    question: 'How do I import my existing Excel medicine stock into Dispenco?',
+    answer:
+      'Save your Excel sheet as a CSV file, download Dispenco’s CSV template from Inventory Import, map your columns, and review the row validation preview before confirming.',
+  },
+  {
+    question: 'What should I check if my barcode scanner or thermal printer is not behaving as expected?',
+    answer:
+      'Confirm your scanner types barcodes like a standard keyboard and verify paper size, margins, and headers/footers in your browser print dialog using a test receipt.',
+  },
+  {
+    question: 'What happens to POS sales queued while offline?',
+    answer:
+      'Offline sales stay stored locally in that browser until connectivity returns. Keep the same device and browser without clearing site data, then sync pending sales once online.',
+  },
+] as const;
+
 export default function SupportPage() {
-  const jsonLd = serializeJsonLd(
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: supportFaqs.map(({ question, answer }) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: answer,
+      },
+    })),
+  };
+
+  const jsonLd = serializeJsonLd([
     buildBreadcrumbSchema([
       { name: 'Home', href: '/' },
       { name: 'Help & Support', href: '/support' },
     ]),
-  );
+    faqSchema,
+  ]);
 
   return (
     <>
@@ -37,6 +75,31 @@ export default function SupportPage() {
         compactHeader
       >
         <SupportSearch />
+        <section aria-labelledby="support-faq-heading" className="mt-12 space-y-5">
+          <h2 id="support-faq-heading" className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Common Support Questions
+          </h2>
+          <Accordion
+            type="single"
+            collapsible
+            className="rounded-2xl border border-border/80 bg-card px-6"
+          >
+            {supportFaqs.map((faq, index) => (
+              <AccordionItem
+                key={faq.question}
+                value={`support-faq-${index}`}
+                className="border-b border-border/80 last:border-b-0"
+              >
+                <AccordionTrigger className="py-5 text-left text-base font-medium hover:no-underline">
+                  {faq.question}
+                </AccordionTrigger>
+                <AccordionContent className="pb-5 text-sm leading-7 text-muted-foreground">
+                  {faq.answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </section>
         <div className="mt-10 flex flex-col items-start justify-between gap-6 rounded-2xl border bg-muted/15 p-6 sm:flex-row sm:items-center sm:p-8">
           <div className="flex items-start gap-4">
             <LifeBuoy

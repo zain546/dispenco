@@ -15,7 +15,7 @@ import { marketingConfig } from '@/components/marketing/config';
 const pagePath = '/features/customer-khata-ledger';
 const title = 'Pharmacy Khata & Credit Ledger Software';
 const description =
-  'Digital customer Khata ledger software for Pakistani medical stores. Track patient credit balances, record partial repayments, and manage supplier payables cleanly.';
+  'Digital customer Khata ledger software for Pakistani medical stores. Track patient credit balances, partial repayments, and supplier payables cleanly.';
 const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {

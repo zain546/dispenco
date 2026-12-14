@@ -12,7 +12,7 @@ import { FinalCta } from '@/components/marketing/final-cta';
 
 const title = 'Pharmacy & Medical Store Software in Pakistan | Dispenco';
 const description =
-  'Medical store software for Pakistan: barcode POS billing, batch and expiry tracking, stock control, and digital Khata. Start a 30-day free trial with Dispenco.';
+  `Medical store software for Pakistan: barcode POS billing, batch and expiry tracking, stock control, and digital Khata. Start a ${STARTER_PLAN.trialDays}-day free trial with Dispenco.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(marketingConfig.url),
@@ -174,8 +174,8 @@ export default function MarketingPage() {
           <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
             Dispenco combines barcode POS billing, medicine batch and expiry control, purchasing,
             and customer Khata in one workspace for Pakistani pharmacies. It helps owners bill
-            faster, reduce expiry losses, and keep customer balances accurate, with a 30-day free
-            trial before the Starter plan begins.
+            faster, reduce expiry losses, and keep customer balances accurate, with a{' '}
+            {STARTER_PLAN.trialDays}-day free trial before the Starter plan begins.
           </p>
           <nav
             aria-label="Explore pharmacy software features"

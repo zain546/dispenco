@@ -77,13 +77,13 @@ const CORE_ROUTES: Array<{
   },
   {
     path: '/privacy',
-    lastModified: '2026-12-09',
+    lastModified: '2026-12-14',
     changeFrequency: 'yearly',
     priority: 0.4,
   },
   {
     path: '/terms',
-    lastModified: '2026-12-09',
+    lastModified: '2026-12-14',
     changeFrequency: 'yearly',
     priority: 0.4,
   },

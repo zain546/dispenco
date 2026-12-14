@@ -28,7 +28,7 @@ function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
 
 export const metadata = publicPageMetadata(
   'Contact Dispenco Support',
-  'Contact Dispenco by email or WhatsApp (+923186942546) for pharmacy software demos, catalog import help, onboarding, and multi-branch POS support in Pakistan.',
+  `Contact Dispenco by email or WhatsApp (${marketingConfig.whatsappNumber}) for pharmacy software demos, catalog import help, onboarding, and multi-branch POS support in Pakistan.`,
   '/contact',
 );
 

@@ -71,7 +71,7 @@ export const blogPosts: BlogPost[] = [
         ],
         bullets: [
           'Record the supplier batch number when receiving each delivery.',
-          'Store the expiry date, purchase cost, quantity, and rack location against that batch.',
+          'Store the expiry date, purchase cost, and quantity against that batch, while keeping rack location on the product.',
           'Keep expired or returned stock separate from sellable inventory.',
           'Review batch history before resolving a stock discrepancy or supplier claim.',
         ],
@@ -103,7 +103,7 @@ export const blogPosts: BlogPost[] = [
         [
           'Receiving a delivery',
           'One total quantity is added; batch and expiry are often noted separately',
-          'Batch number, expiry, quantity, cost, and rack location stay linked',
+          'Batch number, expiry, quantity, and cost stay linked per batch alongside product rack location',
         ],
         [
           'Selecting stock at sale',
@@ -178,7 +178,7 @@ export const blogPosts: BlogPost[] = [
         bullets: [
           'Barcode + keyboard shortcuts (F2 search, F9 checkout) with 58mm/80mm thermal receipts.',
           'Offline POS queue that records bills locally and syncs once internet returns.',
-          'Batch-level expiry watchlists (13, 45, and 90 days) for DRAP audit readiness and supplier returns.',
+          'FEFO expiry warning queue (default 180 days) for DRAP audit readiness and supplier returns.',
           'Built-in customer Khata and distributor balance tracking in one workspace.',
         ],
       },
@@ -214,7 +214,7 @@ export const blogPosts: BlogPost[] = [
         [
           'Expiry & DRAP Traceability',
           'Manual shelf checks or non-batch stock counts',
-          'Automated FEFO batch selection + 13/45/90-day expiry watchlists',
+          'Automated FEFO batch selection + 180-day expiry warning queue',
         ],
         [
           'Customer Khata & Suppliers',
@@ -254,7 +254,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'reduce-medicine-expiry-loss-fefo',
     title: 'How to Reduce Medicine Expiry Loss in Your Pharmacy Using FEFO Tracking',
     description:
-      'Learn how to reduce medicine expiry loss in your pharmacy using FEFO batch tracking, 13/45/90-day watchlists, and supplier return workflows.',
+      'Learn how to reduce medicine expiry loss in your pharmacy using FEFO batch tracking, the 180-day expiry warning queue, and supplier return workflows.',
     targetQuery: 'how to reduce medicine expiry loss in pharmacy',
     keywords: [
       'how to reduce medicine expiry loss in pharmacy',
@@ -268,7 +268,7 @@ export const blogPosts: BlogPost[] = [
     publishedLabel: 'November 30, 2026',
     readingTime: '5 min read',
     quickAnswer:
-      'To reduce medicine expiry loss, pharmacies should switch from manual FIFO shelf checks to automated FEFO (First-Expired, First-Out) batch tracking. FEFO automatically sells the earliest-expiring valid batch first at the POS counter, flags near-expiry stock at 13, 45, and 90 days, and triggers timely supplier returns before distributor deadlines close.',
+      'To reduce medicine expiry loss, pharmacies should switch from manual FIFO shelf checks to automated FEFO (First-Expired, First-Out) batch tracking. FEFO automatically sells the earliest-expiring valid batch first at the POS counter, surfaces upcoming expiries in a 180-day warning queue, and supports timely supplier returns before distributor deadlines close.',
     sections: [
       {
         heading: 'Why FIFO Fails in Retail Pharmacies (and Why FEFO Wins)',
@@ -278,14 +278,14 @@ export const blogPosts: BlogPost[] = [
         ],
       },
       {
-        heading: 'The 90 / 45 / 13-Day Near-Expiry Playbook',
+        heading: 'Running a Structured Near-Expiry Review',
         paragraphs: [
-          'Catching an expired strip on the day of expiry is too late—distributors refuse returns once the expiry window passes. Effective pharmacies run a tiered watchlist:',
+          'Catching an expired strip on the day of expiry is too late—distributors refuse returns once the expiry window passes. Dispenco flags upcoming expiries in one FEFO Expiry Warning Queue (defaulting to a 180-day window) so you can act early:',
         ],
         bullets: [
-          '90-Day Watchlist: Review slow-moving syrups and antibiotics early to arrange distributor replacement or inter-branch transfers.',
-          '45-Day Watchlist: Submit formal supplier return claims well before distributor cut-off windows and reconcile credit against supplier balances.',
-          '13-Day Urgent Watchlist: Prioritize high-visibility counter placement or compliant markdowns for fast-moving OTC items.',
+          'Early Queue Triage: Review slow-moving syrups and antibiotics inside the 180-day queue to arrange distributor replacement or inter-branch transfers.',
+          'Supplier Return Claims: Submit formal supplier return claims before distributor cut-off windows and reconcile credit against supplier balances.',
+          'Counter Prioritization: Keep short-dated OTC items visible while FEFO automatically depletes the earliest valid batch first.',
           'Audited Write-Offs: Log any remaining expired items cleanly for DRAP inspection readiness and accurate net profit reporting.',
         ],
       },
@@ -307,7 +307,7 @@ export const blogPosts: BlogPost[] = [
         [
           'Return Window Recovery',
           'Discovered after distributor return deadline passes',
-          '13-day, 45-day, and 90-day alerts trigger timely supplier returns',
+          '180-day expiry warning queue flags batches early for supplier returns',
         ],
         [
           'DRAP & Profit Accuracy',

@@ -39,7 +39,7 @@ export default function BatchExpiryTrackingPage() {
     {
       title: 'Early Distributor Return Warnings',
       description:
-        'Get clear 13, 45, 90, and 180-day expiry risk watchlists so you can return near-expiry medicines to pharmaceutical distributors within return policy deadlines without losing money.',
+        'Monitor expiring stock through the 180-day FEFO Expiry Warning Queue so you can plan distributor returns within policy deadlines before medicines turn into dead stock.',
       icon: AlertTriangle,
     },
     {
