@@ -1,7 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowUpRight, Info } from 'lucide-react';
-import { PublicPage, publicPageMetadata } from '@/components/marketing/public-page';
+import { marketingConfig } from '@/components/marketing/config';
+import {
+  buildBreadcrumbSchema,
+  MarketingBreadcrumb,
+  PublicPage,
+  publicPageMetadata,
+  serializeJsonLd,
+} from '@/components/marketing/public-page';
 import { getSupportArticle, supportArticles } from '@/components/marketing/support-content';
 
 export const dynamicParams = false;
@@ -25,14 +32,50 @@ export default async function SupportArticlePage({
   const { slug } = await params;
   const article = getSupportArticle(slug);
   if (!article) notFound();
+  const pagePath = `/support/${article.slug}`;
+  const howToSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: article.title,
+    description: article.description,
+    url: `${marketingConfig.url}${pagePath}`,
+    inLanguage: 'en-PK',
+    publisher: { '@id': `${marketingConfig.url}/#organization` },
+    step: article.steps.map((step, index) => ({
+      '@type': 'HowToStep',
+      position: index + 1,
+      name: step.title,
+      text: step.body,
+    })),
+  };
+
+  const jsonLd = serializeJsonLd([
+    howToSchema,
+    buildBreadcrumbSchema([
+      { name: 'Home', href: '/' },
+      { name: 'Help & Support', href: '/support' },
+      { name: article.title, href: pagePath },
+    ]),
+  ]);
+
   return (
-    <PublicPage
-      eyebrow={article.category}
-      title={article.title}
-      description={article.description}
-      backHref="/support"
-      backLabel="All support guides"
-    >
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <PublicPage
+        eyebrow={article.category}
+        title={article.title}
+        description={article.description}
+        breadcrumb={
+          <MarketingBreadcrumb
+            items={[
+              { name: 'Home', href: '/' },
+              { name: 'Help & Support', href: '/support' },
+              { name: article.title },
+            ]}
+          />
+        }
+        compactHeader
+      >
       <div className="grid items-start gap-10 lg:grid-cols-3 lg:gap-16">
         <article className="rounded-2xl border bg-card p-6 sm:p-8 lg:col-span-2">
           <ol className="space-y-8">
@@ -70,6 +113,7 @@ export default async function SupportArticlePage({
           </Link>
         </aside>
       </div>
-    </PublicPage>
+      </PublicPage>
+    </>
   );
 }

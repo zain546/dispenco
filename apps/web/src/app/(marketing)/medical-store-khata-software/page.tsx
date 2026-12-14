@@ -146,6 +146,11 @@ const config: CommercialLandingConfig = {
       description: 'Keep separate store ledgers with one clear owner overview across branches.',
       href: '/multi-store-pharmacy-software',
     },
+    {
+      title: 'Replacing Paper Khata (Blog)',
+      description: 'Step-by-step rollout for moving regular customers from paper notebooks to digital Khata.',
+      href: '/blog/replace-paper-khata-digital-pharmacy-ledger',
+    },
   ],
   ctaTitle: 'Retire your paper Khata register for good',
   ctaDescription: `Start your ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr}, no card required). Continue for PKR 1,500/month via Safepay.`,

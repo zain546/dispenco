@@ -2,24 +2,139 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { STARTER_PLAN } from '@dispenco/types';
 import { cn } from '@/lib/utils';
 import { marketingConfig } from './config';
 
+export interface BreadcrumbItem {
+  name: string;
+  href?: string;
+}
+
 export function publicPageMetadata(title: string, description: string, path: string): Metadata {
+  const fullTitle = `${title} | Dispenco`;
   return {
     metadataBase: new URL(marketingConfig.url),
-    title: `${title} | Dispenco`,
+    title: fullTitle,
     description,
     alternates: { canonical: path },
     openGraph: {
-      title: `${title} | Dispenco`,
+      title: fullTitle,
       description,
       url: path,
       siteName: 'Dispenco',
+      locale: 'en_PK',
       type: 'website',
     },
-    twitter: { card: 'summary_large_image', title: `${title} | Dispenco`, description },
+    twitter: { card: 'summary_large_image', title: fullTitle, description },
   };
+}
+
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+export function buildBreadcrumbSchema(items: BreadcrumbItem[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      ...(item.href ? { item: item.href.startsWith('http') ? item.href : `${marketingConfig.url}${item.href}` } : {}),
+    })),
+  };
+}
+
+export function buildSoftwareApplicationSchema({
+  path,
+  description,
+  featureList,
+}: {
+  path: string;
+  description: string;
+  featureList: string[];
+}) {
+  const canonicalUrl = `${marketingConfig.url}${path}`;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Dispenco',
+    applicationCategory: 'BusinessApplication',
+    applicationSubCategory: 'Pharmacy Inventory & POS Billing Software',
+    operatingSystem: 'Web, Windows, Android, iOS',
+    url: canonicalUrl,
+    image: `${marketingConfig.url}/brand/dispenco-logo.png`,
+    publisher: { '@id': `${marketingConfig.url}/#organization` },
+    description,
+    inLanguage: 'en-PK',
+    offers: [
+      {
+        '@type': 'Offer',
+        name: `${STARTER_PLAN.trialDays}-Day Free Trial`,
+        price: String(STARTER_PLAN.trialPricePkr),
+        priceCurrency: STARTER_PLAN.currency,
+        availability: 'https://schema.org/InStock',
+        url: `${marketingConfig.url}${marketingConfig.trialHref}`,
+        eligibleDuration: {
+          '@type': 'QuantitativeValue',
+          value: STARTER_PLAN.trialDays,
+          unitCode: 'DAY',
+        },
+        seller: { '@id': `${marketingConfig.url}/#organization` },
+      },
+      {
+        '@type': 'Offer',
+        name: `${STARTER_PLAN.name} Plan (Monthly)`,
+        price: String(STARTER_PLAN.monthlyPkr),
+        priceCurrency: STARTER_PLAN.currency,
+        priceValidUntil: '2027-12-31',
+        availability: 'https://schema.org/InStock',
+        url: `${marketingConfig.url}/#pricing`,
+        priceSpecification: {
+          '@type': 'UnitPriceSpecification',
+          price: String(STARTER_PLAN.monthlyPkr),
+          priceCurrency: STARTER_PLAN.currency,
+          billingDuration: 1,
+          unitCode: 'MON',
+        },
+        seller: { '@id': `${marketingConfig.url}/#organization` },
+      },
+    ],
+    featureList,
+  };
+}
+
+export function MarketingBreadcrumb({ items }: { items: BreadcrumbItem[] }) {
+  return (
+    <nav
+      aria-label="Breadcrumb"
+      className="mb-6 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground md:mb-8"
+    >
+      {items.map((item, index) => {
+        const isLast = index === items.length - 1;
+        return (
+          <span key={item.name} className="inline-flex items-center gap-1.5">
+            {index > 0 && (
+              <span aria-hidden="true" className="text-muted-foreground/50">
+                /
+              </span>
+            )}
+            {!isLast && item.href ? (
+              <Link href={item.href} className="marketing-text-link rounded-sm py-0.5 hover:text-foreground">
+                {item.name}
+              </Link>
+            ) : (
+              <span aria-current={isLast ? 'page' : undefined} className="font-medium text-foreground">
+                {item.name}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
 }
 
 export function PublicPage({

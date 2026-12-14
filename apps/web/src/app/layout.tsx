@@ -45,9 +45,6 @@ export const metadata: Metadata = {
   authors: [{ name: 'Dispenco Team', url: 'https://dispenco.com' }],
   creator: 'Dispenco',
   publisher: 'Dispenco',
-  alternates: {
-    canonical: 'https://dispenco.com',
-  },
   openGraph: {
     type: 'website',
     locale: 'en_PK',

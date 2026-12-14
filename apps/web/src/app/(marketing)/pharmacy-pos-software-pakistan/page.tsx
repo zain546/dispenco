@@ -147,6 +147,11 @@ const config: CommercialLandingConfig = {
       description: 'Manage multiple branches, stock transfers, and mobile profit analytics in one place.',
       href: '/multi-store-pharmacy-software',
     },
+    {
+      title: 'Excel-to-POS Migration Guide',
+      description: 'Clean medicine names, batch numbers, and expiry dates via CSV in under 15 minutes.',
+      href: '/blog/migrate-pharmacy-inventory-excel-to-pos',
+    },
   ],
   ctaTitle: 'Speed up your pharmacy counter today',
   ctaDescription:

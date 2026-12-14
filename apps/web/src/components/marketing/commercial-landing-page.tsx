@@ -349,7 +349,7 @@ export function CommercialLandingPage({ config }: { config: CommercialLandingCon
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {config.relatedLinks.map((link) => (
                 <Link
                   key={link.href}

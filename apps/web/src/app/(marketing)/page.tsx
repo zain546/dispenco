@@ -190,6 +190,12 @@ export default function MarketingPage() {
             <Link href="/medical-store-khata-software" className="marketing-text-link">
               Digital Khata ledger
             </Link>
+            <Link href="/multi-store-pharmacy-software" className="marketing-text-link">
+              Multi-store management
+            </Link>
+            <Link href="/blog" className="marketing-text-link">
+              Pharmacy guides
+            </Link>
           </nav>
         </div>
       </section>

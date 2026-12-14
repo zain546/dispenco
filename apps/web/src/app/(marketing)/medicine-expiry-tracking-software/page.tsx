@@ -147,6 +147,11 @@ const config: CommercialLandingConfig = {
       description: 'Transfer slow-moving batches between branches before they expire.',
       href: '/multi-store-pharmacy-software',
     },
+    {
+      title: 'FEFO Expiry Playbook (Blog)',
+      description: 'Why FIFO fails pharmacies and how 13/45/90-day FEFO watchlists prevent expiry loss.',
+      href: '/blog/reduce-medicine-expiry-loss-fefo',
+    },
   ],
   ctaTitle: 'Stop losing profit to expired stock',
   ctaDescription: `Start your ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr}) and import your batch catalog via Excel/CSV—then PKR 1,500/month.`,

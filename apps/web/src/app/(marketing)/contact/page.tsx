@@ -1,7 +1,13 @@
 import type { SVGProps } from 'react';
 import { ArrowUpRight, Mail, MapPin } from 'lucide-react';
 import { marketingConfig } from '@/components/marketing/config';
-import { PublicPage, publicPageMetadata } from '@/components/marketing/public-page';
+import {
+  buildBreadcrumbSchema,
+  MarketingBreadcrumb,
+  PublicPage,
+  publicPageMetadata,
+  serializeJsonLd,
+} from '@/components/marketing/public-page';
 
 function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -21,12 +27,28 @@ function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 export const metadata = publicPageMetadata(
-  'Contact us',
-  'Contact Dispenco directly by email or WhatsApp for product questions and support.',
+  'Contact Dispenco Support',
+  'Contact Dispenco by email or WhatsApp (+923186942546) for pharmacy software demos, catalog import help, onboarding, and multi-branch POS support in Pakistan.',
   '/contact',
 );
 
 export default function ContactPage() {
+  const contactSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    name: 'Contact Dispenco',
+    url: `${marketingConfig.url}/contact`,
+    mainEntity: { '@id': `${marketingConfig.url}/#organization` },
+  };
+
+  const jsonLd = serializeJsonLd([
+    contactSchema,
+    buildBreadcrumbSchema([
+      { name: 'Home', href: '/' },
+      { name: 'Contact', href: '/contact' },
+    ]),
+  ]);
+
   const channels = [
     {
       label: 'Email',
@@ -45,12 +67,16 @@ export default function ContactPage() {
   ];
 
   return (
-    <PublicPage
-      narrow
-      eyebrow="Get in touch"
-      title="Contact us."
-      description="For product questions or support, reach out by email or WhatsApp."
-    >
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <PublicPage
+        narrow
+        eyebrow="Get in touch"
+        title="Contact us."
+        description="For product questions or support, reach out by email or WhatsApp."
+        breadcrumb={<MarketingBreadcrumb items={[{ name: 'Home', href: '/' }, { name: 'Contact' }]} />}
+        compactHeader
+      >
       <div className="max-w-2xl divide-y border-y">
         {channels.map(({ label, value, href, icon: Icon, external }) => (
           <a
@@ -86,6 +112,7 @@ export default function ContactPage() {
           </div>
         </div>
       </div>
-    </PublicPage>
+      </PublicPage>
+    </>
   );
 }
