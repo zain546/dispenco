@@ -212,7 +212,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // Synchronize session state on mount
     lastFocusRecheckRef.current = Date.now();
-    void refreshSession();
+    const initialRefresh = window.setTimeout(() => {
+      void refreshSession();
+    }, 0);
 
     const handleExpired = () => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
@@ -266,6 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener('visibilitychange', recheckOnFocus);
     return () => {
       invalidateSessionRequest();
+      clearTimeout(initialRefresh);
       clearInterval(keepAlive);
       window.removeEventListener('dispenco:session-expired', handleExpired);
       window.removeEventListener('focus', recheckOnFocus);

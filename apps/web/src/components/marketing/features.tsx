@@ -1,5 +1,7 @@
+import Link from 'next/link';
 import {
   ArrowDownUp,
+  ArrowRight,
   ArrowUpRight,
   Barcode,
   ChartNoAxesCombined,
@@ -138,6 +140,8 @@ const compactTiles = [
     preview: 'Customer ledger',
     detail: 'Every payment accounted for',
     symbol: CircleUserRound,
+    href: '/medical-store-khata-software',
+    cta: 'Khata ledger details',
   },
   {
     icon: ChartNoAxesCombined,
@@ -146,6 +150,8 @@ const compactTiles = [
     preview: 'Today’s sales',
     detail: 'PKR 48,250 · +14%',
     symbol: ArrowUpRight,
+    href: undefined,
+    cta: undefined,
   },
   {
     icon: Store,
@@ -154,6 +160,8 @@ const compactTiles = [
     preview: 'Inter-store transfer',
     detail: 'Main store → Branch 02',
     symbol: ArrowDownUp,
+    href: '/multi-store-pharmacy-software',
+    cta: 'Multi-store features',
   },
 ];
 
@@ -188,6 +196,13 @@ export function Features() {
               Keyboard shortcuts, barcode scanning, and typo-tolerant search keep every queue moving
               without slowdowns.
             </p>
+            <Link
+              href="/pharmacy-pos-software-pakistan"
+              className="marketing-text-link mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary"
+            >
+              Explore Pharmacy POS
+              <ArrowRight className="marketing-arrow size-3.5" aria-hidden="true" />
+            </Link>
             <PosPreview />
           </SpotlightCard>
 
@@ -203,11 +218,18 @@ export function Features() {
               FEFO batch tracking highlights near-expiry stock early so you sell or return it before
               it turns into dead loss.
             </p>
+            <Link
+              href="/medicine-expiry-tracking-software"
+              className="marketing-text-link mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary"
+            >
+              Explore FEFO Expiry Tracking
+              <ArrowRight className="marketing-arrow size-3.5" aria-hidden="true" />
+            </Link>
             <ExpiryPreview />
           </SpotlightCard>
 
           {/* 4 Compact Bento Tiles */}
-          {compactTiles.map(({ icon: Icon, title, description, preview, detail, symbol: Symbol }) => (
+          {compactTiles.map(({ icon: Icon, title, description, preview, detail, symbol: Symbol, href, cta }) => (
             <SpotlightCard
               key={title}
               className="flex flex-col p-6 md:col-span-6 lg:col-span-3"
@@ -216,7 +238,16 @@ export function Features() {
                 <Icon className="size-4" aria-hidden="true" />
               </span>
               <h3 className="text-base font-semibold tracking-tight">{title}</h3>
-              <p className="mt-2 mb-6 text-sm leading-6 text-muted-foreground">{description}</p>
+              <p className="mt-2 mb-4 text-sm leading-6 text-muted-foreground">{description}</p>
+              {href && cta && (
+                <Link
+                  href={href}
+                  className="marketing-text-link mb-5 inline-flex items-center gap-1 text-xs font-medium text-primary"
+                >
+                  {cta}
+                  <ArrowRight className="marketing-arrow size-3" aria-hidden="true" />
+                </Link>
+              )}
               <div className="mt-auto rounded-xl border bg-muted/35 p-3">
                 <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   {preview}

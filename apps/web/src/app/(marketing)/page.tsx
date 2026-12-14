@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { STARTER_PLAN } from '@dispenco/types';
 import { marketingConfig } from '@/components/marketing/config';
 import { Hero } from '@/components/marketing/hero';
@@ -9,9 +10,9 @@ import { Pricing } from '@/components/marketing/pricing';
 import { Faq, faqQuestions } from '@/components/marketing/faq';
 import { FinalCta } from '@/components/marketing/final-cta';
 
-const title = 'Dispenco — Pharmacy Inventory & POS Billing Software in Pakistan';
+const title = 'Pharmacy & Medical Store Software in Pakistan | Dispenco';
 const description =
-  'Run your pharmacy, not your paperwork. Barcode & offline POS billing, FEFO expiry tracking, and Khata ledger for pharmacies in Pakistan. 30-day free trial.';
+  `Medical store software for Pakistan: barcode POS billing, batch and expiry tracking, stock control, and digital Khata. Start a ${STARTER_PLAN.trialDays}-day free trial with Dispenco.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(marketingConfig.url),
@@ -159,6 +160,45 @@ export default function MarketingPage() {
       />
       <Hero />
       <TrustStrip />
+      <section
+        aria-labelledby="medical-store-software-heading"
+        className="px-5 pb-16 sm:px-8 md:pb-24"
+      >
+        <div className="mx-auto max-w-3xl rounded-2xl border border-border/80 bg-card/60 px-6 py-6 text-center sm:px-8">
+          <h2
+            id="medical-store-software-heading"
+            className="text-xl font-semibold tracking-tight sm:text-2xl"
+          >
+            Medical store software for pharmacies in Pakistan
+          </h2>
+          <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
+            Dispenco combines barcode POS billing, medicine batch and expiry control, purchasing,
+            and customer Khata in one workspace for Pakistani pharmacies. It helps owners bill
+            faster, reduce expiry losses, and keep customer balances accurate, with a{' '}
+            {STARTER_PLAN.trialDays}-day free trial before the Starter plan begins.
+          </p>
+          <nav
+            aria-label="Explore pharmacy software features"
+            className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm font-medium"
+          >
+            <Link href="/pharmacy-pos-software-pakistan" className="marketing-text-link">
+              Pharmacy POS billing
+            </Link>
+            <Link href="/medicine-expiry-tracking-software" className="marketing-text-link">
+              Medicine expiry tracking
+            </Link>
+            <Link href="/medical-store-khata-software" className="marketing-text-link">
+              Digital Khata ledger
+            </Link>
+            <Link href="/multi-store-pharmacy-software" className="marketing-text-link">
+              Multi-store management
+            </Link>
+            <Link href="/blog" className="marketing-text-link">
+              Pharmacy guides
+            </Link>
+          </nav>
+        </div>
+      </section>
       <Features />
       <HowItWorks />
       <Pricing />

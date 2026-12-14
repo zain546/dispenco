@@ -146,6 +146,11 @@ const config: CommercialLandingConfig = {
       description: 'Keep customer credit and distributor supplier ledgers organized per store.',
       href: '/medical-store-khata-software',
     },
+    {
+      title: '2026 Pharmacy Software Comparison',
+      description: 'Compare cloud + offline POS platforms vs. legacy desktop tools and Excel in Pakistan.',
+      href: '/blog/best-pharmacy-software-in-pakistan',
+    },
   ],
   ctaTitle: 'Bring every pharmacy branch into one view',
   ctaDescription: `Start your ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr}) with Excel/CSV import, or talk with us about multi-branch rollout.`,

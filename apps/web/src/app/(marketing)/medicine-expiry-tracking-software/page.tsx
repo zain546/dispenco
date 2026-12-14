@@ -8,14 +8,16 @@ import {
 import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/medicine-expiry-tracking-software';
-const title = 'Medicine Expiry Tracking Software (FEFO)';
+const monthlyPkr = new Intl.NumberFormat('en-PK').format(STARTER_PLAN.monthlyPkr);
+const title = 'Medicine Batch Number Tracking & Expiry Software';
 const description =
-  'Automated FEFO medicine expiry tracking software in Pakistan. Get 13, 45 & 90-day alerts, manage supplier returns, and stop dead-stock losses.';
+  'Medicine batch number tracking and FEFO expiry software for Pakistani pharmacies. Monitor the 180-day expiry queue, manage returns, and reduce dead stock.';
 const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
   ...baseMetadata,
   keywords: [
+    'medicine batch number tracking',
     'Medicine Expiry Tracking Software',
     'FEFO batch tracking pharmacy software',
     'pharmacy dead stock software Pakistan',
@@ -34,10 +36,10 @@ const config: CommercialLandingConfig = {
   eyebrow: 'Medicine Expiry Tracking Software',
   title: 'Stop Dead-Stock Losses with Automated FEFO Batch & Expiry Tracking',
   description:
-    'Prioritize nearest-expiry batches automatically at the counter, watch 13-day, 45-day, and 90-day expiry windows, and recover value through timely supplier returns.',
+    'Prioritize nearest-expiry batches automatically at the counter, monitor your 180-day expiry warning queue, and recover value through timely supplier returns.',
   quickAnswer:
-    'Dispenco is a medicine expiry tracking software built for Pakistani pharmacies using automated FEFO (First-Expired, First-Out) batch prioritization. At every sale, the POS selects the earliest-expiring batch first, flags near-expiry watchlists at 13, 45, and 90 days, and tracks distributor returns. Start with a 30-day free trial (PKR 0), then PKR 1,500/month.',
-  highlightsHeading: 'Complete Batch & Expiry Protection',
+    `Dispenco provides medicine batch number tracking for Pakistani pharmacies through automated FEFO (First-Expired, First-Out) selection. At each sale, the POS prioritizes the earliest valid batch, flags upcoming expiries in a 180-day warning queue, and records distributor returns. Start with a ${STARTER_PLAN.trialDays}-day free trial, then PKR ${monthlyPkr}/month.`,
+  highlightsHeading: 'Medicine Batch Number Tracking for Pharmacies',
   highlights: [
     {
       title: 'Automated FEFO Batch Dispensing',
@@ -46,9 +48,9 @@ const config: CommercialLandingConfig = {
       icon: CalendarCheck,
     },
     {
-      title: '13-Day, 45-Day & 90-Day Watchlists',
+      title: '180-Day FEFO Expiry Warning Queue',
       description:
-        'Spot expiring medicines early with dedicated expiry risk watchlists—from urgent 13-day counter markdowns to 45-day and 90-day distributor return planning.',
+        'Spot expiring medicines early in one configurable expiry warning queue (default 180 days) so you can return near-expiry batches to distributors before cut-off deadlines.',
       icon: AlertTriangle,
     },
     {
@@ -77,7 +79,7 @@ const config: CommercialLandingConfig = {
     {
       criterion: 'Near-Expiry Visibility',
       legacy: 'Discovered only during annual physical stock counts',
-      dispenco: 'Live watchlists highlighting 13-day, 45-day, and 90-day expiry windows',
+      dispenco: 'Single FEFO Expiry Warning Queue highlighting upcoming expiries (default 180 days)',
     },
     {
       criterion: 'Distributor Returns',
@@ -87,7 +89,7 @@ const config: CommercialLandingConfig = {
     {
       criterion: 'Batch Cost & Import',
       legacy: 'Flat average pricing; tedious manual batch entry',
-      dispenco: `Batch-level purchase cost + Excel/CSV import · 30-day free trial, PKR 1,500/mo`,
+      dispenco: `Batch-level purchase cost + Excel/CSV import · ${STARTER_PLAN.trialDays}-day free trial, PKR ${monthlyPkr}/mo`,
     },
   ],
   benefitsHeading: 'Protect Margins Across Every Shelf & Rack',
@@ -117,7 +119,7 @@ const config: CommercialLandingConfig = {
     {
       question: 'How early does Dispenco warn me about expiring medicines?',
       answer:
-        'Dispenco organizes near-expiry batches into clear watchlists—including urgent 13-day alerts, 45-day and 90-day windows, and broader 180-day risk tracking—plus depletion estimates.',
+        'Dispenco surfaces upcoming expiries in a unified FEFO Expiry Warning Queue (defaulting to a 180-day window) alongside depletion estimates and expiry risk forecasting.',
     },
     {
       question: 'Can I track medicines returned to pharmaceutical suppliers?',
@@ -127,7 +129,7 @@ const config: CommercialLandingConfig = {
     {
       question: 'What is the pricing and can I test with my real stock list?',
       answer:
-        'You get a 30-day free trial (PKR 0 for the first month, no card required), followed by PKR 1,500/month on the Starter plan. You can import your stock and batches via Excel/CSV right away.',
+        `You get a ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr} for the first month, no card required), followed by PKR ${monthlyPkr}/month on the Starter plan. You can import your stock and batches via Excel/CSV right away.`,
     },
   ],
   relatedLinks: [
@@ -146,12 +148,17 @@ const config: CommercialLandingConfig = {
       description: 'Transfer slow-moving batches between branches before they expire.',
       href: '/multi-store-pharmacy-software',
     },
+    {
+      title: 'FEFO Expiry Playbook (Blog)',
+      description: 'Why FIFO fails pharmacies and how the 180-day FEFO expiry queue prevents expiry loss.',
+      href: '/blog/reduce-medicine-expiry-loss-fefo',
+    },
   ],
   ctaTitle: 'Stop losing profit to expired stock',
-  ctaDescription: `Start your ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr}) and import your batch catalog via Excel/CSV—then PKR 1,500/month.`,
+  ctaDescription: `Start your ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr}) and import your batch catalog via Excel/CSV—then PKR ${monthlyPkr}/month.`,
   schemaFeatures: [
     'Automated FEFO batch prioritization',
-    'Near-expiry watchlists (13-day, 45-day, 90-day, and 180-day risk alerts)',
+    '180-day FEFO expiry warning queue and risk alerts',
     'Supplier return tracking and balance adjustments',
     'Audited expired stock write-offs',
     'Excel and CSV batch catalog import',

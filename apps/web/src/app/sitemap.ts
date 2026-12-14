@@ -11,49 +11,49 @@ const CORE_ROUTES: Array<{
 }> = [
   {
     path: '',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 1.0,
   },
   {
     path: '/pharmacy-pos-software-pakistan',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
   {
     path: '/medicine-expiry-tracking-software',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
   {
     path: '/medical-store-khata-software',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
   {
     path: '/multi-store-pharmacy-software',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
   {
     path: '/features/pharmacy-pos-billing',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
   {
     path: '/features/batch-expiry-tracking',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
   {
     path: '/features/customer-khata-ledger',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.9,
   },
@@ -65,25 +65,25 @@ const CORE_ROUTES: Array<{
   },
   {
     path: '/support',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'weekly',
     priority: 0.8,
   },
   {
     path: '/contact',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'monthly',
     priority: 0.7,
   },
   {
     path: '/privacy',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'yearly',
     priority: 0.4,
   },
   {
     path: '/terms',
-    lastModified: '2026-11-30',
+    lastModified: '2026-12-14',
     changeFrequency: 'yearly',
     priority: 0.4,
   },
@@ -108,7 +108,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const supportEntries: MetadataRoute.Sitemap = supportArticles.map(({ slug }) => ({
     url: `${marketingConfig.url}/support/${slug}`,
-    lastModified: new Date('2026-11-30'),
+    lastModified: new Date('2026-12-14'),
     changeFrequency: 'monthly',
     priority: 0.7,
   }));

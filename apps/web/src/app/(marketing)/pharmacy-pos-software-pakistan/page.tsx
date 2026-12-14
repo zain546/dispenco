@@ -8,14 +8,16 @@ import {
 import { publicPageMetadata } from '@/components/marketing/public-page';
 
 const pagePath = '/pharmacy-pos-software-pakistan';
-const title = 'Pharmacy POS Software in Pakistan';
+const monthlyPkr = new Intl.NumberFormat('en-PK').format(STARTER_PLAN.monthlyPkr);
+const title = 'Pharmacy Point of Sale System in Pakistan';
 const description =
-  'Pharmacy POS software in Pakistan with F2 search, typo-tolerant lookup, thermal printing, and offline queuing. 30-day free trial, PKR 1,500/mo.';
+  'Pharmacy point-of-sale system for Pakistani medical stores with barcode billing, F2 search, thermal receipts, and offline sales queuing. Start free today.';
 const baseMetadata = publicPageMetadata(title, description, pagePath);
 
 export const metadata: Metadata = {
   ...baseMetadata,
   keywords: [
+    'pharmacy point of sale systems',
     'Pharmacy POS Software in Pakistan',
     'medical store billing software Pakistan',
     'offline pharmacy POS',
@@ -36,8 +38,8 @@ const config: CommercialLandingConfig = {
   description:
     'Serve evening clinic queues in seconds with keyboard shortcuts (F2 search), typo-tolerant medicine lookup, 58mm/80mm thermal printing, and offline sales queuing.',
   quickAnswer:
-    'Dispenco is a browser-based pharmacy POS software in Pakistan built for busy medical store counters. Cashiers press F2 to search by brand, generic formula, or barcode—even with spelling typos—print 58mm/80mm thermal receipts, and keep billing offline when the internet drops. Try free for 30 days (PKR 0), then PKR 1,500/month with Excel/CSV catalog import.',
-  highlightsHeading: 'Built for 5-Second Counter Checkout',
+    `Dispenco is a pharmacy point-of-sale system for Pakistani medical stores that supports barcode and F2 medicine search, 58mm/80mm thermal receipts, and offline sales queuing. Counter teams can bill quickly when the internet drops, then automatically sync queued sales after reconnecting. Start with a ${STARTER_PLAN.trialDays}-day free trial before PKR ${monthlyPkr}/month.`,
+  highlightsHeading: 'Pharmacy Point of Sale Systems for Pakistani Medical Stores',
   highlights: [
     {
       title: 'Keyboard Shortcuts & F2 Instant Search',
@@ -87,7 +89,7 @@ const config: CommercialLandingConfig = {
     {
       criterion: 'Setup & Pricing',
       legacy: 'Heavy upfront license fees and manual entry',
-      dispenco: `Excel/CSV catalog import · PKR ${STARTER_PLAN.trialPricePkr} for ${STARTER_PLAN.trialDays} days, then PKR 1,500/mo`,
+      dispenco: `Excel/CSV catalog import · PKR ${STARTER_PLAN.trialPricePkr} for ${STARTER_PLAN.trialDays} days, then PKR ${monthlyPkr}/mo`,
     },
   ],
   benefitsHeading: 'Why Pakistani Pharmacies Switch to Dispenco POS',
@@ -127,13 +129,13 @@ const config: CommercialLandingConfig = {
     {
       question: 'How much does Dispenco cost and can I import my Excel stock list?',
       answer:
-        'Dispenco starts with a 30-day free trial (PKR 0 first month, no credit card required) and costs PKR 1,500/month afterward on the Starter plan. You can import your Excel/CSV catalog using our downloadable template.',
+        `Dispenco starts with a ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr} first month, no credit card required) and costs PKR ${monthlyPkr}/month afterward on the Starter plan. You can import your Excel/CSV catalog using our downloadable template.`,
     },
   ],
   relatedLinks: [
     {
       title: 'Medicine Expiry Tracking Software',
-      description: 'Automate FEFO batch selection and catch near-expiry stock at 13, 45, and 90 days.',
+      description: 'Automate FEFO batch selection and catch near-expiry stock in a 180-day warning queue.',
       href: '/medicine-expiry-tracking-software',
     },
     {
@@ -146,10 +148,15 @@ const config: CommercialLandingConfig = {
       description: 'Manage multiple branches, stock transfers, and mobile profit analytics in one place.',
       href: '/multi-store-pharmacy-software',
     },
+    {
+      title: 'Excel-to-POS Migration Guide',
+      description: 'Clean medicine names, batch numbers, and expiry dates via CSV in under 15 minutes.',
+      href: '/blog/migrate-pharmacy-inventory-excel-to-pos',
+    },
   ],
   ctaTitle: 'Speed up your pharmacy counter today',
   ctaDescription:
-    'Start your 30-day free trial (PKR 0) with Excel/CSV catalog import, then PKR 1,500/month. Cancel anytime.',
+    `Start your ${STARTER_PLAN.trialDays}-day free trial (PKR ${STARTER_PLAN.trialPricePkr}) with Excel/CSV catalog import, then PKR ${monthlyPkr}/month. Cancel anytime.`,
   schemaFeatures: [
     'F2 keyboard-driven POS checkout',
     'Typo-tolerant medicine and generic formula search',

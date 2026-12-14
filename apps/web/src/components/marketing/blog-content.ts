@@ -44,6 +44,113 @@ const monthlyPkr = new Intl.NumberFormat('en-PK').format(STARTER_PLAN.monthlyPkr
 
 export const blogPosts: BlogPost[] = [
   {
+    slug: 'medicine-batch-number-tracking-pharmacy',
+    title: 'Medicine Batch Number Tracking for Pharmacies',
+    description:
+      'Learn how pharmacy medicine batch number tracking supports FEFO dispensing, near-expiry reviews, supplier returns, and cleaner inventory records in Pakistan.',
+    targetQuery: 'medicine batch number tracking',
+    keywords: [
+      'medicine batch number tracking',
+      'pharmacy batch tracking software Pakistan',
+      'medicine expiry tracking software',
+      'FEFO batch tracking pharmacy',
+      'medical store inventory batch management',
+    ],
+    category: 'Inventory & FEFO',
+    publishedAt: '2026-12-14',
+    publishedLabel: 'December 14, 2026',
+    readingTime: '6 min read',
+    quickAnswer:
+      'Medicine batch number tracking records the batch, expiry date, purchase cost, and available quantity for each medicine delivery. For a pharmacy, this makes FEFO dispensing practical at the counter, surfaces near-expiry stock before it becomes dead inventory, and provides clearer records for supplier returns and stock reviews.',
+    sections: [
+      {
+        heading: 'What Medicine Batch Number Tracking Means in a Pharmacy',
+        paragraphs: [
+          'A medicine name is not enough to control pharmacy stock. The same product can arrive in several batches, each with a different expiry date, purchase cost, and remaining quantity. Batch number tracking keeps those deliveries separate instead of treating them as one generic stock total.',
+          'For counter staff, the useful outcome is simple: when a patient buys a medicine, the POS can identify the earliest valid batch to sell first. For owners, every adjustment, return, and expiry write-off has a batch-level record to review.',
+        ],
+        bullets: [
+          'Record the supplier batch number when receiving each delivery.',
+          'Store the expiry date, purchase cost, and quantity against that batch, while keeping rack location on the product.',
+          'Keep expired or returned stock separate from sellable inventory.',
+          'Review batch history before resolving a stock discrepancy or supplier claim.',
+        ],
+      },
+      {
+        heading: 'A Practical FEFO Workflow for the Counter and Stock Room',
+        paragraphs: [
+          'FEFO means First-Expired, First-Out. Unlike FIFO, it does not assume the oldest delivery expires first. A newer delivery can carry a shorter expiry date, so the selling order should be based on the expiry date of each active batch.',
+          'Start with clean receiving. Staff should confirm the batch number and expiry date from the carton before adding stock. At billing, use the earliest valid batch, then review short-dated stock on a regular schedule instead of waiting for a physical count.',
+        ],
+        bullets: [
+          'Use a 90-day review to identify slow-moving stock that may need a transfer or supplier discussion.',
+          'Use a 45-day review to prepare return paperwork while distributor policies still allow action.',
+          'Use an urgent 13-day review for stock that needs immediate counter attention or a documented write-off decision.',
+        ],
+      },
+      {
+        heading: 'How to Introduce Batch Tracking Without Slowing Down Billing',
+        paragraphs: [
+          'Do not try to repair every historic stock record in one day. Import or enter your fast-moving medicines first, then add remaining batches during routine receiving and shelf checks. A CSV catalog can bring product names, barcodes, quantities, batch numbers, expiry dates, and rack locations into one controlled starting point.',
+          'At the counter, barcode or F2 search should remain the main workflow. Batch selection happens behind the sale rather than asking staff to compare cartons under pressure. That keeps evening clinic queues moving while protecting older valid stock from being forgotten.',
+        ],
+      },
+    ],
+    comparison: {
+      caption: 'Manual medicine batch registers compared with FEFO batch tracking software',
+      columns: ['Workflow', 'Paper Register / Flat Stock Total', 'FEFO Batch Tracking (Dispenco)'],
+      rows: [
+        [
+          'Receiving a delivery',
+          'One total quantity is added; batch and expiry are often noted separately',
+          'Batch number, expiry, quantity, and cost stay linked per batch alongside product rack location',
+        ],
+        [
+          'Selecting stock at sale',
+          'Cashier chooses the nearest box on the shelf',
+          'POS prioritizes the earliest valid expiry batch',
+        ],
+        [
+          'Near-expiry review',
+          'Found during shelf checks or after a return window closes',
+          'Batch watchlists support 90-, 45-, and 13-day reviews',
+        ],
+        [
+          'Supplier returns and write-offs',
+          'Loose notes make quantity and cost reconciliation difficult',
+          'Batch-level records support supplier returns and audited write-offs',
+        ],
+      ],
+    },
+    faqs: [
+      {
+        question: 'What information should a pharmacy record for each medicine batch?',
+        answer:
+          'Record the product, supplier batch number, expiry date, received quantity, remaining quantity, purchase cost, and rack location. Keeping these fields together makes it easier to sell the right stock first and reconcile a supplier return later.',
+      },
+      {
+        question: 'Is FIFO enough for pharmacy medicine inventory?',
+        answer:
+          'FIFO can be useful when deliveries have predictable shelf lives, but it can miss a newly delivered carton with a shorter expiry date. FEFO uses the actual expiry date, so it is more suitable for batch-sensitive pharmacy stock.',
+      },
+      {
+        question: 'How often should a medical store review near-expiry batches?',
+        answer:
+          'A practical rhythm is a broad 90-day review, a focused 45-day return review, and an urgent 13-day review. The exact action should reflect product demand and each distributor’s return policy.',
+      },
+      {
+        question: 'Can I begin batch tracking from an Excel medicine list?',
+        answer:
+          'Yes. Prepare a CSV with medicine names, barcodes, quantities, batch numbers, expiry dates, and rack locations, then validate the rows before import. Start with active fast-moving stock if your existing file needs cleanup.',
+      },
+    ],
+    relatedLinks: [
+      { label: 'Medicine Expiry Tracking Software', href: '/medicine-expiry-tracking-software' },
+      { label: 'Pharmacy POS Software in Pakistan', href: '/pharmacy-pos-software-pakistan' },
+      { label: 'Import Your Catalog Guide', href: '/support/import-your-catalog' },
+    ],
+  },
+  {
     slug: 'best-pharmacy-software-in-pakistan',
     title: 'Best Pharmacy & Medical Store Software in Pakistan (2026 Comparison)',
     description:
@@ -71,7 +178,7 @@ export const blogPosts: BlogPost[] = [
         bullets: [
           'Barcode + keyboard shortcuts (F2 search, F9 checkout) with 58mm/80mm thermal receipts.',
           'Offline POS queue that records bills locally and syncs once internet returns.',
-          'Batch-level expiry watchlists (13, 45, and 90 days) for DRAP audit readiness and supplier returns.',
+          'FEFO expiry warning queue (default 180 days) for DRAP audit readiness and supplier returns.',
           'Built-in customer Khata and distributor balance tracking in one workspace.',
         ],
       },
@@ -107,7 +214,7 @@ export const blogPosts: BlogPost[] = [
         [
           'Expiry & DRAP Traceability',
           'Manual shelf checks or non-batch stock counts',
-          'Automated FEFO batch selection + 13/45/90-day expiry watchlists',
+          'Automated FEFO batch selection + 180-day expiry warning queue',
         ],
         [
           'Customer Khata & Suppliers',
@@ -147,7 +254,7 @@ export const blogPosts: BlogPost[] = [
     slug: 'reduce-medicine-expiry-loss-fefo',
     title: 'How to Reduce Medicine Expiry Loss in Your Pharmacy Using FEFO Tracking',
     description:
-      'Learn how to reduce medicine expiry loss in your pharmacy using FEFO batch tracking, 13/45/90-day watchlists, and supplier return workflows.',
+      'Learn how to reduce medicine expiry loss in your pharmacy using FEFO batch tracking, the 180-day expiry warning queue, and supplier return workflows.',
     targetQuery: 'how to reduce medicine expiry loss in pharmacy',
     keywords: [
       'how to reduce medicine expiry loss in pharmacy',
@@ -161,7 +268,7 @@ export const blogPosts: BlogPost[] = [
     publishedLabel: 'November 30, 2026',
     readingTime: '5 min read',
     quickAnswer:
-      'To reduce medicine expiry loss, pharmacies should switch from manual FIFO shelf checks to automated FEFO (First-Expired, First-Out) batch tracking. FEFO automatically sells the earliest-expiring valid batch first at the POS counter, flags near-expiry stock at 13, 45, and 90 days, and triggers timely supplier returns before distributor deadlines close.',
+      'To reduce medicine expiry loss, pharmacies should switch from manual FIFO shelf checks to automated FEFO (First-Expired, First-Out) batch tracking. FEFO automatically sells the earliest-expiring valid batch first at the POS counter, surfaces upcoming expiries in a 180-day warning queue, and supports timely supplier returns before distributor deadlines close.',
     sections: [
       {
         heading: 'Why FIFO Fails in Retail Pharmacies (and Why FEFO Wins)',
@@ -171,14 +278,14 @@ export const blogPosts: BlogPost[] = [
         ],
       },
       {
-        heading: 'The 90 / 45 / 13-Day Near-Expiry Playbook',
+        heading: 'Running a Structured Near-Expiry Review',
         paragraphs: [
-          'Catching an expired strip on the day of expiry is too late—distributors refuse returns once the expiry window passes. Effective pharmacies run a tiered watchlist:',
+          'Catching an expired strip on the day of expiry is too late—distributors refuse returns once the expiry window passes. Dispenco flags upcoming expiries in one FEFO Expiry Warning Queue (defaulting to a 180-day window) so you can act early:',
         ],
         bullets: [
-          '90-Day Watchlist: Review slow-moving syrups and antibiotics early to arrange distributor replacement or inter-branch transfers.',
-          '45-Day Watchlist: Submit formal supplier return claims well before distributor cut-off windows and reconcile credit against supplier balances.',
-          '13-Day Urgent Watchlist: Prioritize high-visibility counter placement or compliant markdowns for fast-moving OTC items.',
+          'Early Queue Triage: Review slow-moving syrups and antibiotics inside the 180-day queue to arrange distributor replacement or inter-branch transfers.',
+          'Supplier Return Claims: Submit formal supplier return claims before distributor cut-off windows and reconcile credit against supplier balances.',
+          'Counter Prioritization: Keep short-dated OTC items visible while FEFO automatically depletes the earliest valid batch first.',
           'Audited Write-Offs: Log any remaining expired items cleanly for DRAP inspection readiness and accurate net profit reporting.',
         ],
       },
@@ -200,7 +307,7 @@ export const blogPosts: BlogPost[] = [
         [
           'Return Window Recovery',
           'Discovered after distributor return deadline passes',
-          '13-day, 45-day, and 90-day alerts trigger timely supplier returns',
+          '180-day expiry warning queue flags batches early for supplier returns',
         ],
         [
           'DRAP & Profit Accuracy',

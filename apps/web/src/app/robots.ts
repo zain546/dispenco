@@ -3,9 +3,6 @@ import { marketingConfig } from '@/components/marketing/config';
 
 const privateAppRoutes = [
   '/api/',
-  '/login',
-  '/signup',
-  '/onboarding',
   '/dashboard',
   '/inventory',
   '/pos',

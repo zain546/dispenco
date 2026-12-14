@@ -2,14 +2,38 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { marketingConfig } from './config';
 import { legalDocuments, legalDraftUpdated } from './legal-content';
-import { PublicPage } from './public-page';
+import {
+  buildBreadcrumbSchema,
+  MarketingBreadcrumb,
+  PublicPage,
+  serializeJsonLd,
+} from './public-page';
 
 export function LegalPage({ kind }: { kind: keyof typeof legalDocuments }) {
   const document = legalDocuments[kind];
   const related = kind === 'privacy' ? 'terms' : 'privacy';
+  const pagePath = kind === 'privacy' ? marketingConfig.privacyHref : marketingConfig.termsHref;
+
+  const jsonLd = serializeJsonLd(
+    buildBreadcrumbSchema([
+      { name: 'Home', href: '/' },
+      { name: document.title, href: pagePath },
+    ]),
+  );
 
   return (
-    <PublicPage narrow eyebrow="Legal" title={document.title} description={document.description}>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <PublicPage
+        narrow
+        eyebrow="Legal"
+        title={document.title}
+        description={document.description}
+        breadcrumb={
+          <MarketingBreadcrumb items={[{ name: 'Home', href: '/' }, { name: document.title }]} />
+        }
+        compactHeader
+      >
       <div className="mb-10 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         <span className="rounded-full border bg-muted/30 px-3 py-1 font-medium text-foreground">
           Effective
@@ -71,6 +95,7 @@ export function LegalPage({ kind }: { kind: keyof typeof legalDocuments }) {
           </Link>
         </div>
       </div>
-    </PublicPage>
+      </PublicPage>
+    </>
   );
 }
