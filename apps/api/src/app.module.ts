@@ -29,6 +29,7 @@ import { SearchModule } from './modules/search/search.module';
 import { PrescriptionsModule } from './modules/prescriptions/prescriptions.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 @Module({
   imports: [
@@ -88,6 +89,7 @@ import { BillingModule } from './modules/billing/billing.module';
     PrescriptionsModule,
     IntegrationsModule,
     BillingModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [

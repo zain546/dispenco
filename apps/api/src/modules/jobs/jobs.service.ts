@@ -118,4 +118,42 @@ export class JobsService implements OnApplicationBootstrap {
       return false;
     }
   }
+
+  async getQueueStats() {
+    const queues = [
+      { name: QUEUE_SCHEDULER, queue: this.schedulerQueue },
+      { name: QUEUE_NOTIFICATIONS, queue: this.notificationsQueue },
+    ];
+
+    return Promise.all(
+      queues.map(async ({ name, queue }) => {
+        try {
+          const counts = await queue.getJobCounts(
+            'waiting',
+            'active',
+            'completed',
+            'failed',
+            'delayed',
+          );
+          return {
+            name,
+            waiting: counts.waiting ?? 0,
+            active: counts.active ?? 0,
+            completed: counts.completed ?? 0,
+            failed: counts.failed ?? 0,
+            delayed: counts.delayed ?? 0,
+          };
+        } catch {
+          return {
+            name,
+            waiting: 0,
+            active: 0,
+            completed: 0,
+            failed: 0,
+            delayed: 0,
+          };
+        }
+      }),
+    );
+  }
 }

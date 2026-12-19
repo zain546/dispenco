@@ -45,6 +45,7 @@ model User {
   name               String
   phone              String?
   isActive           Boolean          @default(true)
+  isPlatformAdmin    Boolean          @default(false)
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
@@ -54,6 +55,7 @@ model User {
   returns            Return[]
   notifications      Notification[]
   auditLogs          AuditLog[]
+  platformAuditLogs  PlatformAuditLog[] @relation("PlatformAuditActor")
   requestedTransfers StockTransfer[]  @relation("RequestedByUser")
   dispatchedTransfers StockTransfer[] @relation("DispatchedByUser")
   receivedTransfers  StockTransfer[]  @relation("ReceivedByUser")
@@ -761,4 +763,22 @@ model DocumentSequence {
 
   @@unique([tenantId, type, dateKey])
   @@index([tenantId, type])
+}
+
+model PlatformAuditLog {
+  id             String   @id @default(uuid())
+  actorUserId    String
+  actorEmail     String
+  action         String
+  targetTenantId String?
+  targetUserId   String?
+  reason         String
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now())
+
+  actorUser      User     @relation("PlatformAuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([targetTenantId, createdAt])
+  @@index([actorUserId, createdAt])
 }

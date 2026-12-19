@@ -28,6 +28,7 @@ export function sessionProfile(user: SessionUser) {
     storeId: store?.id,
     storeName: store?.name,
     role: primaryRole?.name || 'User',
+    isPlatformAdmin: Boolean(user.isPlatformAdmin),
     permissions: [
       ...new Set(
         roles.flatMap((role) => role.rolePermissions.map(({ permission }) => permission.name)),

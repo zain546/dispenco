@@ -18,6 +18,7 @@ const privateAppRoutes = [
   '/chain',
   '/integrations',
   '/team',
+  '/admin',
 ];
 
 export default function robots(): MetadataRoute.Robots {
