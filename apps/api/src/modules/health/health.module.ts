@@ -7,5 +7,6 @@ import { JobsModule } from '../jobs/jobs.module';
   imports: [JobsModule],
   controllers: [HealthController],
   providers: [HealthService],
+  exports: [HealthService],
 })
 export class HealthModule {}

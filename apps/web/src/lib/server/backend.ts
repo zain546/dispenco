@@ -82,7 +82,13 @@ export async function verifiedSession(tokens: SessionTokens) {
   const data = await response.json();
   if (!data.user?.id || !data.user?.tenantId) throw new Error('Invalid session response');
   return {
-    user: data.user as { id: string; tenantId: string; role?: string; permissions?: string[] },
+    user: data.user as {
+      id: string;
+      tenantId: string;
+      role?: string;
+      isPlatformAdmin?: boolean;
+      permissions?: string[];
+    },
     tokens: current,
   };
 }

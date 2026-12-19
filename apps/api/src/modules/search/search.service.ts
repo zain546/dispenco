@@ -97,6 +97,21 @@ export class SearchService implements OnModuleInit {
   }
 
   /**
+   * Perform a live read-only Meilisearch health probe for admin diagnostics
+   */
+  async getHealthStatus(): Promise<{ status: 'connected' | 'disconnected' }> {
+    if (!this.client) {
+      return { status: 'disconnected' };
+    }
+    try {
+      const health = await this.client.health();
+      return { status: health.status === 'available' ? 'connected' : 'disconnected' };
+    } catch {
+      return { status: 'disconnected' };
+    }
+  }
+
+  /**
    * Search for matching product IDs using typo-tolerant fuzzy search and synonyms
    */
   async searchProductIds(

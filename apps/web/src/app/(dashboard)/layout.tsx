@@ -21,6 +21,7 @@ import {
   Menu,
   FileText,
   Building2,
+  ShieldCheck,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -342,6 +343,26 @@ export default function DashboardLayout({
                   </TooltipContent>
                 </Tooltip>
 
+                {user?.isPlatformAdmin && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        asChild
+                        className="size-8 text-primary hover:bg-primary/10 rounded-lg"
+                      >
+                        <Link href="/admin" aria-label="Founder Admin">
+                          <ShieldCheck className="size-3.5" />
+                        </Link>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="text-xs font-medium">
+                      Founder Admin
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
@@ -384,6 +405,19 @@ export default function DashboardLayout({
                     </div>
                   </div>
                 </div>
+
+                {user?.isPlatformAdmin && (
+                  <Button
+                    variant="ghost"
+                    asChild
+                    className="w-full justify-start gap-2 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary px-2.5 py-1.5 h-8 transition-colors"
+                  >
+                    <Link href="/admin">
+                      <ShieldCheck className="size-3.5" />
+                      <span>Founder Admin</span>
+                    </Link>
+                  </Button>
+                )}
 
                 <Button
                   variant="ghost"
@@ -443,6 +477,19 @@ export default function DashboardLayout({
                         <div className="text-muted-foreground truncate">{displayStoreName} • <span className="text-primary font-medium">{role}</span></div>
                       </div>
                     </div>
+                    {user?.isPlatformAdmin && (
+                      <Button
+                        variant="ghost"
+                        asChild
+                        onClick={() => setMobileOpen(false)}
+                        className="w-full justify-start gap-2.5 text-xs text-primary hover:bg-primary/10 px-3 py-2 h-9"
+                      >
+                        <Link href="/admin">
+                          <ShieldCheck className="size-4" />
+                          <span>Founder Admin</span>
+                        </Link>
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       onClick={requestSignOut}

@@ -13,6 +13,7 @@ export const PROTECTED_ROOTS = [
   'customers',
   'returns',
   'onboarding',
+  'admin',
 ];
 
 function routeRoot(path: string): string {
@@ -28,10 +29,22 @@ export function isProtectedPath(path: string): boolean {
 }
 
 export function sessionAuthorityKey(
-  user: { id: string; tenantId: string; role?: string; permissions?: string[] } | null,
+  user: {
+    id: string;
+    tenantId: string;
+    role?: string;
+    isPlatformAdmin?: boolean;
+    permissions?: string[];
+  } | null,
 ): string | null {
   return user
-    ? JSON.stringify([user.tenantId, user.id, user.role, [...(user.permissions || [])].sort()])
+    ? JSON.stringify([
+        user.tenantId,
+        user.id,
+        user.role,
+        Boolean(user.isPlatformAdmin),
+        [...(user.permissions || [])].sort(),
+      ])
     : null;
 }
 
@@ -50,8 +63,11 @@ export function safeReturnPath(value: string | null | undefined): string {
 
 export function canAccessPage(
   path: string,
-  user: { role?: string; permissions?: string[] },
+  user: { role?: string; isPlatformAdmin?: boolean; permissions?: string[] },
 ): boolean {
+  if (routeRoot(path) === 'admin') {
+    return Boolean(user.isPlatformAdmin);
+  }
   if (user.role?.toLowerCase() === 'owner') return true;
   const permissions = user.permissions || [];
   const required: Record<string, string[]> = {

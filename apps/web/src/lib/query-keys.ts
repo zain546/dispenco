@@ -91,5 +91,16 @@ export const queryKeys = {
     suggestions: (storeId?: string, params?: Record<string, unknown>) =>
       [...queryKeys.purchases.all(storeId), 'suggestions', params ?? {}] as const,
   },
+  admin: {
+    all: ['admin'] as const,
+    overview: ['admin', 'overview'] as const,
+    tenants: (params?: Record<string, unknown>) => ['admin', 'tenants', params ?? {}] as const,
+    tenantDetail: (tenantId: string) => ['admin', 'tenant', tenantId] as const,
+    users: (params?: Record<string, unknown>) => ['admin', 'users', params ?? {}] as const,
+    invoices: (params?: Record<string, unknown>) => ['admin', 'invoices', params ?? {}] as const,
+    webhooks: (params?: Record<string, unknown>) => ['admin', 'webhooks', params ?? {}] as const,
+    systemHealth: ['admin', 'system-health'] as const,
+    auditLogs: (params?: Record<string, unknown>) => ['admin', 'audit-logs', params ?? {}] as const,
+  },
 } as const;
 

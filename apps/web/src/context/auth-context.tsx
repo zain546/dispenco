@@ -15,6 +15,7 @@ export interface UserSession {
   storeId?: string;
   storeName?: string;
   role?: string;
+  isPlatformAdmin?: boolean;
   permissions?: string[];
 }
 interface AuthContextType {
@@ -49,7 +50,8 @@ function isSameUserSession(a: UserSession | null, b: UserSession | null): boolea
     a.tenantId !== b.tenantId ||
     a.storeId !== b.storeId ||
     a.storeName !== b.storeName ||
-    a.role !== b.role
+    a.role !== b.role ||
+    Boolean(a.isPlatformAdmin) !== Boolean(b.isPlatformAdmin)
   ) {
     return false;
   }
