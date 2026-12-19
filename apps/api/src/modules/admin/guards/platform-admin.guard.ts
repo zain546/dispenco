@@ -46,11 +46,19 @@ export class PlatformAdminGuard implements CanActivate {
         email: true,
         isActive: true,
         isPlatformAdmin: true,
+        tokenVersion: true,
       },
     });
 
     if (!dbUser || !dbUser.isActive || !dbUser.isPlatformAdmin) {
       throw new ForbiddenException('Platform admin access required');
+    }
+
+    if (
+      authUser.tokenVersion !== undefined &&
+      dbUser.tokenVersion !== authUser.tokenVersion
+    ) {
+      throw new UnauthorizedException('Session has been revoked');
     }
 
     const nodeEnv =

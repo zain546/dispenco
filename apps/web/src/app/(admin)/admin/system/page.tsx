@@ -313,22 +313,37 @@ export default function AdminSystemPage() {
                     <TableBody>
                       {health.queues.map((q) => (
                         <TableRow key={q.name}>
-                          <TableCell className="font-mono text-xs font-medium">{q.name}</TableCell>
-                          <TableCell className="text-right text-xs tabular-nums">{q.waiting}</TableCell>
-                          <TableCell className="text-right text-xs tabular-nums">{q.active}</TableCell>
-                          <TableCell className="text-right text-xs tabular-nums">{q.delayed}</TableCell>
+                          <TableCell className="font-mono text-xs font-medium">
+                            <div className="flex items-center gap-2">
+                              <span>{q.name}</span>
+                              {!q.available && (
+                                <StatusBadge variant="warning" label="Unavailable" size="xs" />
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right text-xs tabular-nums">
+                            {q.available ? q.waiting : '—'}
+                          </TableCell>
+                          <TableCell className="text-right text-xs tabular-nums">
+                            {q.available ? q.active : '—'}
+                          </TableCell>
+                          <TableCell className="text-right text-xs tabular-nums">
+                            {q.available ? q.delayed : '—'}
+                          </TableCell>
                           <TableCell className="text-right text-xs tabular-nums text-success">
-                            {q.completed}
+                            {q.available ? q.completed : '—'}
                           </TableCell>
                           <TableCell
                             className={`text-right text-xs tabular-nums ${
-                              q.failed > 0 ? 'text-destructive font-semibold' : 'text-muted-foreground'
+                              q.available && q.failed > 0
+                                ? 'text-destructive font-semibold'
+                                : 'text-muted-foreground'
                             }`}
                           >
-                            {q.failed}
+                            {q.available ? q.failed : '—'}
                           </TableCell>
                           <TableCell className="text-right">
-                            {q.failed > 0 ? (
+                            {q.available && q.failed > 0 ? (
                               <div className="flex items-center justify-end gap-1.5">
                                 <Button
                                   size="sm"
@@ -485,6 +500,7 @@ export default function AdminSystemPage() {
                       size="sm"
                       variant="outline"
                       className="h-7 px-2"
+                      aria-label="Previous page"
                       disabled={page <= 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
@@ -494,6 +510,7 @@ export default function AdminSystemPage() {
                       size="sm"
                       variant="outline"
                       className="h-7 px-2"
+                      aria-label="Next page"
                       disabled={page >= auditQuery.data.meta.totalPages}
                       onClick={() => setPage((p) => p + 1)}
                     >

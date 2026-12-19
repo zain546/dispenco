@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { BillingInvoiceStatus, SubscriptionStatus } from '@prisma/client';
 
@@ -21,6 +22,9 @@ const toOptionalBoolean = ({ value }: { value: unknown }) => {
   if (value === 'false' || value === '0') return false;
   return value;
 };
+
+const trimString = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 export class PaginationQueryDto {
   @IsOptional()
@@ -64,6 +68,7 @@ export class ExtendTrialDto {
   @Max(365)
   days!: number;
 
+  @Transform(trimString)
   @IsString()
   @MinLength(3)
   @MaxLength(500)
@@ -82,7 +87,7 @@ export class RenewSubscriptionDto {
   @IsBoolean()
   recordManualInvoice?: boolean = true;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Type(() => Number)
   @IsNumber()
   @Min(0)
@@ -94,6 +99,7 @@ export class RenewSubscriptionDto {
   @MaxLength(120)
   paymentRef?: string;
 
+  @Transform(trimString)
   @IsString()
   @MinLength(3)
   @MaxLength(500)
@@ -104,6 +110,7 @@ export class UpdateSubscriptionStatusDto {
   @IsEnum(SubscriptionStatus)
   status!: SubscriptionStatus;
 
+  @Transform(trimString)
   @IsString()
   @MinLength(3)
   @MaxLength(500)
@@ -133,7 +140,7 @@ export class ListUsersQueryDto extends PaginationQueryDto {
 }
 
 export class UpdateUserStatusDto {
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean()
   isActive?: boolean;
 
@@ -141,6 +148,7 @@ export class UpdateUserStatusDto {
   @IsBoolean()
   revokeSessions?: boolean;
 
+  @Transform(trimString)
   @IsString()
   @MinLength(3)
   @MaxLength(500)
@@ -178,6 +186,7 @@ export class ListAuditLogsQueryDto extends PaginationQueryDto {
 }
 
 export class AdminActionReasonDto {
+  @Transform(trimString)
   @IsString()
   @MinLength(3)
   @MaxLength(500)

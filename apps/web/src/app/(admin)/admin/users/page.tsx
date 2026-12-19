@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight, KeyRound, Search, UserCheck, UserX, Users, X } from 'lucide-react';
@@ -57,6 +57,14 @@ function AdminUsersContent() {
     isActive: roleFilter === 'active' ? true : roleFilter === 'inactive' ? false : undefined,
     isPlatformAdmin: roleFilter === 'admins' ? true : undefined,
   });
+
+  const isSearchSettling = search.trim() !== debouncedSearch;
+
+  useEffect(() => {
+    if (data && page > data.meta.totalPages) {
+      setPage(Math.max(1, data.meta.totalPages));
+    }
+  }, [data, page]);
 
   return (
     <div className="space-y-6">
@@ -243,7 +251,8 @@ function AdminUsersContent() {
                     size="sm"
                     variant="outline"
                     className="h-7 px-2"
-                    disabled={page <= 1}
+                    aria-label="Previous page"
+                    disabled={isSearchSettling || page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
                     <ChevronLeft className="size-3.5" />
@@ -252,7 +261,8 @@ function AdminUsersContent() {
                     size="sm"
                     variant="outline"
                     className="h-7 px-2"
-                    disabled={page >= data.meta.totalPages}
+                    aria-label="Next page"
+                    disabled={isSearchSettling || page >= data.meta.totalPages}
                     onClick={() => setPage((p) => p + 1)}
                   >
                     <ChevronRight className="size-3.5" />

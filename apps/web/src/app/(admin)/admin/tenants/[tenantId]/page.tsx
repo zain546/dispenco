@@ -125,6 +125,12 @@ export default function AdminTenantDetailPage() {
                   size="sm"
                   variant="outline"
                   className="h-8 text-xs"
+                  disabled={data.subscription?.effectiveStatus === 'ACTIVE'}
+                  title={
+                    data.subscription?.effectiveStatus === 'ACTIVE'
+                      ? 'Paid subscriptions cannot be converted back to a trial; use Renew / Activate instead'
+                      : undefined
+                  }
                   onClick={() => setExtendOpen(true)}
                 >
                   Extend Trial
@@ -136,6 +142,12 @@ export default function AdminTenantDetailPage() {
                   size="sm"
                   variant="ghost"
                   className="h-8 text-xs"
+                  disabled={!data.subscription}
+                  title={
+                    !data.subscription
+                      ? 'Subscription record has not been provisioned yet'
+                      : undefined
+                  }
                   onClick={() => setStatusOpen(true)}
                 >
                   Change Status

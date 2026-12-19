@@ -105,6 +105,11 @@ function pickTenantOwner<
   return [...users].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0] ?? null;
 }
 
+/**
+ * Approved platform-admin exception to tenant isolation:
+ * AdminService intentionally queries and mutates across tenants and is exclusively
+ * exposed behind JwtAuthGuard + PlatformAdminGuard on /api/v1/admin/*.
+ */
 @Injectable()
 export class AdminService {
   constructor(
@@ -589,13 +594,36 @@ export class AdminService {
       throw new NotFoundException('Tenant not found');
     }
 
-    const existingSub = await this.subscriptionService.getOrCreateSubscriptionRecord(tenantId);
+    await this.subscriptionService.getOrCreateSubscriptionRecord(tenantId);
     const now = new Date();
-    const baseDate = existingSub.trialEndsAt > now ? existingSub.trialEndsAt : now;
-    const newTrialEndsAt = new Date(baseDate);
-    newTrialEndsAt.setDate(newTrialEndsAt.getDate() + dto.days);
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(
+        `SELECT "id" FROM "Subscription" WHERE "tenantId" = $1 FOR UPDATE;`,
+        tenantId,
+      );
+      const existingSub = await tx.subscription.findUnique({
+        where: { tenantId },
+        include: { plan: true },
+      });
+      if (!existingSub) {
+        throw new NotFoundException('Subscription record not found');
+      }
+
+      if (
+        existingSub.status === SubscriptionStatus.ACTIVE &&
+        existingSub.currentPeriodEnd &&
+        existingSub.currentPeriodEnd > now
+      ) {
+        throw new BadRequestException(
+          'Cannot extend trial while a paid subscription is active; use Renew Subscription instead.',
+        );
+      }
+
+      const baseDate = existingSub.trialEndsAt > now ? existingSub.trialEndsAt : now;
+      const newTrialEndsAt = new Date(baseDate);
+      newTrialEndsAt.setDate(newTrialEndsAt.getDate() + dto.days);
+
       const sub = await tx.subscription.update({
         where: { tenantId },
         data: {
@@ -644,26 +672,38 @@ export class AdminService {
       throw new NotFoundException('Tenant not found');
     }
 
-    const existingSub = await this.subscriptionService.getOrCreateSubscriptionRecord(tenantId);
-    const extensionDays = dto.days ?? existingSub.plan.intervalDays ?? STARTER_PLAN.intervalDays;
+    await this.subscriptionService.getOrCreateSubscriptionRecord(tenantId);
     const now = new Date();
-    const baseDate =
-      existingSub.currentPeriodEnd && existingSub.currentPeriodEnd > now
-        ? existingSub.currentPeriodEnd
-        : existingSub.trialEndsAt > now
-          ? existingSub.trialEndsAt
-          : now;
-    const newPeriodEnd = new Date(baseDate);
-    newPeriodEnd.setDate(newPeriodEnd.getDate() + extensionDays);
-
     const shouldRecordInvoice = dto.recordManualInvoice ?? true;
-    const amountMinor =
-      dto.amountPkr !== undefined
-        ? Math.round(dto.amountPkr * 100)
-        : existingSub.plan.priceMinor;
     const paymentRef = dto.paymentRef?.trim() || null;
 
     const { sub, invoiceNumber } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(
+        `SELECT "id" FROM "Subscription" WHERE "tenantId" = $1 FOR UPDATE;`,
+        tenantId,
+      );
+      const existingSub = await tx.subscription.findUnique({
+        where: { tenantId },
+        include: { plan: true },
+      });
+      if (!existingSub) {
+        throw new NotFoundException('Subscription record not found');
+      }
+
+      const extensionDays = dto.days ?? existingSub.plan.intervalDays ?? STARTER_PLAN.intervalDays;
+      const baseDate =
+        existingSub.currentPeriodEnd && existingSub.currentPeriodEnd > now
+          ? existingSub.currentPeriodEnd
+          : existingSub.trialEndsAt > now
+            ? existingSub.trialEndsAt
+            : now;
+      const newPeriodEnd = new Date(baseDate);
+      newPeriodEnd.setDate(newPeriodEnd.getDate() + extensionDays);
+      const amountMinor =
+        dto.amountPkr !== undefined
+          ? Math.round(dto.amountPkr * 100)
+          : existingSub.plan.priceMinor;
+
       const updatedSub = await tx.subscription.update({
         where: { tenantId },
         data: {
@@ -873,12 +913,14 @@ export class AdminService {
       throw new BadRequestException('You cannot deactivate your own founder account');
     }
 
+    const isActiveChanging = dto.isActive !== undefined && dto.isActive !== target.isActive;
+    if (!isActiveChanging && !dto.revokeSessions) {
+      throw new BadRequestException('No status change or session revocation requested');
+    }
+
     const previousTokenVersion = target.tokenVersion;
     const shouldBumpTokenVersion = dto.revokeSessions === true || dto.isActive === false;
-    const action =
-      dto.isActive !== undefined && dto.isActive !== target.isActive
-        ? 'USER_TOGGLE_ACTIVE'
-        : 'USER_REVOKE_SESSIONS';
+    const action = isActiveChanging ? 'USER_TOGGLE_ACTIVE' : 'USER_REVOKE_SESSIONS';
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
@@ -1204,8 +1246,15 @@ export class AdminService {
         break;
       }
       case 'search-sync': {
-        const result = await this.searchService.syncAllProducts();
-        details = { ...(result as Record<string, unknown>) };
+        const result = (await this.searchService.syncAllProducts()) as {
+          success?: boolean;
+          message?: string;
+          [key: string]: unknown;
+        };
+        if (!result?.success) {
+          throw new ServiceUnavailableException(result?.message || 'Meilisearch sync failed');
+        }
+        details = { ...result };
         break;
       }
       default:

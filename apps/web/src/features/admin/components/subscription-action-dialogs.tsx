@@ -67,7 +67,13 @@ export function ExtendTrialDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (mutation.isPending) return;
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Extend Free Trial</DialogTitle>
@@ -120,7 +126,12 @@ export function ExtendTrialDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button
@@ -193,7 +204,13 @@ export function RenewSubscriptionDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (mutation.isPending) return;
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Renew / Activate Subscription</DialogTitle>
@@ -287,7 +304,7 @@ export function RenewSubscriptionDialog({
             <Label htmlFor="renew-reason">Audit Reason (required)</Label>
             <Textarea
               id="renew-reason"
-              placeholder="e.g. Received PKR 1,500 via EasyPaisa from owner"
+              placeholder={`e.g. Received ${STARTER_PLAN.currency} ${defaultPricePkr.toLocaleString('en-PK')} via EasyPaisa from owner`}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={2}
@@ -297,7 +314,12 @@ export function RenewSubscriptionDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button
@@ -353,7 +375,13 @@ export function UpdateSubscriptionStatusDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (mutation.isPending) return;
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Update Subscription Status</DialogTitle>
@@ -400,7 +428,12 @@ export function UpdateSubscriptionStatusDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button

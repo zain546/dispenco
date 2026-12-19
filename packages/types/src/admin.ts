@@ -223,6 +223,7 @@ export interface AdminUserSummary {
 
 export interface AdminQueueStats {
   name: string;
+  available: boolean;
   waiting: number;
   active: number;
   completed: number;

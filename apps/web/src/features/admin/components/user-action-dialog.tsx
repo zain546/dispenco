@@ -57,7 +57,13 @@ export function UserActionDialog({
   };
 
   return (
-    <Dialog open={Boolean(target)} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={Boolean(target)}
+      onOpenChange={(open) => {
+        if (updateMutation.isPending) return;
+        if (!open) onClose();
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -92,7 +98,12 @@ export function UserActionDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={updateMutation.isPending}
+              onClick={onClose}
+            >
               Cancel
             </Button>
             <Button

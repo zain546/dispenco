@@ -137,6 +137,7 @@ export class JobsService implements OnApplicationBootstrap {
           );
           return {
             name,
+            available: true,
             waiting: counts.waiting ?? 0,
             active: counts.active ?? 0,
             completed: counts.completed ?? 0,
@@ -146,6 +147,7 @@ export class JobsService implements OnApplicationBootstrap {
         } catch {
           return {
             name,
+            available: false,
             waiting: 0,
             active: 0,
             completed: 0,

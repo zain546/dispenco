@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, CreditCard, Search, Webhook } from 'lucide-react';
 import type { AdminWebhookEventSummary } from '@dispenco/types';
@@ -64,6 +64,14 @@ export default function AdminBillingPage() {
         ? undefined
         : (invStatus as 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'REFUNDED'),
   });
+
+  const isInvSearchSettling = invSearch.trim() !== debouncedInvSearch;
+
+  useEffect(() => {
+    if (invoicesQuery.data && invPage > invoicesQuery.data.meta.totalPages) {
+      setInvPage(Math.max(1, invoicesQuery.data.meta.totalPages));
+    }
+  }, [invoicesQuery.data, invPage]);
 
   const webhooksQuery = useAdminWebhooks({
     page: whPage,
@@ -200,7 +208,8 @@ export default function AdminBillingPage() {
                         size="sm"
                         variant="outline"
                         className="h-7 px-2"
-                        disabled={invPage <= 1}
+                        aria-label="Previous page"
+                        disabled={isInvSearchSettling || invPage <= 1}
                         onClick={() => setInvPage((p) => Math.max(1, p - 1))}
                       >
                         <ChevronLeft className="size-3.5" />
@@ -209,7 +218,10 @@ export default function AdminBillingPage() {
                         size="sm"
                         variant="outline"
                         className="h-7 px-2"
-                        disabled={invPage >= invoicesQuery.data.meta.totalPages}
+                        aria-label="Next page"
+                        disabled={
+                          isInvSearchSettling || invPage >= invoicesQuery.data.meta.totalPages
+                        }
                         onClick={() => setInvPage((p) => p + 1)}
                       >
                         <ChevronRight className="size-3.5" />
@@ -325,6 +337,7 @@ export default function AdminBillingPage() {
                         size="sm"
                         variant="outline"
                         className="h-7 px-2"
+                        aria-label="Previous page"
                         disabled={whPage <= 1}
                         onClick={() => setWhPage((p) => Math.max(1, p - 1))}
                       >
@@ -334,6 +347,7 @@ export default function AdminBillingPage() {
                         size="sm"
                         variant="outline"
                         className="h-7 px-2"
+                        aria-label="Next page"
                         disabled={whPage >= webhooksQuery.data.meta.totalPages}
                         onClick={() => setWhPage((p) => p + 1)}
                       >

@@ -65,6 +65,7 @@ async function main() {
     }
 
     const target = matches[0];
+    const previousTokenVersion = target.tokenVersion;
     const nextValue = !revoke;
 
     const updated = await prisma.user.update({
@@ -74,6 +75,25 @@ async function main() {
         tokenVersion: { increment: 1 },
       },
     });
+
+    if (process.env.REDIS_URL) {
+      let redis;
+      try {
+        const Redis = require('ioredis');
+        redis = new Redis(process.env.REDIS_URL, {
+          maxRetriesPerRequest: 1,
+          enableOfflineQueue: false,
+          connectTimeout: 2000,
+        });
+        await redis.del(`auth:session:${target.id}:v${previousTokenVersion}`);
+      } catch {
+        // Best-effort cache eviction; JwtStrategy also verifies DB tokenVersion.
+      } finally {
+        if (redis) {
+          await redis.quit().catch(() => {});
+        }
+      }
+    }
 
     console.log(
       `${nextValue ? 'Granted' : 'Revoked'} platform admin on user ${updated.email} (userId=${updated.id}, tenant="${target.tenant.name}", tokenVersion=${updated.tokenVersion}).`,

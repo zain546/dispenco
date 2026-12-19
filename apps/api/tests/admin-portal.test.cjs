@@ -18,7 +18,7 @@ require('reflect-metadata');
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { ForbiddenException, UnauthorizedException, BadRequestException } = require('@nestjs/common');
+const { ForbiddenException, UnauthorizedException, BadRequestException, ServiceUnavailableException } = require('@nestjs/common');
 const { ConfigService } = require('@nestjs/config');
 const { PlatformAdminGuard, parsePlatformAdminEmails } = require('../src/modules/admin/guards/platform-admin.guard.ts');
 const { AdminService, evaluateSubscriptionSummary } = require('../src/modules/admin/admin.service.ts');
@@ -42,10 +42,10 @@ test('parsePlatformAdminEmails trims, lowercases, and filters blanks', () => {
 
 test('PlatformAdminGuard enforces double-lock (DB flag + production email allowlist)', async () => {
   const usersById = new Map([
-    ['owner-1', { id: 'owner-1', email: 'owner@pharmacy.pk', isActive: true, isPlatformAdmin: false }],
-    ['inactive-admin', { id: 'inactive-admin', email: 'founder@dispenco.com', isActive: false, isPlatformAdmin: true }],
-    ['wrong-email-admin', { id: 'wrong-email-admin', email: 'other@dispenco.com', isActive: true, isPlatformAdmin: true }],
-    ['founder-1', { id: 'founder-1', email: 'Founder@Dispenco.com', isActive: true, isPlatformAdmin: true }],
+    ['owner-1', { id: 'owner-1', email: 'owner@pharmacy.pk', isActive: true, isPlatformAdmin: false, tokenVersion: 1 }],
+    ['inactive-admin', { id: 'inactive-admin', email: 'founder@dispenco.com', isActive: false, isPlatformAdmin: true, tokenVersion: 1 }],
+    ['wrong-email-admin', { id: 'wrong-email-admin', email: 'other@dispenco.com', isActive: true, isPlatformAdmin: true, tokenVersion: 1 }],
+    ['founder-1', { id: 'founder-1', email: 'Founder@Dispenco.com', isActive: true, isPlatformAdmin: true, tokenVersion: 2 }],
   ]);
 
   const prisma = {
@@ -67,7 +67,11 @@ test('PlatformAdminGuard enforces double-lock (DB flag + production email allowl
   await assert.rejects(() => prodGuard.canActivate(mockExecContext({ userId: 'owner-1' })), ForbiddenException);
   await assert.rejects(() => prodGuard.canActivate(mockExecContext({ userId: 'inactive-admin' })), ForbiddenException);
   await assert.rejects(() => prodGuard.canActivate(mockExecContext({ userId: 'wrong-email-admin' })), ForbiddenException);
-  assert.equal(await prodGuard.canActivate(mockExecContext({ userId: 'founder-1' })), true);
+  await assert.rejects(
+    () => prodGuard.canActivate(mockExecContext({ userId: 'founder-1', tokenVersion: 1 })),
+    UnauthorizedException,
+  );
+  assert.equal(await prodGuard.canActivate(mockExecContext({ userId: 'founder-1', tokenVersion: 2 })), true);
 
   // Production fail-closed when PLATFORM_ADMIN_EMAILS is unset
   const prodUnconfiguredGuard = new PlatformAdminGuard(
@@ -124,7 +128,9 @@ test('AdminService extendTrial, renewSubscription, and updateUserStatus write au
   };
 
   const tx = {
+    $queryRawUnsafe: async () => [],
     subscription: {
+      findUnique: async () => ({ ...subRecord, plan: subRecord.plan }),
       update: async ({ data }) => {
         Object.assign(subRecord, data);
         return { ...subRecord, plan: subRecord.plan };
@@ -199,6 +205,12 @@ test('AdminService extendTrial, renewSubscription, and updateUserStatus write au
   assert.equal(invoices[0].providerPaymentRef, 'JC-998877');
   assert.equal(invoices[0].amountMinor, 150000);
   assert.equal(auditLogs[1].action, 'SUBSCRIPTION_RENEW');
+
+  // 2b. Reject extendTrial while paid subscription is ACTIVE
+  await assert.rejects(
+    () => service.extendTrial('tenant-1', { days: 7, reason: 'Try override paid' }, actor),
+    BadRequestException,
+  );
 
   // 3. Reject setting ACTIVE on an expired subscription without renewing
   subRecord.currentPeriodEnd = new Date(Date.now() - 86_400_000);
@@ -294,5 +306,14 @@ test('AdminService system maintenance actions trigger jobs/search-sync and recor
   await assert.rejects(
     () => service.retryFailedQueueJobs('unknown-queue', 'Invalid queue test', actor),
     BadRequestException,
+  );
+
+  const failingSearchService = {
+    syncAllProducts: async () => ({ success: false, message: 'Meilisearch down' }),
+  };
+  const failingAdminService = new AdminService(prisma, {}, {}, {}, jobsService, failingSearchService);
+  await assert.rejects(
+    () => failingAdminService.triggerSystemScan('search-sync', 'Retry sync', actor),
+    ServiceUnavailableException,
   );
 });

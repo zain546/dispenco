@@ -97,7 +97,7 @@ export class SearchService implements OnModuleInit {
   }
 
   /**
-   * Perform a live Meilisearch health probe for admin diagnostics
+   * Perform a live read-only Meilisearch health probe for admin diagnostics
    */
   async getHealthStatus(): Promise<{ status: 'connected' | 'disconnected' }> {
     if (!this.client) {
@@ -105,11 +105,8 @@ export class SearchService implements OnModuleInit {
     }
     try {
       const health = await this.client.health();
-      const connected = health.status === 'available';
-      this.isConnected = connected;
-      return { status: connected ? 'connected' : 'disconnected' };
+      return { status: health.status === 'available' ? 'connected' : 'disconnected' };
     } catch {
-      this.isConnected = false;
       return { status: 'disconnected' };
     }
   }

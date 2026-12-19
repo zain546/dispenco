@@ -33,6 +33,21 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       if (cachedUser.tenantId !== payload.tenantId) {
         throw new UnauthorizedException('Token has been invalidated');
       }
+      const currentState = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { isActive: true, tokenVersion: true, tenantId: true },
+      });
+      if (
+        !currentState ||
+        !currentState.isActive ||
+        currentState.tokenVersion !== payload.tokenVersion ||
+        currentState.tenantId !== payload.tenantId
+      ) {
+        if (this.cache) {
+          await this.cache.del(cacheKey);
+        }
+        throw new UnauthorizedException('Token has been invalidated');
+      }
       return cachedUser;
     }
 
