@@ -18,5 +18,6 @@ export interface AuthenticatedUser {
   tenantId: string;
   tokenVersion: number;
   role?: string;
+  isPlatformAdmin?: boolean;
   permissions?: string[];
 }

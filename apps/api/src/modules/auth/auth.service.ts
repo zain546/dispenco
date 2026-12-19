@@ -232,6 +232,7 @@ export class AuthService {
         storeId,
         storeName,
         role: roleName,
+        isPlatformAdmin: profile.isPlatformAdmin,
         permissions: userPermissions,
       },
     };

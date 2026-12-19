@@ -36,4 +36,5 @@ export const envValidationSchema = Joi.object({
       .required(),
     otherwise: Joi.string().default('http://localhost:3000'),
   }),
+  PLATFORM_ADMIN_EMAILS: Joi.string().allow('').optional(),
 });
