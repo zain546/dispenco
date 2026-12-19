@@ -28,6 +28,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import { useAdminTenants } from '@/features/admin/hooks/use-admin';
+import { useDebouncedValue } from '@/features/admin/hooks/use-debounced-value';
 import {
   formatAdminDate,
   SubscriptionStatusBadge,
@@ -56,6 +57,7 @@ function AdminTenantsContent() {
       : 'ALL';
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [status, setStatus] = useState<AdminTenantStatusFilter>(initialStatus);
   const [sortBy, setSortBy] = useState<'createdAt' | 'name' | 'expiresAt'>('createdAt');
   const [page, setPage] = useState(1);
@@ -69,7 +71,7 @@ function AdminTenantsContent() {
   const { data, isLoading, isError, refetch, isFetching } = useAdminTenants({
     page,
     limit: 20,
-    search: search.trim() || undefined,
+    search: debouncedSearch || undefined,
     status,
     sortBy,
     sortOrder: sortBy === 'name' || sortBy === 'expiresAt' ? 'asc' : 'desc',

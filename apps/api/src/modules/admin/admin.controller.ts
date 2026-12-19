@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
@@ -6,6 +16,7 @@ import { SkipSubscriptionCheck } from '../billing/decorators/skip-subscription-c
 import { PlatformAdminGuard } from './guards/platform-admin.guard';
 import { AdminService } from './admin.service';
 import {
+  AdminActionReasonDto,
   ExtendTrialDto,
   ListAuditLogsQueryDto,
   ListInvoicesQueryDto,
@@ -34,13 +45,13 @@ export class AdminController {
   }
 
   @Get('tenants/:tenantId')
-  getTenantDetail(@Param('tenantId') tenantId: string) {
+  getTenantDetail(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     return this.adminService.getTenantDetail(tenantId);
   }
 
   @Post('tenants/:tenantId/subscription/extend-trial')
   extendTrial(
-    @Param('tenantId') tenantId: string,
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() dto: ExtendTrialDto,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
@@ -49,7 +60,7 @@ export class AdminController {
 
   @Post('tenants/:tenantId/subscription/renew')
   renewSubscription(
-    @Param('tenantId') tenantId: string,
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() dto: RenewSubscriptionDto,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
@@ -58,7 +69,7 @@ export class AdminController {
 
   @Patch('tenants/:tenantId/subscription/status')
   updateSubscriptionStatus(
-    @Param('tenantId') tenantId: string,
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() dto: UpdateSubscriptionStatusDto,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
@@ -72,7 +83,7 @@ export class AdminController {
 
   @Patch('users/:userId/status')
   updateUserStatus(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: UpdateUserStatusDto,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
@@ -92,6 +103,33 @@ export class AdminController {
   @Get('system/health')
   getSystemHealth() {
     return this.adminService.getSystemHealth();
+  }
+
+  @Post('system/queues/:queueName/retry-failed')
+  retryFailedQueueJobs(
+    @Param('queueName') queueName: string,
+    @Body() dto: AdminActionReasonDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.adminService.retryFailedQueueJobs(queueName, dto.reason, actor);
+  }
+
+  @Post('system/queues/:queueName/clean-failed')
+  cleanFailedQueueJobs(
+    @Param('queueName') queueName: string,
+    @Body() dto: AdminActionReasonDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.adminService.cleanFailedQueueJobs(queueName, dto.reason, actor);
+  }
+
+  @Post('system/scans/:scanType')
+  triggerSystemScan(
+    @Param('scanType') scanType: 'low-stock' | 'expiry' | 'anomalies' | 'search-sync',
+    @Body() dto: AdminActionReasonDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.adminService.triggerSystemScan(scanType, dto.reason, actor);
   }
 
   @Get('audit-logs')

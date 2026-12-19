@@ -45,6 +45,7 @@ export interface ListUsersParams {
   search?: string;
   tenantId?: string;
   isActive?: boolean;
+  isPlatformAdmin?: boolean;
 }
 
 export interface UpdateUserStatusPayload {
@@ -142,6 +143,30 @@ export const adminApi = {
   async getSystemHealth(): Promise<AdminSystemHealthResponse> {
     const { data } = await apiClient.get('/admin/system/health');
     return data;
+  },
+
+  async retryFailedQueueJobs(queueName: string, reason: string) {
+    const { data } = await apiClient.post(
+      `/admin/system/queues/${encodeURIComponent(queueName)}/retry-failed`,
+      { reason },
+    );
+    return data as { success: boolean; queueName: string; retriedCount: number };
+  },
+
+  async cleanFailedQueueJobs(queueName: string, reason: string) {
+    const { data } = await apiClient.post(
+      `/admin/system/queues/${encodeURIComponent(queueName)}/clean-failed`,
+      { reason },
+    );
+    return data as { success: boolean; queueName: string; removedCount: number };
+  },
+
+  async triggerSystemScan(
+    scanType: 'low-stock' | 'expiry' | 'anomalies' | 'search-sync',
+    reason: string,
+  ) {
+    const { data } = await apiClient.post(`/admin/system/scans/${scanType}`, { reason });
+    return data as { success: boolean; scanType: string; details: Record<string, unknown> };
   },
 
   async listAuditLogs(

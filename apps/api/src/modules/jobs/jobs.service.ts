@@ -156,4 +156,37 @@ export class JobsService implements OnApplicationBootstrap {
       }),
     );
   }
+
+  private getQueueByName(queueName: string): Queue | null {
+    if (queueName === QUEUE_SCHEDULER) return this.schedulerQueue;
+    if (queueName === QUEUE_NOTIFICATIONS) return this.notificationsQueue;
+    return null;
+  }
+
+  async retryFailedJobs(queueName: string, limit = 100): Promise<number> {
+    const queue = this.getQueueByName(queueName);
+    if (!queue) {
+      throw new Error(`Unknown queue: ${queueName}`);
+    }
+    const failed = await queue.getFailed(0, limit - 1);
+    let retried = 0;
+    for (const job of failed) {
+      try {
+        await job.retry();
+        retried += 1;
+      } catch (err: any) {
+        this.logger.warn(`Could not retry job ${job.id} in ${queueName}: ${err?.message}`);
+      }
+    }
+    return retried;
+  }
+
+  async cleanFailedJobs(queueName: string, limit = 500): Promise<number> {
+    const queue = this.getQueueByName(queueName);
+    if (!queue) {
+      throw new Error(`Unknown queue: ${queueName}`);
+    }
+    const removed = await queue.clean(0, limit, 'failed');
+    return removed.length;
+  }
 }

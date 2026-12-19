@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { STARTER_PLAN } from '@dispenco/types';
 import {
   Dialog,
@@ -44,6 +44,13 @@ export function ExtendTrialDialog({
   const [days, setDays] = useState('14');
   const [reason, setReason] = useState('');
   const mutation = useExtendTrial();
+
+  useEffect(() => {
+    if (open) {
+      setDays('14');
+      setReason('');
+    }
+  }, [open, tenantId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +157,16 @@ export function RenewSubscriptionDialog({
   const [paymentRef, setPaymentRef] = useState('');
   const [reason, setReason] = useState('');
   const mutation = useRenewSubscription();
+
+  useEffect(() => {
+    if (open) {
+      setDays('30');
+      setRecordManualInvoice(true);
+      setAmountPkr(String(defaultPricePkr));
+      setPaymentRef('');
+      setReason('');
+    }
+  }, [open, tenantId, defaultPricePkr]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -316,6 +333,13 @@ export function UpdateSubscriptionStatusDialog({
   );
   const [reason, setReason] = useState('');
   const mutation = useUpdateSubscriptionStatus();
+
+  useEffect(() => {
+    if (open) {
+      setStatus(currentStatus === 'TRIALING' ? 'CANCELED' : currentStatus);
+      setReason('');
+    }
+  }, [open, tenantId, currentStatus]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

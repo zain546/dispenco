@@ -158,3 +158,53 @@ export function useUpdateUserStatus() {
     },
   });
 }
+
+export function useRetryFailedQueueJobs() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ queueName, reason }: { queueName: string; reason: string }) =>
+      adminApi.retryFailedQueueJobs(queueName, reason),
+    onSuccess: (data) => {
+      toast.success(`Retried ${data.retriedCount} failed job(s) in ${data.queueName}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to retry queue jobs'));
+    },
+  });
+}
+
+export function useCleanFailedQueueJobs() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ queueName, reason }: { queueName: string; reason: string }) =>
+      adminApi.cleanFailedQueueJobs(queueName, reason),
+    onSuccess: (data) => {
+      toast.success(`Cleared ${data.removedCount} failed job(s) in ${data.queueName}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to clear queue jobs'));
+    },
+  });
+}
+
+export function useTriggerSystemScan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      scanType,
+      reason,
+    }: {
+      scanType: 'low-stock' | 'expiry' | 'anomalies' | 'search-sync';
+      reason: string;
+    }) => adminApi.triggerSystemScan(scanType, reason),
+    onSuccess: (data) => {
+      toast.success(`Triggered ${data.scanType} successfully`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to trigger system task'));
+    },
+  });
+}

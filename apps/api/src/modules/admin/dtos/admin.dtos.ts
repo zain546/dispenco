@@ -125,6 +125,11 @@ export class ListUsersQueryDto extends PaginationQueryDto {
   @Transform(toOptionalBoolean)
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @Transform(toOptionalBoolean)
+  @IsBoolean()
+  isPlatformAdmin?: boolean;
 }
 
 export class UpdateUserStatusDto {
@@ -170,4 +175,11 @@ export class ListAuditLogsQueryDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(64)
   targetTenantId?: string;
+}
+
+export class AdminActionReasonDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
 }

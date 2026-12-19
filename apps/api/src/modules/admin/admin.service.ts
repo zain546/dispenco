@@ -806,6 +806,7 @@ export class AdminService {
     const where: Prisma.UserWhereInput = {
       ...(query.tenantId ? { tenantId: query.tenantId } : {}),
       ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
+      ...(query.isPlatformAdmin !== undefined ? { isPlatformAdmin: query.isPlatformAdmin } : {}),
       ...(search
         ? {
             OR: [
@@ -1136,5 +1137,91 @@ export class AdminService {
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
     };
+  }
+
+  async retryFailedQueueJobs(queueName: string, reason: string, actor: AuthenticatedUser) {
+    let retriedCount: number;
+    try {
+      retriedCount = await this.jobsService.retryFailedJobs(queueName);
+    } catch (err: any) {
+      throw new BadRequestException(err?.message || 'Unable to retry failed queue jobs');
+    }
+
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        actorEmail: actor.email,
+        action: 'SYSTEM_RETRY_FAILED_JOBS',
+        reason: reason.trim(),
+        metadata: { queueName, retriedCount },
+      },
+    });
+
+    return { success: true, queueName, retriedCount };
+  }
+
+  async cleanFailedQueueJobs(queueName: string, reason: string, actor: AuthenticatedUser) {
+    let removedCount: number;
+    try {
+      removedCount = await this.jobsService.cleanFailedJobs(queueName);
+    } catch (err: any) {
+      throw new BadRequestException(err?.message || 'Unable to clean failed queue jobs');
+    }
+
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        actorEmail: actor.email,
+        action: 'SYSTEM_CLEAN_FAILED_JOBS',
+        reason: reason.trim(),
+        metadata: { queueName, removedCount },
+      },
+    });
+
+    return { success: true, queueName, removedCount };
+  }
+
+  async triggerSystemScan(
+    scanType: 'low-stock' | 'expiry' | 'anomalies' | 'search-sync',
+    reason: string,
+    actor: AuthenticatedUser,
+  ) {
+    let details: Record<string, unknown>;
+    switch (scanType) {
+      case 'low-stock': {
+        const job = await this.jobsService.triggerLowStockScan();
+        details = { jobId: job.id };
+        break;
+      }
+      case 'expiry': {
+        const job = await this.jobsService.triggerExpiryScan();
+        details = { jobId: job.id };
+        break;
+      }
+      case 'anomalies': {
+        const job = await this.jobsService.triggerAnomalyScan();
+        details = { jobId: job.id };
+        break;
+      }
+      case 'search-sync': {
+        const result = await this.searchService.syncAllProducts();
+        details = { ...(result as Record<string, unknown>) };
+        break;
+      }
+      default:
+        throw new BadRequestException(`Unsupported scan type: ${scanType}`);
+    }
+
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        actorEmail: actor.email,
+        action: 'SYSTEM_TRIGGER_SCAN',
+        reason: reason.trim(),
+        metadata: { scanType, ...details },
+      },
+    });
+
+    return { success: true, scanType, details };
   }
 }

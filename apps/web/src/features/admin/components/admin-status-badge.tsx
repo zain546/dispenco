@@ -58,6 +58,9 @@ export function formatAuditAction(action: string): string {
     SUBSCRIPTION_UPDATE_STATUS: 'Updated Status',
     USER_TOGGLE_ACTIVE: 'Toggled User Active',
     USER_REVOKE_SESSIONS: 'Revoked Sessions',
+    SYSTEM_RETRY_FAILED_JOBS: 'Retried Failed Jobs',
+    SYSTEM_CLEAN_FAILED_JOBS: 'Cleared Failed Jobs',
+    SYSTEM_TRIGGER_SCAN: 'Triggered System Scan',
   };
   return map[action] || action;
 }

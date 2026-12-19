@@ -19,7 +19,10 @@ export type PlatformAuditAction =
   | 'SUBSCRIPTION_RENEW'
   | 'SUBSCRIPTION_UPDATE_STATUS'
   | 'USER_TOGGLE_ACTIVE'
-  | 'USER_REVOKE_SESSIONS';
+  | 'USER_REVOKE_SESSIONS'
+  | 'SYSTEM_RETRY_FAILED_JOBS'
+  | 'SYSTEM_CLEAN_FAILED_JOBS'
+  | 'SYSTEM_TRIGGER_SCAN';
 
 export interface AdminExpiringTenantItem {
   tenantId: string;

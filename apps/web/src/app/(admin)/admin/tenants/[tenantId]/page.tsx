@@ -8,18 +8,28 @@ import {
   Building2,
   CalendarClock,
   CreditCard,
+  KeyRound,
   Package,
   ShoppingCart,
   Store,
+  UserCheck,
   Users,
+  UserX,
 } from 'lucide-react';
-import { STARTER_PLAN } from '@dispenco/types';
+import { STARTER_PLAN, type PlatformAuditLogEntry } from '@dispenco/types';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   Table,
   TableBody,
@@ -32,6 +42,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { useAuth } from '@/context/auth-context';
 import { useAdminTenantDetail } from '@/features/admin/hooks/use-admin';
 import {
   formatAdminDate,
@@ -45,15 +56,22 @@ import {
   RenewSubscriptionDialog,
   UpdateSubscriptionStatusDialog,
 } from '@/features/admin/components/subscription-action-dialogs';
+import {
+  UserActionDialog,
+  type UserActionTarget,
+} from '@/features/admin/components/user-action-dialog';
 
 export default function AdminTenantDetailPage() {
   const params = useParams<{ tenantId: string }>();
   const tenantId = params?.tenantId ?? '';
+  const { user: currentUser } = useAuth();
   const { data, isLoading, isError, refetch, isFetching } = useAdminTenantDetail(tenantId);
 
   const [extendOpen, setExtendOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [userAction, setUserAction] = useState<UserActionTarget | null>(null);
+  const [selectedAudit, setSelectedAudit] = useState<PlatformAuditLogEntry | null>(null);
 
   if (isError) {
     return (
@@ -225,53 +243,124 @@ export default function AdminTenantDetailPage() {
 
             <TabsContent value="users">
               <Card className="rounded-2xl border-border/80 overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email & Phone</TableHead>
-                      <TableHead>Roles</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Created</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.users.map((u) => (
-                      <TableRow key={u.id}>
-                        <TableCell className="font-medium">
-                          {u.name}
-                          {u.isPlatformAdmin && (
-                            <Badge variant="secondary" className="ml-2 text-[10px]">
-                              Admin
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          <div>{u.email}</div>
-                          {u.phone && <div>{u.phone}</div>}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1">
-                            {u.roles.map((r) => (
-                              <Badge key={r} variant="outline" className="text-[10px]">
-                                {r}
-                              </Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge
-                            variant={u.isActive ? 'success' : 'destructive'}
-                            label={u.isActive ? 'Active' : 'Inactive'}
-                          />
-                        </TableCell>
-                        <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
-                          {formatAdminDate(u.createdAt)}
-                        </TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email & Phone</TableHead>
+                        <TableHead>Roles</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Created</TableHead>
+                        <TableHead className="text-right">Support Actions</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {data.users.map((u) => {
+                        const isSelf = currentUser?.id === u.id;
+                        return (
+                          <TableRow key={u.id}>
+                            <TableCell className="font-medium">
+                              {u.name}
+                              {u.isPlatformAdmin && (
+                                <Badge variant="secondary" className="ml-2 text-[10px]">
+                                  Admin
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              <div>{u.email}</div>
+                              {u.phone && <div>{u.phone}</div>}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-1">
+                                {u.roles.map((r) => (
+                                  <Badge key={r} variant="outline" className="text-[10px]">
+                                    {r}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <StatusBadge
+                                variant={u.isActive ? 'success' : 'destructive'}
+                                label={u.isActive ? 'Active' : 'Inactive'}
+                              />
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground tabular-nums">
+                              {formatAdminDate(u.createdAt)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs gap-1"
+                                  onClick={() =>
+                                    setUserAction({
+                                      user: {
+                                        id: u.id,
+                                        name: u.name,
+                                        email: u.email,
+                                        tenantName: data.name,
+                                      },
+                                      mode: 'revoke',
+                                    })
+                                  }
+                                >
+                                  <KeyRound className="size-3" />
+                                  Revoke
+                                </Button>
+                                {u.isActive ? (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={isSelf}
+                                    className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
+                                    onClick={() =>
+                                      setUserAction({
+                                        user: {
+                                          id: u.id,
+                                          name: u.name,
+                                          email: u.email,
+                                          tenantName: data.name,
+                                        },
+                                        mode: 'deactivate',
+                                      })
+                                    }
+                                  >
+                                    <UserX className="size-3" />
+                                    Deactivate
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 text-xs text-success hover:text-success hover:bg-success/10 gap-1"
+                                    onClick={() =>
+                                      setUserAction({
+                                        user: {
+                                          id: u.id,
+                                          name: u.name,
+                                          email: u.email,
+                                          tenantName: data.name,
+                                        },
+                                        mode: 'activate',
+                                      })
+                                    }
+                                  >
+                                    <UserCheck className="size-3" />
+                                    Activate
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
               </Card>
             </TabsContent>
 
@@ -384,7 +473,8 @@ export default function AdminTenantDetailPage() {
                         <TableHead>Action</TableHead>
                         <TableHead>Actor</TableHead>
                         <TableHead>Reason</TableHead>
-                        <TableHead className="text-right">Timestamp</TableHead>
+                        <TableHead>Timestamp</TableHead>
+                        <TableHead className="text-right">Details</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -397,8 +487,18 @@ export default function AdminTenantDetailPage() {
                             {log.actorEmail}
                           </TableCell>
                           <TableCell className="text-xs max-w-md">{log.reason}</TableCell>
-                          <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
+                          <TableCell className="text-xs text-muted-foreground tabular-nums">
                             {formatAdminDateTime(log.createdAt)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-xs"
+                              onClick={() => setSelectedAudit(log)}
+                            >
+                              Metadata
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -431,6 +531,30 @@ export default function AdminTenantDetailPage() {
               currentStatus={data.subscription.effectiveStatus}
             />
           )}
+          <UserActionDialog target={userAction} onClose={() => setUserAction(null)} />
+
+          <Dialog
+            open={Boolean(selectedAudit)}
+            onOpenChange={(open) => !open && setSelectedAudit(null)}
+          >
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle className="text-sm">
+                  {selectedAudit ? formatAuditAction(selectedAudit.action) : 'Audit Entry'}
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  {selectedAudit?.actorEmail} • {formatAdminDateTime(selectedAudit?.createdAt)}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="text-xs">
+                <span className="font-medium text-foreground">Reason:</span>{' '}
+                {selectedAudit?.reason}
+              </div>
+              <pre className="max-h-80 overflow-auto rounded-xl bg-muted/60 border border-border/70 p-3 text-[11px] font-mono">
+                {JSON.stringify(selectedAudit?.metadata ?? {}, null, 2)}
+              </pre>
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </div>

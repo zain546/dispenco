@@ -240,3 +240,59 @@ test('web auth-policy blocks regular tenant Owners from /admin and allows platfo
   assert.equal(canAccessPage('/admin/system', { role: 'Owner', isPlatformAdmin: true }), true);
   assert.equal(canAccessPage('/dashboard', { role: 'Owner', isPlatformAdmin: false }), true);
 });
+
+test('AdminService system maintenance actions trigger jobs/search-sync and record audit logs', async () => {
+  const auditLogs = [];
+  let syncCalled = false;
+
+  const prisma = {
+    platformAuditLog: {
+      create: async ({ data }) => {
+        auditLogs.push(data);
+        return data;
+      },
+    },
+  };
+
+  const jobsService = {
+    retryFailedJobs: async (q) => {
+      if (q !== 'scheduler') throw new Error(`Unknown queue: ${q}`);
+      return 2;
+    },
+    cleanFailedJobs: async (q) => {
+      if (q !== 'scheduler') throw new Error(`Unknown queue: ${q}`);
+      return 2;
+    },
+    triggerLowStockScan: async () => ({ id: 'job-ls-1' }),
+    triggerExpiryScan: async () => ({ id: 'job-ex-1' }),
+    triggerAnomalyScan: async () => ({ id: 'job-an-1' }),
+  };
+
+  const searchService = {
+    syncAllProducts: async () => {
+      syncCalled = true;
+      return { success: true, count: 42 };
+    },
+  };
+
+  const service = new AdminService(prisma, {}, {}, {}, jobsService, searchService);
+  const actor = { userId: 'founder-1', email: 'founder@dispenco.com' };
+
+  const retryRes = await service.retryFailedQueueJobs('scheduler', 'Retry after Redis restart', actor);
+  assert.equal(retryRes.retriedCount, 2);
+  assert.equal(auditLogs[0].action, 'SYSTEM_RETRY_FAILED_JOBS');
+
+  const cleanRes = await service.cleanFailedQueueJobs('scheduler', 'Clear stale failed jobs', actor);
+  assert.equal(cleanRes.removedCount, 2);
+  assert.equal(auditLogs[1].action, 'SYSTEM_CLEAN_FAILED_JOBS');
+
+  const scanRes = await service.triggerSystemScan('search-sync', 'Full Meilisearch sync', actor);
+  assert.equal(syncCalled, true);
+  assert.equal(scanRes.details.count, 42);
+  assert.equal(auditLogs[2].action, 'SYSTEM_TRIGGER_SCAN');
+
+  await assert.rejects(
+    () => service.retryFailedQueueJobs('unknown-queue', 'Invalid queue test', actor),
+    BadRequestException,
+  );
+});

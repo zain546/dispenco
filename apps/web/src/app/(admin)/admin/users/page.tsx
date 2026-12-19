@@ -1,16 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, KeyRound, Search, UserCheck, UserX, Users } from 'lucide-react';
-import type { AdminUserSummary } from '@dispenco/types';
+import { useSearchParams } from 'next/navigation';
+import { ChevronLeft, ChevronRight, KeyRound, Search, UserCheck, UserX, Users, X } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -18,14 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   Table,
   TableBody,
@@ -39,46 +29,34 @@ import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import { useAuth } from '@/context/auth-context';
-import { useAdminUsers, useUpdateUserStatus } from '@/features/admin/hooks/use-admin';
+import { useAdminUsers } from '@/features/admin/hooks/use-admin';
+import { useDebouncedValue } from '@/features/admin/hooks/use-debounced-value';
 import { formatAdminDate } from '@/features/admin/components/admin-status-badge';
+import {
+  UserActionDialog,
+  type UserActionTarget,
+} from '@/features/admin/components/user-action-dialog';
 
-type UserActionModalState = {
-  user: AdminUserSummary;
-  mode: 'deactivate' | 'activate' | 'revoke';
-} | null;
-
-export default function AdminUsersPage() {
+function AdminUsersContent() {
   const { user: currentUser } = useAuth();
+  const searchParams = useSearchParams();
+  const [tenantIdFilter, setTenantIdFilter] = useState<string | undefined>(
+    searchParams.get('tenantId') || undefined,
+  );
   const [search, setSearch] = useState('');
-  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const [roleFilter, setRoleFilter] = useState<'all' | 'active' | 'inactive' | 'admins'>('all');
   const [page, setPage] = useState(1);
-  const [modal, setModal] = useState<UserActionModalState>(null);
-  const [reason, setReason] = useState('');
+  const [actionTarget, setActionTarget] = useState<UserActionTarget | null>(null);
 
   const { data, isLoading, isError, refetch, isFetching } = useAdminUsers({
     page,
     limit: 20,
-    search: search.trim() || undefined,
-    isActive: activeFilter === 'all' ? undefined : activeFilter === 'active',
+    search: debouncedSearch || undefined,
+    tenantId: tenantIdFilter,
+    isActive: roleFilter === 'active' ? true : roleFilter === 'inactive' ? false : undefined,
+    isPlatformAdmin: roleFilter === 'admins' ? true : undefined,
   });
-
-  const updateMutation = useUpdateUserStatus();
-
-  const handleActionSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!modal || reason.trim().length < 3) return;
-
-    const payload =
-      modal.mode === 'deactivate'
-        ? { isActive: false, revokeSessions: true, reason: reason.trim() }
-        : modal.mode === 'activate'
-          ? { isActive: true, reason: reason.trim() }
-          : { revokeSessions: true, reason: reason.trim() };
-
-    await updateMutation.mutateAsync({ userId: modal.user.id, payload });
-    setReason('');
-    setModal(null);
-  };
 
   return (
     <div className="space-y-6">
@@ -86,6 +64,24 @@ export default function AdminUsersPage() {
         title="Platform Users"
         description="Search users across all pharmacies, suspend accounts, or revoke active login sessions."
         icon={Users}
+        badge={
+          tenantIdFilter ? (
+            <Badge variant="secondary" className="gap-1 text-xs">
+              <span>Tenant filtered</span>
+              <button
+                type="button"
+                aria-label="Clear tenant filter"
+                onClick={() => {
+                  setTenantIdFilter(undefined);
+                  setPage(1);
+                }}
+                className="ml-0.5 hover:text-foreground"
+              >
+                <X className="size-3" />
+              </button>
+            </Badge>
+          ) : undefined
+        }
       />
 
       <Card className="rounded-2xl border-border/80">
@@ -104,19 +100,20 @@ export default function AdminUsersPage() {
           </div>
 
           <Select
-            value={activeFilter}
+            value={roleFilter}
             onValueChange={(val) => {
-              setActiveFilter(val as 'all' | 'active' | 'inactive');
+              setRoleFilter(val as 'all' | 'active' | 'inactive' | 'admins');
               setPage(1);
             }}
           >
-            <SelectTrigger className="w-full sm:w-40 h-9 text-xs">
+            <SelectTrigger className="w-full sm:w-44 h-9 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Users</SelectItem>
               <SelectItem value="active">Active Only</SelectItem>
               <SelectItem value="inactive">Inactive Only</SelectItem>
+              <SelectItem value="admins">Platform Admins</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
@@ -200,10 +197,7 @@ export default function AdminUsersPage() {
                               size="sm"
                               variant="outline"
                               className="h-7 text-xs gap-1"
-                              onClick={() => {
-                                setReason('');
-                                setModal({ user: u, mode: 'revoke' });
-                              }}
+                              onClick={() => setActionTarget({ user: u, mode: 'revoke' })}
                             >
                               <KeyRound className="size-3" />
                               Revoke Sessions
@@ -214,10 +208,7 @@ export default function AdminUsersPage() {
                                 variant="ghost"
                                 disabled={isSelf}
                                 className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
-                                onClick={() => {
-                                  setReason('');
-                                  setModal({ user: u, mode: 'deactivate' });
-                                }}
+                                onClick={() => setActionTarget({ user: u, mode: 'deactivate' })}
                               >
                                 <UserX className="size-3" />
                                 Deactivate
@@ -227,10 +218,7 @@ export default function AdminUsersPage() {
                                 size="sm"
                                 variant="ghost"
                                 className="h-7 text-xs text-success hover:text-success hover:bg-success/10 gap-1"
-                                onClick={() => {
-                                  setReason('');
-                                  setModal({ user: u, mode: 'activate' });
-                                }}
+                                onClick={() => setActionTarget({ user: u, mode: 'activate' })}
                               >
                                 <UserCheck className="size-3" />
                                 Activate
@@ -276,55 +264,15 @@ export default function AdminUsersPage() {
         )}
       </Card>
 
-      <Dialog open={Boolean(modal)} onOpenChange={(open) => !open && setModal(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {modal?.mode === 'deactivate'
-                ? 'Deactivate User Account'
-                : modal?.mode === 'activate'
-                  ? 'Reactivate User Account'
-                  : 'Revoke Active Sessions'}
-            </DialogTitle>
-            <DialogDescription>
-              {modal && (
-                <>
-                  Target: <span className="font-medium text-foreground">{modal.user.name}</span> (
-                  {modal.user.email}) in {modal.user.tenantName}.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleActionSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="user-action-reason">Audit Reason (required)</Label>
-              <Textarea
-                id="user-action-reason"
-                placeholder="e.g. Owner reported compromised password via support"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                rows={3}
-                required
-                minLength={3}
-              />
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setModal(null)}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant={modal?.mode === 'deactivate' ? 'destructive' : 'default'}
-                disabled={updateMutation.isPending || reason.trim().length < 3}
-              >
-                {updateMutation.isPending ? 'Saving...' : 'Confirm'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <UserActionDialog target={actionTarget} onClose={() => setActionTarget(null)} />
     </div>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <Suspense fallback={<TableSkeleton rows={6} columns={6} />}>
+      <AdminUsersContent />
+    </Suspense>
   );
 }

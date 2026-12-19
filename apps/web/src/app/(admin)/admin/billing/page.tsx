@@ -38,6 +38,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import { useAdminInvoices, useAdminWebhooks } from '@/features/admin/hooks/use-admin';
+import { useDebouncedValue } from '@/features/admin/hooks/use-debounced-value';
 import {
   formatAdminDate,
   formatAdminDateTime,
@@ -46,6 +47,7 @@ import {
 
 export default function AdminBillingPage() {
   const [invSearch, setInvSearch] = useState('');
+  const debouncedInvSearch = useDebouncedValue(invSearch.trim(), 300);
   const [invStatus, setInvStatus] = useState<string>('ALL');
   const [invPage, setInvPage] = useState(1);
 
@@ -56,7 +58,7 @@ export default function AdminBillingPage() {
   const invoicesQuery = useAdminInvoices({
     page: invPage,
     limit: 20,
-    search: invSearch.trim() || undefined,
+    search: debouncedInvSearch || undefined,
     status:
       invStatus === 'ALL'
         ? undefined
