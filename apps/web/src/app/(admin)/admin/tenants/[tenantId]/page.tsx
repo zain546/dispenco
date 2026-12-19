@@ -160,7 +160,23 @@ export default function AdminTenantDetailPage() {
             />
             <StatCard
               label="Stores & Team"
-              value={`${data.usage.stores} / ${data.usage.users}`}
+              value={
+                <span className="inline-flex items-baseline gap-2.5 flex-wrap">
+                  <span>
+                    {data.usage.stores.toLocaleString()}{' '}
+                    <span className="text-xs font-normal tracking-normal text-muted-foreground">
+                      {data.usage.stores === 1 ? 'store' : 'stores'}
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground/40 text-lg font-normal">·</span>
+                  <span>
+                    {data.usage.users.toLocaleString()}{' '}
+                    <span className="text-xs font-normal tracking-normal text-muted-foreground">
+                      {data.usage.users === 1 ? 'user' : 'users'}
+                    </span>
+                  </span>
+                </span>
+              }
               caption={`Last sale: ${formatAdminDate(data.usage.lastSaleAt)}`}
               icon={Store}
             />

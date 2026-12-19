@@ -125,8 +125,28 @@ export default function AdminOverviewPage() {
           isLoading={isLoading}
         />
         <StatCard
-          label="Stores & Users"
-          value={data ? `${data.counts.activeStores} / ${data.counts.activeUsers}` : '—'}
+          label="Active Stores & Users"
+          value={
+            data ? (
+              <span className="inline-flex items-baseline gap-2.5 flex-wrap">
+                <span>
+                  {data.counts.activeStores.toLocaleString()}{' '}
+                  <span className="text-xs font-normal tracking-normal text-muted-foreground">
+                    {data.counts.activeStores === 1 ? 'store' : 'stores'}
+                  </span>
+                </span>
+                <span className="text-muted-foreground/40 text-lg font-normal">·</span>
+                <span>
+                  {data.counts.activeUsers.toLocaleString()}{' '}
+                  <span className="text-xs font-normal tracking-normal text-muted-foreground">
+                    {data.counts.activeUsers === 1 ? 'user' : 'users'}
+                  </span>
+                </span>
+              </span>
+            ) : (
+              '—'
+            )
+          }
           caption={
             data
               ? `${data.counts.stores} total stores • ${data.counts.users} total users`
