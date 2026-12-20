@@ -30,3 +30,8 @@ export function getLocaleForCurrency(code?: string | null): string {
   const normalized = normalizeCurrencyCode(code);
   return CURRENCY_LOCALE_MAP.get(normalized) ?? 'en-US';
 }
+
+export function getCurrencyLabel(code?: string | null): string {
+  const normalized = normalizeCurrencyCode(code);
+  return SUPPORTED_CURRENCIES.find((c) => c.code === normalized)?.label ?? normalized;
+}

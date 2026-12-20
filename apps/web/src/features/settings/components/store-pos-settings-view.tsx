@@ -38,7 +38,12 @@ import { CreateStoreModal } from '@/components/create-store-modal';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useStore } from '@/context/store-context';
 import { useAuth } from '@/context/auth-context';
-import { DEFAULT_STORE_CURRENCY, SUPPORTED_CURRENCIES } from '@/lib/currency';
+import {
+  DEFAULT_STORE_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  getCurrencyLabel,
+  normalizeCurrencyCode,
+} from '@/lib/currency';
 import type { StoreData } from '@/lib/stores-api';
 import {
   DEFAULT_POS_PREFERENCES,
@@ -65,12 +70,16 @@ export function StorePosSettingsView() {
   }, [selectedStoreId, stores, activeStore]);
 
   // Store form fields
-  const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
-  const [currency, setCurrency] = useState<string>(DEFAULT_STORE_CURRENCY);
-  const [taxRate, setTaxRate] = useState('0');
-  const [expiryAlertDays, setExpiryAlertDays] = useState('90');
-  const [receiptFooter, setReceiptFooter] = useState('');
+  const [name, setName] = useState(() => selectedStore?.name ?? '');
+  const [address, setAddress] = useState(() => selectedStore?.address ?? '');
+  const [currency, setCurrency] = useState<string>(() =>
+    normalizeCurrencyCode(selectedStore?.currency),
+  );
+  const [taxRate, setTaxRate] = useState(() => String(Number(selectedStore?.taxRate ?? 0)));
+  const [expiryAlertDays, setExpiryAlertDays] = useState(() =>
+    String(selectedStore?.expiryAlertDays ?? 90),
+  );
+  const [receiptFooter, setReceiptFooter] = useState(() => selectedStore?.receiptFooter ?? '');
 
   // Per-counter POS / Thermal printer preferences
   const [posPrefs, setPosPrefs] = useState<PosPreferences>(DEFAULT_POS_PREFERENCES);
@@ -86,7 +95,7 @@ export function StorePosSettingsView() {
     if (!selectedStore) return;
     setName(selectedStore.name ?? '');
     setAddress(selectedStore.address ?? '');
-    setCurrency(selectedStore.currency ?? DEFAULT_STORE_CURRENCY);
+    setCurrency(normalizeCurrencyCode(selectedStore.currency));
     setTaxRate(String(Number(selectedStore.taxRate ?? 0)));
     setExpiryAlertDays(String(selectedStore.expiryAlertDays ?? 90));
     setReceiptFooter(selectedStore.receiptFooter ?? '');
@@ -233,9 +242,14 @@ export function StorePosSettingsView() {
                 <Label htmlFor="store-currency" className="text-xs">
                   Currency
                 </Label>
-                <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger id="store-currency" className="h-9 text-xs">
-                    <SelectValue />
+                <Select
+                  value={currency}
+                  onValueChange={(val) => setCurrency(normalizeCurrencyCode(val))}
+                >
+                  <SelectTrigger id="store-currency" className="w-full h-9 text-xs">
+                    <SelectValue placeholder="Select currency">
+                      {getCurrencyLabel(currency)}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {SUPPORTED_CURRENCIES.map((c) => (
@@ -388,8 +402,12 @@ export function StorePosSettingsView() {
                   handlePrefChange({ paperWidth: val as PosPreferences['paperWidth'] })
                 }
               >
-                <SelectTrigger id="thermal-paper-width" className="h-9 text-xs">
-                  <SelectValue />
+                <SelectTrigger id="thermal-paper-width" className="w-full h-9 text-xs">
+                  <SelectValue>
+                    {posPrefs.paperWidth === '58mm'
+                      ? '58mm Compact Thermal Roll'
+                      : '80mm Standard POS Roll (Recommended)'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="80mm">80mm Standard POS Roll (Recommended)</SelectItem>
@@ -410,8 +428,12 @@ export function StorePosSettingsView() {
                   })
                 }
               >
-                <SelectTrigger id="default-print-format" className="h-9 text-xs">
-                  <SelectValue />
+                <SelectTrigger id="default-print-format" className="w-full h-9 text-xs">
+                  <SelectValue>
+                    {posPrefs.defaultPrintFormat === 'a4'
+                      ? 'A4 Tax Invoice PDF'
+                      : 'Thermal Slip (58mm / 80mm)'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="thermal">Thermal Slip (58mm / 80mm)</SelectItem>
