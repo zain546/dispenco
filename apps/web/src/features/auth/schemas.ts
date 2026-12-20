@@ -26,6 +26,7 @@ export type SignupFormValues = SignupFormData;
 export const onboardingSchema = z.object({
   storeName: z.string().min(2, 'Pharmacy / Store name must be at least 2 characters'),
   address: z.string().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/, 'Please select a store currency'),
 });
 
 export type OnboardingFormData = z.infer<typeof onboardingSchema>;

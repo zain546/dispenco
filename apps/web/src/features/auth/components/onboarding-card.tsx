@@ -1,18 +1,35 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { Store, MapPin, Rocket, Loader2, AlertCircle } from 'lucide-react';
+import { Store, MapPin, Coins, Rocket, Loader2, AlertCircle } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAuth } from '@/context/auth-context';
+import { useStore } from '@/context/store-context';
 import { onboardingSchema, type OnboardingFormData } from '../schemas';
 import { storesApi } from '@/lib/stores-api';
+import {
+  DEFAULT_STORE_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  detectDefaultCurrency,
+  getAddressPlaceholderForCurrency,
+  getCurrencyLabel,
+  normalizeCurrencyCode,
+} from '@/lib/currency';
+import { setActiveCurrency } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
 import { AuthHeader } from './auth-header';
 import { AuthFooter } from './auth-footer';
@@ -20,30 +37,48 @@ import { AuthFooter } from './auth-footer';
 export function OnboardingCard() {
   const router = useRouter();
   const { user, login } = useAuth();
+  const { refreshStores } = useStore();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    watch,
+    setValue,
+    formState: { errors, dirtyFields },
   } = useForm<OnboardingFormData>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
       storeName: '',
       address: '',
+      currency: DEFAULT_STORE_CURRENCY,
     },
   });
+
+  useEffect(() => {
+    if (dirtyFields.currency) return;
+    const detected = detectDefaultCurrency();
+    if (detected !== DEFAULT_STORE_CURRENCY) {
+      setValue('currency', detected, { shouldDirty: false });
+    }
+  }, [dirtyFields.currency, setValue]);
+
+  const selectedCurrency = normalizeCurrencyCode(watch('currency'));
 
   const onSubmit = handleSubmit(async (values) => {
     setIsLoading(true);
     setError(null);
 
     try {
+      const normalizedCurrency = normalizeCurrencyCode(values.currency);
       const res = await storesApi.createStore({
         name: values.storeName,
         address: values.address || undefined,
+        currency: normalizedCurrency,
       });
+
+      setActiveCurrency(res.data.currency || normalizedCurrency);
 
       if (user) {
         login(
@@ -55,6 +90,7 @@ export function OnboardingCard() {
         );
       }
 
+      await refreshStores();
       router.push('/dashboard');
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Failed to create pharmacy store'));
@@ -114,13 +150,45 @@ export function OnboardingCard() {
                 <Input
                   id="address"
                   type="text"
-                  placeholder="e.g. Blue Area, Islamabad"
+                  placeholder={getAddressPlaceholderForCurrency(selectedCurrency)}
                   className="pl-9"
                   {...register('address')}
                 />
               </div>
               {errors.address && (
                 <p className="text-xs text-destructive mt-1">{errors.address.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="currency">Store Currency *</Label>
+              <Select
+                value={selectedCurrency}
+                onValueChange={(val) =>
+                  setValue('currency', normalizeCurrencyCode(val), { shouldDirty: true })
+                }
+              >
+                <SelectTrigger id="currency" className="w-full h-10 text-sm">
+                  <div className="flex items-center gap-2 truncate">
+                    <Coins className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
+                    <SelectValue placeholder="Select currency">
+                      {getCurrencyLabel(selectedCurrency)}
+                    </SelectValue>
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  {SUPPORTED_CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Used across POS, receipts, inventory, and reports. You can change this anytime in Settings.
+              </p>
+              {errors.currency && (
+                <p className="text-xs text-destructive mt-1">{errors.currency.message}</p>
               )}
             </div>
 
