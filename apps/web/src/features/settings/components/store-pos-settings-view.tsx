@@ -87,19 +87,42 @@ export function StorePosSettingsView() {
     setPosPrefs(getPosPreferences());
   }, []);
 
+  const syncFormFromStore = React.useCallback((store: StoreData) => {
+    setName(store.name ?? '');
+    setAddress(store.address ?? '');
+    setCurrency(normalizeCurrencyCode(store.currency));
+    setTaxRate(String(Number(store.taxRate ?? 0)));
+    setExpiryAlertDays(String(store.expiryAlertDays ?? 90));
+    setReceiptFooter(store.receiptFooter ?? '');
+  }, []);
+
   useEffect(() => {
     if (!selectedStore) return;
-    setName(selectedStore.name ?? '');
-    setAddress(selectedStore.address ?? '');
-    setCurrency(normalizeCurrencyCode(selectedStore.currency));
-    setTaxRate(String(Number(selectedStore.taxRate ?? 0)));
-    setExpiryAlertDays(String(selectedStore.expiryAlertDays ?? 90));
-    setReceiptFooter(selectedStore.receiptFooter ?? '');
-  }, [selectedStore]);
+    syncFormFromStore(selectedStore);
+  }, [selectedStore, syncFormFromStore]);
+
+  const isStoreDirty = useMemo(() => {
+    if (!selectedStore) return false;
+    return (
+      name.trim() !== (selectedStore.name ?? '').trim() ||
+      address.trim() !== (selectedStore.address ?? '').trim() ||
+      normalizeCurrencyCode(currency) !== normalizeCurrencyCode(selectedStore.currency) ||
+      taxRate.trim() === '' ||
+      Number(taxRate) !== Number(selectedStore.taxRate ?? 0) ||
+      expiryAlertDays.trim() === '' ||
+      Number(expiryAlertDays) !== Number(selectedStore.expiryAlertDays ?? 90) ||
+      receiptFooter.trim() !== (selectedStore.receiptFooter ?? '').trim()
+    );
+  }, [selectedStore, name, address, currency, taxRate, expiryAlertDays, receiptFooter]);
+
+  const handleResetStoreForm = () => {
+    if (!selectedStore) return;
+    syncFormFromStore(selectedStore);
+  };
 
   const handleSaveStore = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedStore || name.trim().length < 2) return;
+    if (!selectedStore || !isStoreDirty || name.trim().length < 2) return;
     const parsedTax = Number(taxRate);
     const parsedExpiry = Number(expiryAlertDays);
     if (Number.isNaN(parsedTax) || parsedTax < 0 || parsedTax > 100) {
@@ -334,16 +357,35 @@ export function StorePosSettingsView() {
             </div>
           </CardContent>
 
-          <CardFooter className="border-t border-border/60 pt-4 flex justify-end">
-            <Button
-              type="submit"
-              size="sm"
-              className="h-8.5 text-xs gap-1.5"
-              disabled={!selectedStore || name.trim().length < 2 || updateStore.isPending}
-            >
-              <Check className="size-3.5" />
-              {updateStore.isPending ? 'Saving...' : 'Save Branch Settings'}
-            </Button>
+          <CardFooter className="border-t border-border/60 pt-4 flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">
+              {isStoreDirty ? 'You have unsaved branch changes.' : 'All changes saved.'}
+            </span>
+            <div className="flex items-center gap-2">
+              {isStoreDirty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8.5 text-xs"
+                  disabled={updateStore.isPending}
+                  onClick={handleResetStoreForm}
+                >
+                  Discard
+                </Button>
+              )}
+              <Button
+                type="submit"
+                size="sm"
+                className="h-8.5 text-xs gap-1.5"
+                disabled={
+                  !selectedStore || !isStoreDirty || name.trim().length < 2 || updateStore.isPending
+                }
+              >
+                <Check className="size-3.5" />
+                {updateStore.isPending ? 'Saving...' : 'Save Branch Settings'}
+              </Button>
+            </div>
           </CardFooter>
         </form>
       </Card>
