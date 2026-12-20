@@ -10,6 +10,7 @@ export interface SupportedCurrency {
   label: string;
   locale: string;
   region: CurrencyRegion;
+  keywords: readonly string[];
 }
 
 export const DEFAULT_STORE_CURRENCY = 'PKR';
@@ -24,39 +25,39 @@ export const CURRENCY_REGIONS: readonly CurrencyRegion[] = [
 
 export const SUPPORTED_CURRENCIES: readonly SupportedCurrency[] = [
   // South Asia (core retail chemist & loose-unit dispensing workflow)
-  { code: 'PKR', label: 'PKR — Pakistani Rupee', locale: 'en-PK', region: 'South Asia' },
-  { code: 'INR', label: 'INR — Indian Rupee', locale: 'en-IN', region: 'South Asia' },
-  { code: 'BDT', label: 'BDT — Bangladeshi Taka', locale: 'en-BD', region: 'South Asia' },
-  { code: 'LKR', label: 'LKR — Sri Lankan Rupee', locale: 'en-LK', region: 'South Asia' },
-  { code: 'NPR', label: 'NPR — Nepalese Rupee', locale: 'en-NP', region: 'South Asia' },
+  { code: 'PKR', label: 'PKR — Pakistani Rupee', locale: 'en-PK', region: 'South Asia', keywords: ['Pakistan', 'Rupee', 'Rs'] },
+  { code: 'INR', label: 'INR — Indian Rupee', locale: 'en-IN', region: 'South Asia', keywords: ['India', 'Rupee', 'Bharat', 'Rs'] },
+  { code: 'BDT', label: 'BDT — Bangladeshi Taka', locale: 'en-BD', region: 'South Asia', keywords: ['Bangladesh', 'Taka', 'Dhaka'] },
+  { code: 'LKR', label: 'LKR — Sri Lankan Rupee', locale: 'en-LK', region: 'South Asia', keywords: ['Sri Lanka', 'Rupee', 'Colombo'] },
+  { code: 'NPR', label: 'NPR — Nepalese Rupee', locale: 'en-NP', region: 'South Asia', keywords: ['Nepal', 'Rupee', 'Kathmandu'] },
 
   // Middle East / GCC
-  { code: 'AED', label: 'AED — UAE Dirham', locale: 'en-AE', region: 'Middle East' },
-  { code: 'SAR', label: 'SAR — Saudi Riyal', locale: 'en-SA', region: 'Middle East' },
-  { code: 'QAR', label: 'QAR — Qatari Riyal', locale: 'en-QA', region: 'Middle East' },
-  { code: 'KWD', label: 'KWD — Kuwaiti Dinar', locale: 'en-KW', region: 'Middle East' },
-  { code: 'OMR', label: 'OMR — Omani Rial', locale: 'en-OM', region: 'Middle East' },
-  { code: 'BHD', label: 'BHD — Bahraini Dinar', locale: 'en-BH', region: 'Middle East' },
+  { code: 'AED', label: 'AED — UAE Dirham', locale: 'en-AE', region: 'Middle East', keywords: ['UAE', 'United Arab Emirates', 'Dubai', 'Abu Dhabi', 'Dirham'] },
+  { code: 'SAR', label: 'SAR — Saudi Riyal', locale: 'en-SA', region: 'Middle East', keywords: ['Saudi Arabia', 'KSA', 'Riyadh', 'Jeddah', 'Riyal'] },
+  { code: 'QAR', label: 'QAR — Qatari Riyal', locale: 'en-QA', region: 'Middle East', keywords: ['Qatar', 'Doha', 'Riyal'] },
+  { code: 'KWD', label: 'KWD — Kuwaiti Dinar', locale: 'en-KW', region: 'Middle East', keywords: ['Kuwait', 'Dinar'] },
+  { code: 'OMR', label: 'OMR — Omani Rial', locale: 'en-OM', region: 'Middle East', keywords: ['Oman', 'Muscat', 'Rial'] },
+  { code: 'BHD', label: 'BHD — Bahraini Dinar', locale: 'en-BH', region: 'Middle East', keywords: ['Bahrain', 'Manama', 'Dinar'] },
 
   // Africa (high-growth offline-resilient retail pharmacies & clinics)
-  { code: 'KES', label: 'KES — Kenyan Shilling', locale: 'en-KE', region: 'Africa' },
-  { code: 'NGN', label: 'NGN — Nigerian Naira', locale: 'en-NG', region: 'Africa' },
-  { code: 'GHS', label: 'GHS — Ghanaian Cedi', locale: 'en-GH', region: 'Africa' },
-  { code: 'ZAR', label: 'ZAR — South African Rand', locale: 'en-ZA', region: 'Africa' },
-  { code: 'EGP', label: 'EGP — Egyptian Pound', locale: 'en-EG', region: 'Africa' },
+  { code: 'KES', label: 'KES — Kenyan Shilling', locale: 'en-KE', region: 'Africa', keywords: ['Kenya', 'Nairobi', 'Shilling'] },
+  { code: 'NGN', label: 'NGN — Nigerian Naira', locale: 'en-NG', region: 'Africa', keywords: ['Nigeria', 'Lagos', 'Naira'] },
+  { code: 'GHS', label: 'GHS — Ghanaian Cedi', locale: 'en-GH', region: 'Africa', keywords: ['Ghana', 'Accra', 'Cedi'] },
+  { code: 'ZAR', label: 'ZAR — South African Rand', locale: 'en-ZA', region: 'Africa', keywords: ['South Africa', 'Rand', 'Johannesburg'] },
+  { code: 'EGP', label: 'EGP — Egyptian Pound', locale: 'en-EG', region: 'Africa', keywords: ['Egypt', 'Cairo', 'Pound'] },
 
   // Southeast Asia
-  { code: 'PHP', label: 'PHP — Philippine Peso', locale: 'en-PH', region: 'Southeast Asia' },
-  { code: 'MYR', label: 'MYR — Malaysian Ringgit', locale: 'en-MY', region: 'Southeast Asia' },
-  { code: 'IDR', label: 'IDR — Indonesian Rupiah', locale: 'id-ID', region: 'Southeast Asia' },
-  { code: 'SGD', label: 'SGD — Singapore Dollar', locale: 'en-SG', region: 'Southeast Asia' },
+  { code: 'PHP', label: 'PHP — Philippine Peso', locale: 'en-PH', region: 'Southeast Asia', keywords: ['Philippines', 'Manila', 'Peso'] },
+  { code: 'MYR', label: 'MYR — Malaysian Ringgit', locale: 'en-MY', region: 'Southeast Asia', keywords: ['Malaysia', 'Kuala Lumpur', 'Ringgit'] },
+  { code: 'IDR', label: 'IDR — Indonesian Rupiah', locale: 'id-ID', region: 'Southeast Asia', keywords: ['Indonesia', 'Jakarta', 'Rupiah'] },
+  { code: 'SGD', label: 'SGD — Singapore Dollar', locale: 'en-SG', region: 'Southeast Asia', keywords: ['Singapore', 'Dollar'] },
 
   // Global / International
-  { code: 'USD', label: 'USD — US Dollar', locale: 'en-US', region: 'Global' },
-  { code: 'GBP', label: 'GBP — British Pound', locale: 'en-GB', region: 'Global' },
-  { code: 'EUR', label: 'EUR — Euro', locale: 'en-IE', region: 'Global' },
-  { code: 'CAD', label: 'CAD — Canadian Dollar', locale: 'en-CA', region: 'Global' },
-  { code: 'AUD', label: 'AUD — Australian Dollar', locale: 'en-AU', region: 'Global' },
+  { code: 'USD', label: 'USD — US Dollar', locale: 'en-US', region: 'Global', keywords: ['United States', 'USA', 'America', 'Dollar'] },
+  { code: 'GBP', label: 'GBP — British Pound', locale: 'en-GB', region: 'Global', keywords: ['United Kingdom', 'UK', 'Britain', 'London', 'Pound', 'Sterling'] },
+  { code: 'EUR', label: 'EUR — Euro', locale: 'en-IE', region: 'Global', keywords: ['Europe', 'Eurozone', 'Germany', 'France', 'Ireland', 'Spain'] },
+  { code: 'CAD', label: 'CAD — Canadian Dollar', locale: 'en-CA', region: 'Global', keywords: ['Canada', 'Toronto', 'Dollar'] },
+  { code: 'AUD', label: 'AUD — Australian Dollar', locale: 'en-AU', region: 'Global', keywords: ['Australia', 'Sydney', 'Dollar'] },
 ] as const;
 
 const CURRENCY_LOCALE_MAP = new Map<string, string>(

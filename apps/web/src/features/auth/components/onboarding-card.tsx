@@ -134,25 +134,6 @@ export function OnboardingCard() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="address">Store Address <span className="text-muted-foreground font-normal">(Optional)</span></Label>
-              <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">
-                  <MapPin className="h-4 w-4" />
-                </div>
-                <Input
-                  id="address"
-                  type="text"
-                  placeholder={getAddressPlaceholderForCurrency(selectedCurrency)}
-                  className="pl-9"
-                  {...register('address')}
-                />
-              </div>
-              {errors.address && (
-                <p className="text-xs text-destructive mt-1">{errors.address.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
               <Label htmlFor="currency">Store Currency *</Label>
               <CurrencySelect
                 id="currency"
@@ -170,6 +151,25 @@ export function OnboardingCard() {
               </p>
               {errors.currency && (
                 <p className="text-xs text-destructive mt-1">{errors.currency.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="address">Store Address <span className="text-muted-foreground font-normal">(Optional)</span></Label>
+              <div className="relative">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">
+                  <MapPin className="h-4 w-4" />
+                </div>
+                <Input
+                  id="address"
+                  type="text"
+                  placeholder={getAddressPlaceholderForCurrency(selectedCurrency)}
+                  className="pl-9"
+                  {...register('address')}
+                />
+              </div>
+              {errors.address && (
+                <p className="text-xs text-destructive mt-1">{errors.address.message}</p>
               )}
             </div>
 
