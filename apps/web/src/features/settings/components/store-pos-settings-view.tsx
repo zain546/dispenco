@@ -46,7 +46,7 @@ import {
   type PosPreferences,
 } from '@/lib/pos-preferences';
 import { printThermalReceipt } from '@/features/sales/utils/thermal-print';
-import type { SaleDetailResponse } from '@/features/sales/services/sales-api';
+import { buildSampleTestSale } from '../utils/test-receipt';
 import { useDeleteStore, useUpdateStore } from '../hooks/use-settings-queries';
 
 export function StorePosSettingsView() {
@@ -105,17 +105,21 @@ export function StorePosSettingsView() {
       return;
     }
 
-    await updateStore.mutateAsync({
-      id: selectedStore.id,
-      payload: {
-        name: name.trim(),
-        address: address.trim(),
-        currency: currency.trim() || 'PKR',
-        taxRate: parsedTax,
-        expiryAlertDays: parsedExpiry,
-        receiptFooter: receiptFooter.trim(),
-      },
-    });
+    try {
+      await updateStore.mutateAsync({
+        id: selectedStore.id,
+        payload: {
+          name: name.trim(),
+          address: address.trim(),
+          currency: currency.trim() || 'PKR',
+          taxRate: parsedTax,
+          expiryAlertDays: parsedExpiry,
+          receiptFooter: receiptFooter.trim(),
+        },
+      });
+    } catch {
+      /* Error feedback is displayed by useUpdateStore onError */
+    }
   };
 
   const handlePrefChange = (patch: Partial<PosPreferences>) => {
@@ -125,50 +129,14 @@ export function StorePosSettingsView() {
   };
 
   const handlePrintTestReceipt = () => {
-    const nowIso = new Date().toISOString();
-    const sampleSale = {
-      id: 'test-receipt',
-      receiptNumber: 'REC-TEST-0001',
-      status: 'COMPLETED',
-      createdAt: nowIso,
-      subtotal: 420,
-      discountAmount: 20,
-      taxAmount: 0,
-      totalAmount: 400,
-      doctorName: 'Self',
-      store: {
-        id: selectedStore?.id ?? 'sample',
-        name: name.trim() || selectedStore?.name || 'Dispenco Pharmacy',
-        address: address.trim() || selectedStore?.address || 'Main Boulevard, Lahore',
-        receiptFooter:
-          receiptFooter.trim() ||
-          'Thank you for choosing us! Retain receipt for returns/exchanges within 7 days.',
-      },
-      user: { id: user?.id ?? 'u', name: user?.name ?? 'Counter Pharmacist' },
-      payments: [{ id: 'p1', method: 'CASH', amount: 400, status: 'COMPLETED' }],
-      items: [
-        {
-          id: 'i1',
-          quantity: 2,
-          unitPrice: 120,
-          discount: 0,
-          taxApplied: 0,
-          unitType: 'PACK',
-          product: { name: 'Panadol 500mg', unit: 'Pack' },
-          batch: { batchNumber: 'B-2026-01', expiryDate: '2027-08-31T00:00:00.000Z' },
-        },
-        {
-          id: 'i2',
-          quantity: 1,
-          unitPrice: 180,
-          discount: 20,
-          taxApplied: 0,
-          unitType: 'PACK',
-          product: { name: 'Augmentin 625mg', unit: 'Pack' },
-          batch: { batchNumber: 'B-2026-09', expiryDate: '2027-11-30T00:00:00.000Z' },
-        },
-      ],
-    } as unknown as SaleDetailResponse;
+    const sampleSale = buildSampleTestSale({
+      storeId: selectedStore?.id,
+      storeName: name.trim() || selectedStore?.name || 'Dispenco Pharmacy',
+      storeAddress: address.trim() || selectedStore?.address || undefined,
+      receiptFooter: receiptFooter.trim() || undefined,
+      cashierId: user?.id,
+      cashierName: user?.name,
+    });
 
     const ok = printThermalReceipt(sampleSale, {
       storeName: name.trim() || selectedStore?.name,
@@ -181,8 +149,12 @@ export function StorePosSettingsView() {
 
   const handleArchiveStore = async () => {
     if (!archiveTarget) return;
-    await deleteStore.mutateAsync(archiveTarget.id);
-    setArchiveTarget(null);
+    try {
+      await deleteStore.mutateAsync(archiveTarget.id);
+      setArchiveTarget(null);
+    } catch {
+      /* Error feedback is displayed by useDeleteStore onError */
+    }
   };
 
   const activeStoreCount = stores.filter((s) => s.isActive).length;

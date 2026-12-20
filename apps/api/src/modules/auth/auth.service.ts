@@ -11,7 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SignupDto } from './dtos/signup.dto';
 import { LoginDto } from './dtos/login.dto';
 import { ChangePasswordDto, UpdateProfileDto } from './dtos/account.dto';
-import { sessionProfile, sessionUserInclude } from './session-user';
+import { sessionProfile, sessionUserInclude, type SessionUser } from './session-user';
 import { JwtPayload, AuthenticatedUser } from './interfaces/jwt-payload.interface';
 
 @Injectable()
@@ -327,13 +327,40 @@ export class AuthService {
     };
   }
 
+  private async rotateUserSession(user: SessionUser, res: Response): Promise<string> {
+    if (this.cache) {
+      await this.cache.delByPattern(`auth:session:${user.id}:*`);
+    }
+
+    const profile = sessionProfile(user);
+    const { accessToken, refreshToken } = this.generateTokens({
+      sub: user.id,
+      email: user.email,
+      tenantId: user.tenantId,
+      tokenVersion: user.tokenVersion,
+      role: profile.role,
+      permissions: profile.permissions,
+    });
+    this.setAuthCookies(res, accessToken, refreshToken);
+    return accessToken;
+  }
+
   async updateProfile(authUser: AuthenticatedUser, dto: UpdateProfileDto) {
     if (dto.name === undefined && dto.phone === undefined) {
       throw new BadRequestException('Provide at least one profile field to update');
     }
 
-    const updated = await this.prisma.user.update({
+    const existing = await this.prisma.user.findUnique({
       where: { id: authUser.userId },
+      select: { id: true, isActive: true },
+    });
+
+    if (!existing || !existing.isActive) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: existing.id },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone || null } : {}),
@@ -342,7 +369,7 @@ export class AuthService {
     });
 
     if (this.cache) {
-      await this.cache.delByPattern(`auth:session:${authUser.userId}:*`);
+      await this.cache.delByPattern(`auth:session:${existing.id}:*`);
     }
 
     return {
@@ -382,20 +409,7 @@ export class AuthService {
       include: sessionUserInclude,
     });
 
-    if (this.cache) {
-      await this.cache.delByPattern(`auth:session:${user.id}:*`);
-    }
-
-    const profile = sessionProfile(updated);
-    const { accessToken, refreshToken } = this.generateTokens({
-      sub: updated.id,
-      email: updated.email,
-      tenantId: updated.tenantId,
-      tokenVersion: updated.tokenVersion,
-      role: profile.role,
-      permissions: profile.permissions,
-    });
-    this.setAuthCookies(res, accessToken, refreshToken);
+    const accessToken = await this.rotateUserSession(updated, res);
 
     return {
       success: true,
@@ -405,8 +419,17 @@ export class AuthService {
   }
 
   async revokeOtherSessions(authUser: AuthenticatedUser, res: Response) {
-    const updated = await this.prisma.user.update({
+    const existing = await this.prisma.user.findUnique({
       where: { id: authUser.userId },
+      select: { id: true, isActive: true },
+    });
+
+    if (!existing || !existing.isActive) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: existing.id },
       data: {
         tokenVersion: { increment: 1 },
         refreshTokenHash: null,
@@ -414,20 +437,7 @@ export class AuthService {
       include: sessionUserInclude,
     });
 
-    if (this.cache) {
-      await this.cache.delByPattern(`auth:session:${updated.id}:*`);
-    }
-
-    const profile = sessionProfile(updated);
-    const { accessToken, refreshToken } = this.generateTokens({
-      sub: updated.id,
-      email: updated.email,
-      tenantId: updated.tenantId,
-      tokenVersion: updated.tokenVersion,
-      role: profile.role,
-      permissions: profile.permissions,
-    });
-    this.setAuthCookies(res, accessToken, refreshToken);
+    const accessToken = await this.rotateUserSession(updated, res);
 
     return {
       success: true,

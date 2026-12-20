@@ -48,27 +48,39 @@ export function AccountSecurityView() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 2) return;
-    await updateProfile.mutateAsync({
-      name: name.trim(),
-      phone: phone.trim(),
-    });
+    try {
+      await updateProfile.mutateAsync({
+        name: name.trim(),
+        phone: phone.trim(),
+      });
+    } catch {
+      /* Error feedback is displayed by useUpdateProfile onError */
+    }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmitPassword) return;
-    await changePassword.mutateAsync({
-      currentPassword,
-      newPassword,
-    });
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+    try {
+      await changePassword.mutateAsync({
+        currentPassword,
+        newPassword,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch {
+      /* Error feedback is displayed by useChangePassword onError */
+    }
   };
 
   const handleRevokeOthers = async () => {
-    await revokeOtherSessions.mutateAsync();
-    setRevokeConfirmOpen(false);
+    try {
+      await revokeOtherSessions.mutateAsync();
+      setRevokeConfirmOpen(false);
+    } catch {
+      /* Error feedback is displayed by useRevokeOtherSessions onError */
+    }
   };
 
   return (

@@ -1,21 +1,13 @@
 import { SaleDetailResponse, SaleResponse } from '../services/sales-api';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { getPosPreferences } from '@/lib/pos-preferences';
+import { escapeHtml, printHtmlInIframe } from '@/lib/print-html';
 
 export type ThermalPaperWidth = '80mm' | '58mm';
 
 export interface PrintThermalReceiptOptions {
   storeName?: string;
   paperWidth?: ThermalPaperWidth;
-}
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function buildBarcodeSvg(value: string): string {
@@ -366,51 +358,6 @@ export function printThermalReceipt(
   sale: SaleResponse | SaleDetailResponse,
   options: PrintThermalReceiptOptions = {},
 ): boolean {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return false;
-  }
-
   const html = buildThermalReceiptHtml(sale, options);
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.style.visibility = 'hidden';
-
-  document.body.appendChild(iframe);
-
-  const cleanup = () => {
-    setTimeout(() => {
-      if (iframe.parentNode) {
-        iframe.parentNode.removeChild(iframe);
-      }
-    }, 1000);
-  };
-
-  const doc = iframe.contentWindow?.document;
-  if (!doc || !iframe.contentWindow) {
-    cleanup();
-    return false;
-  }
-
-  doc.open();
-  doc.write(html);
-  doc.close();
-
-  const triggerPrint = () => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } finally {
-      cleanup();
-    }
-  };
-
-  // Allow layout & SVG barcode paint before invoking browser print dialog
-  setTimeout(triggerPrint, 120);
-  return true;
+  return printHtmlInIframe(html);
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, Printer, Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -15,6 +15,7 @@ import { SaleResponse, salesApi } from '@/features/sales/services/sales-api';
 import { formatCurrency } from '@/lib/format';
 import { useAuth } from '@/context/auth-context';
 import { getErrorMessage } from '@/lib/errors';
+import { getPosPreferences } from '@/lib/pos-preferences';
 import { downloadThermalReceiptPdf,
   shareThermalReceiptOnWhatsApp, printThermalReceipt } from '../utils/pos-receipt-pdf';
 import { toast } from 'sonner';
@@ -49,6 +50,43 @@ export function ReceiptModal({
 }: ReceiptModalProps) {
   const { user: currentUser } = useAuth();
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const lastAutoPrintedSaleIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !sale?.id) return;
+    if (lastAutoPrintedSaleIdRef.current === sale.id) return;
+    const prefs = getPosPreferences();
+    if (!prefs.autoPrintAfterSale) return;
+
+    lastAutoPrintedSaleIdRef.current = sale.id;
+    const saleForPrint: SaleResponse = {
+      ...sale,
+      cashierName:
+        (sale.cashierName && sale.cashierName !== 'Pharmacy Staff' && sale.cashierName !== 'Staff'
+          ? sale.cashierName
+          : null) ||
+        sale.user?.name ||
+        currentUser?.name ||
+        'Staff',
+      user:
+        sale.user ||
+        (currentUser
+          ? { id: currentUser.id, name: currentUser.name, email: currentUser.email }
+          : undefined),
+    };
+
+    if (prefs.defaultPrintFormat === 'a4') {
+      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
+    } else {
+      const printed = printThermalReceipt(saleForPrint, {
+        storeName,
+        paperWidth: prefs.paperWidth,
+      });
+      if (!printed) {
+        window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
+      }
+    }
+  }, [open, sale, storeName, currentUser]);
 
   if (!sale) return null;
 

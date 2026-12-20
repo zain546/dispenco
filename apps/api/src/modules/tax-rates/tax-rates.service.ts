@@ -12,34 +12,37 @@ export class TaxRatesService {
   ) {}
 
   async create(tenantId: string, dto: CreateTaxRateDto) {
+    const normalizedCode = dto.code.toUpperCase().trim();
     const existing = await this.prisma.taxRate.findUnique({
       where: {
         tenantId_code: {
           tenantId,
-          code: dto.code.toUpperCase().trim(),
+          code: normalizedCode,
         },
       },
     });
 
     if (existing) {
-      throw new ConflictException(`Tax rate code '${dto.code}' already exists.`);
+      throw new ConflictException(`Tax rate code '${normalizedCode}' already exists.`);
     }
 
-    if (dto.isDefault) {
-      await this.prisma.taxRate.updateMany({
-        where: { tenantId },
-        data: { isDefault: false },
+    const created = await this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) {
+        await tx.taxRate.updateMany({
+          where: { tenantId },
+          data: { isDefault: false },
+        });
+      }
+
+      return tx.taxRate.create({
+        data: {
+          tenantId,
+          code: normalizedCode,
+          name: dto.name.trim(),
+          ratePercent: dto.ratePercent,
+          isDefault: dto.isDefault ?? false,
+        },
       });
-    }
-
-    const created = await this.prisma.taxRate.create({
-      data: {
-        tenantId,
-        code: dto.code.toUpperCase().trim(),
-        name: dto.name,
-        ratePercent: dto.ratePercent,
-        isDefault: dto.isDefault ?? false,
-      },
     });
 
     await this.cache.invalidateTenantConfig(tenantId, 'tax-rates');
@@ -78,23 +81,40 @@ export class TaxRatesService {
   }
 
   async update(tenantId: string, id: string, dto: UpdateTaxRateDto) {
-    await this.findOne(tenantId, id);
+    const current = await this.findOne(tenantId, id);
+    const normalizedCode = dto.code ? dto.code.toUpperCase().trim() : undefined;
 
-    if (dto.isDefault) {
-      await this.prisma.taxRate.updateMany({
-        where: { tenantId },
-        data: { isDefault: false },
+    if (normalizedCode && normalizedCode !== current.code) {
+      const duplicate = await this.prisma.taxRate.findUnique({
+        where: {
+          tenantId_code: {
+            tenantId,
+            code: normalizedCode,
+          },
+        },
       });
+      if (duplicate) {
+        throw new ConflictException(`Tax rate code '${normalizedCode}' already exists.`);
+      }
     }
 
-    const updated = await this.prisma.taxRate.update({
-      where: { id },
-      data: {
-        ...(dto.code ? { code: dto.code.toUpperCase().trim() } : {}),
-        ...(dto.name ? { name: dto.name } : {}),
-        ...(dto.ratePercent !== undefined ? { ratePercent: dto.ratePercent } : {}),
-        ...(dto.isDefault !== undefined ? { isDefault: dto.isDefault } : {}),
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) {
+        await tx.taxRate.updateMany({
+          where: { tenantId, id: { not: id } },
+          data: { isDefault: false },
+        });
+      }
+
+      return tx.taxRate.update({
+        where: { id },
+        data: {
+          ...(normalizedCode ? { code: normalizedCode } : {}),
+          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          ...(dto.ratePercent !== undefined ? { ratePercent: dto.ratePercent } : {}),
+          ...(dto.isDefault !== undefined ? { isDefault: dto.isDefault } : {}),
+        },
+      });
     });
 
     await this.cache.invalidateTenantConfig(tenantId, 'tax-rates');
