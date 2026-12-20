@@ -10,23 +10,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { CurrencySelect } from '@/components/currency-select';
 import { useAuth } from '@/context/auth-context';
 import { useStore } from '@/context/store-context';
 import { onboardingSchema, type OnboardingFormData } from '../schemas';
 import { storesApi } from '@/lib/stores-api';
 import {
   DEFAULT_STORE_CURRENCY,
-  SUPPORTED_CURRENCIES,
   detectDefaultCurrency,
   getAddressPlaceholderForCurrency,
-  getCurrencyLabel,
   normalizeCurrencyCode,
 } from '@/lib/currency';
 import { setActiveCurrency } from '@/lib/format';
@@ -162,28 +154,17 @@ export function OnboardingCard() {
 
             <div className="space-y-2">
               <Label htmlFor="currency">Store Currency *</Label>
-              <Select
+              <CurrencySelect
+                id="currency"
                 value={selectedCurrency}
                 onValueChange={(val) =>
-                  setValue('currency', normalizeCurrencyCode(val), { shouldDirty: true })
+                  setValue('currency', val, { shouldDirty: true })
                 }
-              >
-                <SelectTrigger id="currency" className="w-full h-10 text-sm">
-                  <div className="flex items-center gap-2 truncate">
-                    <Coins className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-                    <SelectValue placeholder="Select currency">
-                      {getCurrencyLabel(selectedCurrency)}
-                    </SelectValue>
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>
-                      {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                triggerClassName="h-10 text-sm"
+                leadingIcon={
+                  <Coins className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
+                }
+              />
               <p className="text-xs text-muted-foreground">
                 Used across POS, receipts, inventory, and reports. You can change this anytime in Settings.
               </p>

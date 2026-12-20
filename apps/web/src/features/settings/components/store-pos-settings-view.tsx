@@ -35,15 +35,11 @@ import {
 } from '@/components/ui/table';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CreateStoreModal } from '@/components/create-store-modal';
+import { CurrencySelect } from '@/components/currency-select';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useStore } from '@/context/store-context';
 import { useAuth } from '@/context/auth-context';
-import {
-  DEFAULT_STORE_CURRENCY,
-  SUPPORTED_CURRENCIES,
-  getCurrencyLabel,
-  normalizeCurrencyCode,
-} from '@/lib/currency';
+import { DEFAULT_STORE_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
 import type { StoreData } from '@/lib/stores-api';
 import {
   DEFAULT_POS_PREFERENCES,
@@ -242,23 +238,11 @@ export function StorePosSettingsView() {
                 <Label htmlFor="store-currency" className="text-xs">
                   Currency
                 </Label>
-                <Select
+                <CurrencySelect
+                  id="store-currency"
                   value={currency}
-                  onValueChange={(val) => setCurrency(normalizeCurrencyCode(val))}
-                >
-                  <SelectTrigger id="store-currency" className="w-full h-9 text-xs">
-                    <SelectValue placeholder="Select currency">
-                      {getCurrencyLabel(currency)}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SUPPORTED_CURRENCIES.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        {c.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onValueChange={setCurrency}
+                />
               </div>
 
               <div className="space-y-1.5">

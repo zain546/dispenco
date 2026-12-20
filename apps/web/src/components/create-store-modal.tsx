@@ -15,20 +15,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { CurrencySelect } from '@/components/currency-select';
 import { useStore } from '@/context/store-context';
-import {
-  DEFAULT_STORE_CURRENCY,
-  SUPPORTED_CURRENCIES,
-  getCurrencyLabel,
-  normalizeCurrencyCode,
-} from '@/lib/currency';
+import { DEFAULT_STORE_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
 import { Store, Loader2, MapPin, Building2, Receipt, CalendarClock } from 'lucide-react';
 
 const createStoreSchema = z.object({
@@ -152,25 +141,13 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
               <Label htmlFor="currency" className="text-xs font-semibold">
                 Currency
               </Label>
-              <Select
+              <CurrencySelect
+                id="currency"
                 value={selectedCurrency}
                 onValueChange={(val) =>
-                  setValue('currency', normalizeCurrencyCode(val), { shouldDirty: true })
+                  setValue('currency', val, { shouldDirty: true })
                 }
-              >
-                <SelectTrigger id="currency" className="w-full h-9 text-xs">
-                  <SelectValue placeholder="Select currency">
-                    {getCurrencyLabel(selectedCurrency)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>
-                      {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             </div>
 
             {/* Tax Rate % */}
