@@ -53,6 +53,7 @@ import { productsApi, ProductData } from '@/features/inventory/services/products
 import { suppliersApi, SupplierData } from '@/features/suppliers/services/suppliers-api';
 import { formatCurrency } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
+import { useCurrency } from '@/context/store-context';
 
 interface OcrInvoiceModalProps {
   open: boolean;
@@ -95,6 +96,7 @@ export function OcrInvoiceModal({
   onConfirmPo,
   onDirectCreatePo,
 }: OcrInvoiceModalProps) {
+  const currency = useCurrency();
   const [step, setStep] = useState<'upload' | 'review'>('upload');
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<string>('');
@@ -770,8 +772,8 @@ export function OcrInvoiceModal({
                         <th className="py-2.5 px-3 min-w-[130px]">Batch / Lot #</th>
                         <th className="py-2.5 px-3 min-w-[130px]">Expiry Date</th>
                         <th className="py-2.5 px-3 w-20 text-right">Qty</th>
-                        <th className="py-2.5 px-3 w-28 text-right">Cost (PKR)</th>
-                        <th className="py-2.5 px-3 w-28 text-right">Total (PKR)</th>
+                        <th className="py-2.5 px-3 w-28 text-right">Cost ({currency})</th>
+                        <th className="py-2.5 px-3 w-28 text-right">Total ({currency})</th>
                         <th className="py-2.5 px-2 text-center w-10"></th>
                       </tr>
                     </thead>

@@ -20,6 +20,7 @@ import {
   formatUnitPlural,
   getMedicineIconConfig,
 } from '@/features/inventory/utils/inventory-formatters';
+import { useCurrency } from '@/context/store-context';
 
 interface PosCartSectionProps {
   cart: CartItem[];
@@ -53,6 +54,7 @@ function CartItemUnitControls({
   availableLooseUnits,
   onToggleUnitType,
 }: CartItemUnitControlsProps) {
+  const currency = useCurrency();
   const packageLabel = item.product.unit || 'Box';
   const { Icon: UnitIcon } = getMedicineIconConfig(
     item.product.category,
@@ -116,7 +118,7 @@ function CartItemUnitControls({
           </span>
         ) : item.unitType === 'UNIT' ? (
           <span>
-            <span className="font-mono">{singleUnitPrice.toFixed(2)}</span> PKR/unit • 1/{packSize} {packageLabel} • Stock:{' '}
+            <span className="font-mono">{singleUnitPrice.toFixed(2)}</span> {currency}/unit • 1/{packSize} {packageLabel} • Stock:{' '}
             <span className="font-mono">{stockDisplay}</span>
           </span>
         ) : (
@@ -139,6 +141,7 @@ export const PosCartSection = React.memo(function PosCartSection({
   onUpdateDiscount,
   onToggleUnitType,
 }: PosCartSectionProps) {
+  const currency = useCurrency();
   return (
     <Card className="shadow-2xs border-border/70 bg-card overflow-hidden">
       <CardHeader className="p-3.5 sm:p-4 pb-3 flex flex-row items-center justify-between border-b border-border/70">
@@ -306,13 +309,13 @@ export const PosCartSection = React.memo(function PosCartSection({
 
                       {/* Unit Price */}
                       <div className="space-y-1 text-right">
-                        <span className="text-micro text-muted-foreground font-medium">Unit Price (PKR):</span>
+                        <span className="text-micro text-muted-foreground font-medium">Unit Price ({currency}):</span>
                         <DraftPriceInput
                           value={item.unitPrice}
                           min={0.01}
                           onChange={(val) => onUpdateUnitPrice(idx, val)}
                           className="h-8 text-xs text-right font-medium font-mono ml-auto max-w-[100px]"
-                          title="Edit unit price (PKR)"
+                          title={`Edit unit price (${currency})`}
                         />
                       </div>
 
@@ -341,7 +344,7 @@ export const PosCartSection = React.memo(function PosCartSection({
                             }
                             className="h-8 text-micro px-1.5 font-medium text-muted-foreground hover:text-primary cursor-pointer"
                           >
-                            {item.discountType === 'PERCENT' ? '%' : 'PKR'}
+                            {item.discountType === 'PERCENT' ? '%' : currency}
                           </Button>
                         </div>
                       </div>
@@ -350,7 +353,7 @@ export const PosCartSection = React.memo(function PosCartSection({
                       <div className="space-y-1 text-right flex flex-col justify-end">
                         <span className="text-micro text-muted-foreground font-medium">Line Total:</span>
                         <p className="font-semibold text-sm text-foreground font-mono tabular-nums">
-                          {lineTotal.toFixed(2)} PKR
+                          {lineTotal.toFixed(2)} {currency}
                         </p>
                       </div>
                     </div>
@@ -443,7 +446,7 @@ export const PosCartSection = React.memo(function PosCartSection({
                               min={0.01}
                               onChange={(val) => onUpdateUnitPrice(idx, val)}
                               className="h-7 text-xs text-center font-medium font-mono focus-visible:ring-1"
-                              title="Edit unit price (PKR)"
+                              title={`Edit unit price (${currency})`}
                             />
                           </div>
                         </td>
@@ -507,16 +510,16 @@ export const PosCartSection = React.memo(function PosCartSection({
                                 )
                               }
                               className="h-7 px-1.5 shrink-0 text-micro font-semibold text-muted-foreground hover:text-primary cursor-pointer"
-                              title="Toggle Flat (PKR) vs Percent (%) discount"
+                              title={`Toggle Flat (${currency}) vs Percent (%) discount`}
                             >
-                              {item.discountType === 'PERCENT' ? '%' : 'PKR'}
+                              {item.discountType === 'PERCENT' ? '%' : currency}
                             </Button>
                           </div>
                         </td>
 
                         {/* Line Total */}
                         <td className="py-2.5 pr-4 align-middle text-right font-semibold text-foreground font-mono tabular-nums whitespace-nowrap">
-                          {lineTotal.toFixed(2)} PKR
+                          {lineTotal.toFixed(2)} {currency}
                         </td>
 
                         {/* Remove Item */}

@@ -184,6 +184,7 @@ export class AnomalyDetectionService {
       },
       include: {
         user: { select: { id: true, name: true, email: true } },
+        store: { select: { currency: true } },
       },
       take: 200,
       orderBy: { createdAt: 'desc' },
@@ -209,6 +210,7 @@ export class AnomalyDetectionService {
 
         if (!existing) {
           const severity: AnomalySeverity = discountPct > 40 || discount >= 3000 ? 'CRITICAL' : 'HIGH';
+          const currency = sale.store?.currency || 'PKR';
 
           await this.prisma.anomalyFlag.create({
             data: {
@@ -219,7 +221,7 @@ export class AnomalyDetectionService {
               severity,
               status: AnomalyStatus.FLAGGED,
               title: `High Discretionary Discount: ${sale.receiptNumber || 'POS Sale'}`,
-              description: `Transaction discounted by PKR ${discount.toFixed(2)} (${discountPct.toFixed(1)}% of gross PKR ${gross.toFixed(2)}) processed by ${sale.user?.name || 'Staff'}.`,
+              description: `Transaction discounted by ${currency} ${discount.toFixed(2)} (${discountPct.toFixed(1)}% of gross ${currency} ${gross.toFixed(2)}) processed by ${sale.user?.name || 'Staff'}.`,
               referenceId: sale.id,
               statisticalScore: Number((discountPct / 10).toFixed(2)),
               metricBaseline: 5.0, // Standard baseline 5% promotional discount
@@ -334,6 +336,7 @@ export class AnomalyDetectionService {
         sale: {
           include: {
             user: { select: { id: true, name: true, email: true } },
+            store: { select: { currency: true } },
           },
         },
         batch: true,
@@ -371,6 +374,7 @@ export class AnomalyDetectionService {
 
         if (!existing) {
           const severity: AnomalySeverity = marginDeficit >= 500 ? 'CRITICAL' : 'HIGH';
+          const currency = item.sale.store?.currency || 'PKR';
 
           await this.prisma.anomalyFlag.create({
             data: {
@@ -381,7 +385,7 @@ export class AnomalyDetectionService {
               severity,
               status: AnomalyStatus.FLAGGED,
               title: `Below-Cost Sale: ${item.product.name}`,
-              description: `Dispensed at PKR ${unitPrice.toFixed(2)} below batch acquisition cost of PKR ${costPrice.toFixed(2)} on Receipt ${item.sale.receiptNumber || 'POS'} by ${item.sale.user?.name || 'Staff'}. Margin variance: PKR -${marginDeficit.toFixed(2)}.`,
+              description: `Dispensed at ${currency} ${unitPrice.toFixed(2)} below batch acquisition cost of ${currency} ${costPrice.toFixed(2)} on Receipt ${item.sale.receiptNumber || 'POS'} by ${item.sale.user?.name || 'Staff'}. Margin variance: ${currency} -${marginDeficit.toFixed(2)}.`,
               referenceId: `${item.saleId}_${item.id}`,
               metricBaseline: costPrice,
               metricObserved: unitPrice,

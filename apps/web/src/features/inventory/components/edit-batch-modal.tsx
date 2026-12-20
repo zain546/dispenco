@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Edit3, Save, TrendingUp, Truck, Building2, MapPin, Calendar, Clock } from 'lucide-react';
 import { productsApi, type BatchData } from '../services/products-api';
 import { getErrorMessage } from '@/lib/errors';
+import { useCurrency } from '@/context/store-context';
 
 interface EditBatchModalProps {
   batch: BatchData | null;
@@ -35,6 +36,7 @@ export function EditBatchModal({
   onBatchUpdated,
 }: EditBatchModalProps) {
   const queryClient = useQueryClient();
+  const currency = useCurrency();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [batchNumber, setBatchNumber] = useState('');
   const [mfgDate, setMfgDate] = useState('');
@@ -266,14 +268,14 @@ export function EditBatchModal({
                     : 'bg-destructive/10 text-destructive border-destructive/20'
                 }`}
               >
-                Profit: PKR {profitPerUnit.toFixed(2)} / unit ({marginPercentage}%)
+                Profit: {currency} {profitPerUnit.toFixed(2)} / unit ({marginPercentage}%)
               </Badge>
             </div>
 
             <div className="grid grid-cols-2 gap-3 items-end">
               <div className="space-y-1.5 flex flex-col justify-end">
                 <Label htmlFor="costPrice" className="text-micro font-semibold block leading-tight">
-                  Purchase Cost (PKR)
+                  Purchase Cost ({currency})
                 </Label>
                 <Input
                   id="costPrice"
@@ -287,7 +289,7 @@ export function EditBatchModal({
               </div>
               <div className="space-y-1.5 flex flex-col justify-end">
                 <Label htmlFor="sellPrice" className="text-micro font-semibold block leading-tight">
-                  Retail MRP (PKR) *
+                  Retail MRP ({currency}) *
                 </Label>
                 <Input
                   id="sellPrice"

@@ -1,5 +1,5 @@
 import { SaleDetailResponse, SaleResponse } from '../services/sales-api';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatCurrency, formatDateTime, getActiveCurrency } from '@/lib/format';
 import { toast } from 'sonner';
 
 export interface PharmacyBrandingOptions {
@@ -52,7 +52,7 @@ export async function downloadA4TaxInvoicePdf(
       null;
     const ntnNo = branding?.ntn || (sale as any).store?.ntn || null;
     const phoneNo = branding?.phone || (sale as any).store?.phone || null;
-    const currency = (sale as any).store?.currency || 'PKR';
+    const currency = (sale as any).store?.currency || getActiveCurrency();
     const isVoided = sale.status === 'VOIDED';
 
     let currentY = 18;
@@ -426,7 +426,7 @@ export async function generateThermalReceiptPdf(
   const storeAddress = (sale as any).store?.address || '';
   const isVoided = sale.status === 'VOIDED';
   const rawSale = sale as any;
-  const currency = rawSale.store?.currency || 'PKR';
+  const currency = rawSale.store?.currency || getActiveCurrency();
   const custName = rawSale.customer?.name || rawSale.customerName;
   const discount = Number(sale.discountAmount || 0);
   const taxAmount = Number((sale as any).taxAmount || 0);

@@ -4,6 +4,7 @@ import { Layers, ShieldAlert, AlertCircle, Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatUnitPlural } from '../product-list';
 import type { ProductFormValues } from '../../schemas/product-schema';
+import { useCurrency } from '@/context/store-context';
 
 export function normalizeUnit(unit?: string | null): string {
   if (!unit) return 'Box';
@@ -22,6 +23,7 @@ export const PosUnitBreakdown = React.memo(function PosUnitBreakdown({
 }: {
   control: any;
 }) {
+  const currency = useCurrency();
   const [packSize, costPrice, sellPrice, initialStockQuantity, category, unit, dosageForm] = useWatch({
     control,
     name: [
@@ -91,7 +93,7 @@ export const PosUnitBreakdown = React.memo(function PosUnitBreakdown({
             Cost / {subUnitLabel}
           </span>
           <p className="text-xs sm:text-sm font-bold text-foreground">
-            PKR {packSizeVal > 0 ? (costPriceVal / packSizeVal).toFixed(2) : '0.00'}
+            {currency} {packSizeVal > 0 ? (costPriceVal / packSizeVal).toFixed(2) : '0.00'}
           </p>
         </div>
 
@@ -100,7 +102,7 @@ export const PosUnitBreakdown = React.memo(function PosUnitBreakdown({
             Retail / {subUnitLabel}
           </span>
           <p className="text-xs sm:text-sm font-extrabold text-success">
-            PKR {packSizeVal > 0 ? (sellPriceVal / packSizeVal).toFixed(2) : '0.00'}
+            {currency} {packSizeVal > 0 ? (sellPriceVal / packSizeVal).toFixed(2) : '0.00'}
           </p>
         </div>
 

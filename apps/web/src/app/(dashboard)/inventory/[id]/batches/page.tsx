@@ -30,10 +30,12 @@ import {
   Edit3,
 } from 'lucide-react';
 import { extractIdFromSlugParam } from '@/features/inventory/utils/seo-utils';
+import { useCurrency } from '@/context/store-context';
 
 export default function ProductBatchesPage() {
   const params = useParams();
   const router = useRouter();
+  const currency = useCurrency();
   const rawParam = params?.id as string;
   const productId = extractIdFromSlugParam(rawParam);
 
@@ -257,7 +259,7 @@ export default function ProductBatchesPage() {
                               <span>•</span>
                               <span className="flex items-center gap-1">
                                 <DollarSign className="size-3.5 text-muted-foreground/70" />
-                                Selling Price: PKR {batch.sellPrice.toFixed(2)} (Cost: PKR {batch.costPrice.toFixed(2)})
+                                Selling Price: {currency} {batch.sellPrice.toFixed(2)} (Cost: {currency} {batch.costPrice.toFixed(2)})
                               </span>
                               {batch.vendorName && (
                                 <>

@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import type { SalesReportResponse, StorePerformanceBreakdown } from '../services/reports-api';
+import { formatCurrency } from '@/lib/format';
 
 export interface SalesReportPdfOptions {
   reportData: SalesReportResponse['data'];
@@ -13,11 +14,7 @@ export interface SalesReportPdfOptions {
 }
 
 function fmtMoney(val: number | undefined | null): string {
-  const num = Number(val ?? 0);
-  return `PKR ${num.toLocaleString('en-PK', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatCurrency(val ?? 0, { decimals: 2 });
 }
 
 function fmtDateReadable(dateStr: string): string {

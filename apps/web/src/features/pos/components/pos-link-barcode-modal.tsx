@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tag, Search, Loader2, Pill, Plus } from 'lucide-react';
 import type { ProductData } from '@/features/inventory/services/products-api';
+import { useCurrency } from '@/context/store-context';
 
 interface PosLinkBarcodeModalProps {
   isOpen: boolean;
@@ -43,6 +44,7 @@ export function PosLinkBarcodeModal({
   isLinking,
   onLinkProduct,
 }: PosLinkBarcodeModalProps) {
+  const currency = useCurrency();
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="w-[calc(100%-1.5rem)] sm:max-w-md p-4 sm:p-5 rounded-2xl border-border shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -125,7 +127,7 @@ export function PosLinkBarcodeModal({
                   <div className="min-w-0 flex-1">
                     <p className="text-xs sm:text-sm font-semibold text-foreground truncate">{prod.name}</p>
                     <p className="text-micro text-muted-foreground truncate">
-                      {prod.genericName || prod.category} • Stock: {prod.totalStock ?? 0} • {(prod.latestSellPrice ?? 0).toFixed(2)} PKR
+                      {prod.genericName || prod.category} • Stock: {prod.totalStock ?? 0} • {(prod.latestSellPrice ?? 0).toFixed(2)} {currency}
                     </p>
                   </div>
                   <Button

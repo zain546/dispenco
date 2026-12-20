@@ -111,7 +111,7 @@ function highlightMatch(text: string, query: string) {
 
 export function POSTerminal() {
   const queryClient = useQueryClient();
-  const { activeStoreId, activeStore, isAllStores, stores, isStoreReady } = useStore();
+  const { activeStoreId, activeStore, isAllStores, stores, isStoreReady, currency } = useStore();
   const { user: currentUser } = useAuth();
   const { isOwner, isManager, canManageInventory } = usePermissions();
 
@@ -1185,8 +1185,8 @@ export function POSTerminal() {
         toast.info(
           `Switched ${item.product.name} to ${
             targetUnitType === 'UNIT'
-              ? `Single Tablet/Unit (${singleUnitPrice.toFixed(2)} PKR/unit)`
-              : `Full Box (${boxPrice.toFixed(0)} PKR/box)`
+              ? `Single Tablet/Unit (${singleUnitPrice.toFixed(2)} ${currency}/unit)`
+              : `Full Box (${boxPrice.toFixed(0)} ${currency}/box)`
           }`
         );
         return updated;
@@ -1230,7 +1230,7 @@ export function POSTerminal() {
         attributes: updatedAttrs,
       });
       toast.success(
-        `Updated ${item.product.name} to ${newPackSize} units/box (${newSingleUnitPrice.toFixed(2)} PKR/unit)`
+        `Updated ${item.product.name} to ${newPackSize} units/box (${newSingleUnitPrice.toFixed(2)} ${currency}/unit)`
       );
     } catch {
       toast.info(`Updated pack size to ${newPackSize} units/box locally`);
@@ -2184,7 +2184,7 @@ export function POSTerminal() {
                                       </span>
                                     ) : packSize > 1 ? (
                                       <span>
-                                        <span className="font-mono">{packSize}</span> units/{(prod.unit || 'box').toLowerCase()} • <span className="font-mono">{singlePrice.toFixed(2)}</span> PKR/unit • Stock:{' '}
+                                        <span className="font-mono">{packSize}</span> units/{(prod.unit || 'box').toLowerCase()} • <span className="font-mono">{singlePrice.toFixed(2)}</span> {currency}/unit • Stock:{' '}
                                         <span className="font-mono">
                                           {formatUnitPlural(prod.unit || 'Box', stock)}
                                           {sellableLoose > 0 ? ` · ${sellableLoose} ${sellableLoose === 1 ? 'unit' : 'units'}` : ''}
@@ -2284,10 +2284,10 @@ export function POSTerminal() {
                                           size="sm"
                                           onClick={() => handleDropdownIncrement(prod, 'UNIT')}
                                           className="h-8 px-2.5 text-xs font-medium gap-1 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
-                                          title={`Add 1 Unit (${singlePrice.toFixed(0)} PKR)`}
+                                          title={`Add 1 Unit (${singlePrice.toFixed(0)} ${currency})`}
                                         >
                                           <Plus className="size-3.5" />
-                                          <span>Unit ({singlePrice.toFixed(0)} PKR)</span>
+                                          <span>Unit ({singlePrice.toFixed(0)} {currency})</span>
                                         </Button>
                                       )
                                     )}
@@ -2357,10 +2357,10 @@ export function POSTerminal() {
                                           size="sm"
                                           onClick={() => handleDropdownIncrement(prod, 'BOX')}
                                           className="h-8 px-2.5 text-xs font-medium gap-1 bg-card hover:bg-muted/50 text-foreground border-border/70 whitespace-nowrap shrink-0 cursor-pointer"
-                                          title={`Add full Box (${boxPrice.toFixed(0)} PKR)`}
+                                          title={`Add full Box (${boxPrice.toFixed(0)} ${currency})`}
                                         >
                                           <Plus className="size-3.5" />
-                                          <span>Box ({boxPrice.toFixed(0)} PKR)</span>
+                                          <span>Box ({boxPrice.toFixed(0)} {currency})</span>
                                         </Button>
                                       )
                                     ) : (
@@ -2418,10 +2418,10 @@ export function POSTerminal() {
                                           size="sm"
                                           onClick={() => handleDropdownIncrement(prod, 'BOX')}
                                           className="h-8 px-2.5 text-xs font-medium gap-1 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
-                                          title={`Add 1 ${prod.unit} (${boxPrice.toFixed(0)} PKR)`}
+                                          title={`Add 1 ${prod.unit} (${boxPrice.toFixed(0)} ${currency})`}
                                         >
                                           <Plus className="size-3.5" />
-                                          <span>{prod.unit} ({boxPrice.toFixed(0)} PKR)</span>
+                                          <span>{prod.unit} ({boxPrice.toFixed(0)} {currency})</span>
                                         </Button>
                                       )
                                     )}
@@ -2476,7 +2476,7 @@ export function POSTerminal() {
                             ) : (
                               prod.latestSellPrice !== null && prod.latestSellPrice !== undefined && (
                                 <span className="text-micro text-muted-foreground font-mono">
-                                  {prod.latestSellPrice.toFixed(0)} PKR
+                                  {prod.latestSellPrice.toFixed(0)} {currency}
                                 </span>
                               )
                             )}

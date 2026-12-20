@@ -31,7 +31,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { formatCurrency, formatDate, formatDateTime, getInitials } from '@/lib/format';
+import { formatCurrency, formatDate, formatDateTime, getActiveCurrency, getInitials } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
 import {
   CustomerItem,
@@ -186,8 +186,8 @@ export function CustomerProfileDrawer({
             <thead>
               <tr>
                 <th style="width: 50%;">Date / Details</th>
-                <th style="width: 25%; text-align: right;">+/- (PKR)</th>
-                <th style="width: 25%; text-align: right;">Bal (PKR)</th>
+                <th style="width: 25%; text-align: right;">+/- (${escapeHtml(getActiveCurrency())})</th>
+                <th style="width: 25%; text-align: right;">Bal (${escapeHtml(getActiveCurrency())})</th>
               </tr>
             </thead>
             <tbody>
@@ -197,15 +197,15 @@ export function CustomerProfileDrawer({
           <div class="divider"></div>
           <div class="totals-row">
             <span>Total Debits (Purchases):</span>
-            <span style="font-family: monospace;">PKR ${(ledger.summary.totalDebits || 0).toLocaleString()}</span>
+            <span style="font-family: monospace;">${escapeHtml(formatCurrency(ledger.summary.totalDebits || 0))}</span>
           </div>
           <div class="totals-row">
             <span>Total Credits (Payments/Returns):</span>
-            <span style="font-family: monospace;">PKR ${(ledger.summary.totalCredits || 0).toLocaleString()}</span>
+            <span style="font-family: monospace;">${escapeHtml(formatCurrency(ledger.summary.totalCredits || 0))}</span>
           </div>
           <div class="double-divider"></div>
           <div class="balance-box">
-            ${isCurrentDebt ? `OUTSTANDING DEBT: PKR ${ledger.summary.currentBalance.toLocaleString()}` : isCurrentAdv ? `ADVANCE DEPOSIT: PKR ${Math.abs(ledger.summary.currentBalance).toLocaleString()}` : `ACCOUNT BALANCE: SETTLED (PKR 0)`}
+            ${isCurrentDebt ? `OUTSTANDING DEBT: ${escapeHtml(formatCurrency(ledger.summary.currentBalance))}` : isCurrentAdv ? `ADVANCE DEPOSIT: ${escapeHtml(formatCurrency(Math.abs(ledger.summary.currentBalance)))}` : `ACCOUNT BALANCE: SETTLED (${escapeHtml(formatCurrency(0, { decimals: 0 }))})`}
           </div>
           <div class="center" style="font-size: 9px; color: #555; margin-top: 8px;">
             Computer generated statement on ${escapeHtml(formatDate(new Date().toISOString()))}<br/>

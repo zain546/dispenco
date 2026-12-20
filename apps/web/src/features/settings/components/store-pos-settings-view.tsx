@@ -38,6 +38,7 @@ import { CreateStoreModal } from '@/components/create-store-modal';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useStore } from '@/context/store-context';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_STORE_CURRENCY, SUPPORTED_CURRENCIES } from '@/lib/currency';
 import type { StoreData } from '@/lib/stores-api';
 import {
   DEFAULT_POS_PREFERENCES,
@@ -66,7 +67,7 @@ export function StorePosSettingsView() {
   // Store form fields
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
-  const [currency, setCurrency] = useState('PKR');
+  const [currency, setCurrency] = useState<string>(DEFAULT_STORE_CURRENCY);
   const [taxRate, setTaxRate] = useState('0');
   const [expiryAlertDays, setExpiryAlertDays] = useState('90');
   const [receiptFooter, setReceiptFooter] = useState('');
@@ -85,7 +86,7 @@ export function StorePosSettingsView() {
     if (!selectedStore) return;
     setName(selectedStore.name ?? '');
     setAddress(selectedStore.address ?? '');
-    setCurrency(selectedStore.currency ?? 'PKR');
+    setCurrency(selectedStore.currency ?? DEFAULT_STORE_CURRENCY);
     setTaxRate(String(Number(selectedStore.taxRate ?? 0)));
     setExpiryAlertDays(String(selectedStore.expiryAlertDays ?? 90));
     setReceiptFooter(selectedStore.receiptFooter ?? '');
@@ -111,7 +112,7 @@ export function StorePosSettingsView() {
         payload: {
           name: name.trim(),
           address: address.trim(),
-          currency: currency.trim() || 'PKR',
+          currency: currency.trim() || DEFAULT_STORE_CURRENCY,
           taxRate: parsedTax,
           expiryAlertDays: parsedExpiry,
           receiptFooter: receiptFooter.trim(),
@@ -133,6 +134,7 @@ export function StorePosSettingsView() {
       storeId: selectedStore?.id,
       storeName: name.trim() || selectedStore?.name || 'Dispenco Pharmacy',
       storeAddress: address.trim() || selectedStore?.address || undefined,
+      currency: currency.trim() || selectedStore?.currency || DEFAULT_STORE_CURRENCY,
       receiptFooter: receiptFooter.trim() || undefined,
       cashierId: user?.id,
       cashierName: user?.name,
@@ -236,10 +238,11 @@ export function StorePosSettingsView() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PKR">PKR — Pakistani Rupee</SelectItem>
-                    <SelectItem value="USD">USD — US Dollar</SelectItem>
-                    <SelectItem value="AED">AED — UAE Dirham</SelectItem>
-                    <SelectItem value="SAR">SAR — Saudi Riyal</SelectItem>
+                    {SUPPORTED_CURRENCIES.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

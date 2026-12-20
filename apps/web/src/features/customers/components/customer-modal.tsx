@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getErrorMessage } from '@/lib/errors';
+import { useCurrency } from '@/context/store-context';
 import { CustomerItem } from '../services/customers-api';
 import { useCreateCustomer, useUpdateCustomer } from '../hooks/use-customers-queries';
 
@@ -31,6 +32,7 @@ export function CustomerModal({
   onSuccess,
   customerToEdit,
 }: CustomerModalProps) {
+  const currency = useCurrency();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -199,7 +201,7 @@ export function CustomerModal({
                     className="h-9 text-sm pr-12 font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
-                    PKR
+                    {currency}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">

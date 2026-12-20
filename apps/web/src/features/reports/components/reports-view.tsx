@@ -177,7 +177,7 @@ function WhatsAppIcon({ className = 'size-3.5 shrink-0' }: { className?: string 
 
 export function ReportsView() {
   const queryClient = useQueryClient();
-  const { activeStoreId, activeStore, isAllStores, setActiveStoreId, isStoreReady } = useStore();
+  const { activeStoreId, activeStore, isAllStores, setActiveStoreId, isStoreReady, currency } = useStore();
   const { user } = useAuth();
   const { isPrivacyMode } = usePrivacyMode();
   const [preset, setPreset] = useState<PresetRange>('30d');
@@ -1144,7 +1144,7 @@ export function ReportsView() {
                         <YAxis
                           tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                           axisLine={{ stroke: 'var(--border)' }}
-                          tickFormatter={(v) => (isPrivacyMode ? '' : `PKR ${v}`)}
+                          tickFormatter={(v) => (isPrivacyMode ? '' : `${currency} ${v}`)}
                         />
                         <Tooltip
                           cursor={{ stroke: 'var(--border)', strokeDasharray: '3 3' }}
@@ -1197,7 +1197,7 @@ export function ReportsView() {
                         <YAxis
                           tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                           axisLine={{ stroke: 'var(--border)' }}
-                          tickFormatter={(v) => (isPrivacyMode ? '' : `PKR ${v}`)}
+                          tickFormatter={(v) => (isPrivacyMode ? '' : `${currency} ${v}`)}
                         />
                         <Tooltip
                           cursor={{ fill: 'var(--muted)', opacity: 0.25 }}

@@ -1,5 +1,6 @@
 import type { ProductData } from '@/features/inventory/services/products-api';
 import type { CartItem, UnitType, ExpiryBadgeInfo } from '../types/pos-types';
+import { formatCurrency } from '@/lib/format';
 
 export const getPackSize = (product: ProductData): number => {
   const attrs = (product.attributes || {}) as Record<string, unknown>;
@@ -238,24 +239,25 @@ export const getMaxAllowedQuantity = (
   return { maxAllowed, totalAvailableUnits, committedUnits, remainingUnits };
 };
 
-export const getKhataBalanceBadge = (creditBalance: number) => {
+export const getKhataBalanceBadge = (creditBalance: number, currency?: string) => {
   const num = Number(creditBalance) || 0;
+  const fmt = (val: number) => formatCurrency(val, currency ? { currency } : undefined);
   if (num > 0) {
     return {
-      label: `Debt: ${num.toLocaleString('en-PK')} PKR`,
+      label: `Debt: ${fmt(num)}`,
       variant: 'destructive' as const,
       className: 'bg-destructive/15 text-destructive border-destructive/30 font-semibold',
     };
   }
   if (num < 0) {
     return {
-      label: `Advance: ${Math.abs(num).toLocaleString('en-PK')} PKR`,
+      label: `Advance: ${fmt(Math.abs(num))}`,
       variant: 'secondary' as const,
       className: 'bg-success/15 text-success border-success/30 font-semibold',
     };
   }
   return {
-    label: 'Settled: 0 PKR',
+    label: `Settled: ${fmt(0)}`,
     variant: 'secondary' as const,
     className: 'bg-muted text-muted-foreground font-medium',
   };

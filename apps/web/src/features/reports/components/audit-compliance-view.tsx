@@ -59,6 +59,7 @@ import { AuditLogItem, AuditMetricsSummary } from '@dispenco/types';
 import { auditApi } from '../services/audit-api';
 import { generateAuditPdf } from '../utils/audit-pdf-generator';
 import { getErrorMessage } from '@/lib/errors';
+import { formatCurrency } from '@/lib/format';
 import { useStore } from '@/context/store-context';
 
 type PresetRange = 'today' | '7d' | '30d' | 'month' | 'all';
@@ -139,7 +140,7 @@ function formatAuditNarrative(log: AuditLogItem): FormattedNarrative {
 
   if (action === 'SALE_CREATE' || action === 'SALE_CREATED') {
     const receiptNum = meta.receiptNumber || meta.saleNumber || log.entityId.slice(0, 8);
-    const amountStr = meta.totalAmount ? ` • PKR ${Number(meta.totalAmount).toLocaleString()}` : '';
+    const amountStr = meta.totalAmount ? ` • ${formatCurrency(Number(meta.totalAmount))}` : '';
     const itemsStr = meta.itemsCount ? ` • ${meta.itemsCount} item(s)` : '';
     return {
       title: `POS counter sale dispensed: Receipt #${receiptNum}`,
@@ -151,7 +152,7 @@ function formatAuditNarrative(log: AuditLogItem): FormattedNarrative {
     const saleNum = meta.saleNumber || meta.saleId || log.entityId.slice(0, 8);
     return {
       title: `Voided sales transaction #${saleNum}`,
-      subtitle: meta.totalAmount ? `Refunded PKR ${Number(meta.totalAmount).toLocaleString()} to customer` : undefined,
+      subtitle: meta.totalAmount ? `Refunded ${formatCurrency(Number(meta.totalAmount))} to customer` : undefined,
       reason: meta.reason || 'Cashier correction',
     };
   }
@@ -235,7 +236,7 @@ function formatAuditNarrative(log: AuditLogItem): FormattedNarrative {
     const cust = meta.customerName || log.entityId.slice(0, 8);
     return {
       title: `Updated customer khata ledger (${cust})`,
-      subtitle: meta.amount ? `Adjusted by PKR ${Number(meta.amount).toLocaleString()}${meta.newBalance !== undefined ? ` • New balance: PKR ${Number(meta.newBalance).toLocaleString()}` : ''}` : undefined,
+      subtitle: meta.amount ? `Adjusted by ${formatCurrency(Number(meta.amount))}${meta.newBalance !== undefined ? ` • New balance: ${formatCurrency(Number(meta.newBalance))}` : ''}` : undefined,
       reason: meta.reason,
     };
   }
@@ -1040,7 +1041,7 @@ export function AuditComplianceView() {
             if (meta.supplierName) keyFields.push({ label: 'Supplier / Vendor', value: String(meta.supplierName) });
             if (meta.customerName) keyFields.push({ label: 'Customer', value: String(meta.customerName) });
             if (meta.batchNumber || meta.batchId) keyFields.push({ label: 'Batch ID', value: String(meta.batchNumber || meta.batchId) });
-            if (meta.totalAmount !== undefined && meta.totalAmount !== null) keyFields.push({ label: 'Total Amount', value: `PKR ${Number(meta.totalAmount).toLocaleString()}` });
+            if (meta.totalAmount !== undefined && meta.totalAmount !== null) keyFields.push({ label: 'Total Amount', value: formatCurrency(Number(meta.totalAmount)) });
             if (meta.quantityChange !== undefined || meta.delta !== undefined) {
               const d = meta.quantityChange ?? meta.delta;
               keyFields.push({ label: 'Quantity Delta', value: Number(d) > 0 ? `+${d} units` : `${d} units` });

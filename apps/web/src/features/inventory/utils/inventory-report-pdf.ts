@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { formatCategory, formatUnitPlural } from './inventory-formatters';
+import { formatCurrency } from '@/lib/format';
 
 export interface InventoryStockReportPdfOptions {
   storeName: string;
@@ -220,7 +221,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
     doc.setFontSize(8.5);
     doc.setTextColor(darkColor[0], darkColor[1], darkColor[2]);
     doc.text(
-      `PKR ${(summary.totalPurchaseCost || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      formatCurrency(summary.totalPurchaseCost || 0, { decimals: 2 }),
       margin + 4,
       y + 8.8,
     );
@@ -235,7 +236,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
     doc.setFontSize(8.5);
     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
     doc.text(
-      `PKR ${(summary.totalRetailValue || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      formatCurrency(summary.totalRetailValue || 0, { decimals: 2 }),
       mrpX,
       y + 8.8,
     );
@@ -254,7 +255,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
       : '0';
     doc.setTextColor(darkColor[0], darkColor[1], darkColor[2]);
     doc.text(
-      `PKR ${profit.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${marginPct}%)`,
+      `${formatCurrency(profit, { decimals: 2 })} (${marginPct}%)`,
       marginX,
       y + 8.8,
     );

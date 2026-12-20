@@ -314,10 +314,16 @@ export class CustomersService {
 
     if (Number(customer.creditBalance) !== 0) {
       const bal = Number(customer.creditBalance);
+      const primaryStore = await this.prisma.store.findFirst({
+        where: { tenantId, isActive: true },
+        select: { currency: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const currency = primaryStore?.currency || 'PKR';
       throw new BadRequestException(
         bal > 0
-          ? `Cannot delete customer with an active Khata credit balance of PKR ${bal.toLocaleString()}. Settle the account first.`
-          : `Cannot delete customer with an active advance deposit balance of PKR ${Math.abs(bal).toLocaleString()}. Settle the account first.`,
+          ? `Cannot delete customer with an active Khata credit balance of ${currency} ${bal.toLocaleString()}. Settle the account first.`
+          : `Cannot delete customer with an active advance deposit balance of ${currency} ${Math.abs(bal).toLocaleString()}. Settle the account first.`,
       );
     }
 
@@ -603,9 +609,16 @@ export class CustomersService {
         },
       });
 
+      const primaryStore = await tx.store.findFirst({
+        where: { tenantId, isActive: true },
+        select: { currency: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const currency = primaryStore?.currency || 'PKR';
+
       return {
         success: true,
-        message: `Payment of PKR ${paymentAmount.toLocaleString()} recorded successfully for ${customer.name}`,
+        message: `Payment of ${currency} ${paymentAmount.toLocaleString()} recorded successfully for ${customer.name}`,
         payment: {
           id: payment.id,
           amount: Number(payment.amount),

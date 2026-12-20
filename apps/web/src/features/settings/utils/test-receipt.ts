@@ -4,6 +4,7 @@ export interface SampleReceiptInput {
   storeId?: string;
   storeName: string;
   storeAddress?: string;
+  currency?: string;
   receiptFooter?: string;
   cashierId?: string;
   cashierName?: string;
@@ -28,6 +29,7 @@ export function buildSampleTestSale(input: SampleReceiptInput): SaleDetailRespon
       id: input.storeId ?? 'sample',
       name: input.storeName || 'Dispenco Pharmacy',
       address: input.storeAddress || 'Main Boulevard, Lahore',
+      currency: input.currency,
       receiptFooter:
         input.receiptFooter ||
         'Thank you for choosing us! Retain receipt for returns/exchanges within 7 days.',

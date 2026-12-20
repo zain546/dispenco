@@ -61,7 +61,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { productsApi, ProductData } from '@/features/inventory/services/products-api';
 import { useStore } from '@/context/store-context';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { formatDate } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
 const OcrPrescriptionModal = dynamic(
   () => import('./ocr-prescription-modal').then((m) => m.OcrPrescriptionModal),
@@ -752,7 +752,7 @@ return (
                       Dispensed at POS Counter (Receipt #{selectedRx.sale.receiptNumber})
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Billed Amount: {Number(selectedRx.sale.totalAmount).toLocaleString()} PKR • Dispensing Audit Verified
+                      Billed Amount: {formatCurrency(Number(selectedRx.sale.totalAmount))} • Dispensing Audit Verified
                     </p>
                   </div>
                 </div>

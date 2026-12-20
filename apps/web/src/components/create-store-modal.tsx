@@ -15,13 +15,21 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useStore } from '@/context/store-context';
+import { DEFAULT_STORE_CURRENCY, SUPPORTED_CURRENCIES } from '@/lib/currency';
 import { Store, Loader2, MapPin, Building2, Receipt, CalendarClock } from 'lucide-react';
 
 const createStoreSchema = z.object({
   name: z.string().min(2, 'Store name must be at least 2 characters'),
   address: z.string().optional(),
-  currency: z.string().default('PKR'),
+  currency: z.string().default(DEFAULT_STORE_CURRENCY),
   taxRate: z
     .string()
     .optional()
@@ -42,25 +50,29 @@ interface CreateStoreModalProps {
 }
 
 export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreModalProps) {
-  const { createStore } = useStore();
+  const { createStore, currency: activeCurrency } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<CreateStoreFormValues>({
     resolver: zodResolver(createStoreSchema) as any,
     defaultValues: {
       name: '',
       address: '',
-      currency: 'PKR',
+      currency: activeCurrency || DEFAULT_STORE_CURRENCY,
       taxRate: '0' as any,
       expiryAlertDays: '90' as any,
       receiptFooter: 'Thank you for choosing our pharmacy!',
     },
   });
+
+  const selectedCurrency = watch('currency') || activeCurrency || DEFAULT_STORE_CURRENCY;
 
   const onSubmit = async (data: CreateStoreFormValues) => {
     try {
@@ -68,7 +80,7 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
       await createStore({
         name: data.name.trim(),
         address: data.address?.trim() || undefined,
-        currency: data.currency || 'PKR',
+        currency: data.currency || DEFAULT_STORE_CURRENCY,
         taxRate: Number(data.taxRate) || 0,
         expiryAlertDays: Number(data.expiryAlertDays) || 90,
         receiptFooter: data.receiptFooter?.trim() || undefined,
@@ -135,7 +147,21 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
               <Label htmlFor="currency" className="text-xs font-semibold">
                 Currency
               </Label>
-              <Input id="currency" defaultValue="PKR" {...register('currency')} />
+              <Select
+                value={selectedCurrency}
+                onValueChange={(val) => setValue('currency', val, { shouldDirty: true })}
+              >
+                <SelectTrigger id="currency" className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SUPPORTED_CURRENCIES.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Tax Rate % */}

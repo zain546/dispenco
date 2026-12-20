@@ -40,7 +40,7 @@ import { formatCurrency } from '@/lib/format';
 import { toast } from 'sonner';
 
 export function ChainManagementView() {
-  const { stores, isMultiStore, setActiveStoreId, refreshStores } = useStore();
+  const { stores, isMultiStore, setActiveStoreId, refreshStores, currency } = useStore();
   const [data, setData] = useState<ChainOverviewData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -571,7 +571,7 @@ export function ChainManagementView() {
                         <div className="flex items-center justify-between p-2 rounded-lg bg-primary/10 border border-primary/20 text-xs">
                           <span className="font-semibold text-primary">{selectedProduct.name}</span>
                           <span className="text-muted-foreground text-micro">
-                            Current: {selectedProduct.latestSellPrice?.toFixed(2) ?? 'N/A'} PKR
+                            Current: {selectedProduct.latestSellPrice?.toFixed(2) ?? 'N/A'} {currency}
                           </span>
                         </div>
                       )}
@@ -591,7 +591,7 @@ export function ChainManagementView() {
                             >
                               <span className="font-medium text-foreground">{p.name}</span>
                               <span className="text-micro text-muted-foreground">
-                                {p.latestSellPrice ? `${p.latestSellPrice.toFixed(2)} PKR` : 'No price'}
+                                {p.latestSellPrice ? `${p.latestSellPrice.toFixed(2)} ${currency}` : 'No price'}
                               </span>
                             </button>
                           ))}
@@ -622,7 +622,7 @@ export function ChainManagementView() {
                         onChange={() => setAdjustmentType('FIXED')}
                         className="accent-primary"
                       />
-                      <span>Fixed Sell Price (PKR)</span>
+                      <span>Fixed Sell Price ({currency})</span>
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer font-medium">
                       <input
@@ -640,7 +640,7 @@ export function ChainManagementView() {
                     <div className="space-y-1">
                       <Input
                         type="number"
-                        placeholder="e.g. 150.00 PKR"
+                        placeholder={`e.g. 150.00 ${currency}`}
                         value={newPriceInput}
                         onChange={(e) => setNewPriceInput(e.target.value)}
                         className="h-8.5 text-xs font-mono"

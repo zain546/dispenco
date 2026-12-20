@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { storesApi, StoreData, CreateStorePayload } from '@/lib/stores-api';
+import { DEFAULT_STORE_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
+import { setActiveCurrency } from '@/lib/format';
 import { useAuth } from './auth-context';
 import { toast } from 'sonner';
 
@@ -9,6 +11,7 @@ interface StoreContextType {
   stores: StoreData[];
   activeStoreId: string;
   activeStore: StoreData | null;
+  currency: string;
   isAllStores: boolean;
   isMultiStore: boolean;
   storeCount: number;
@@ -173,12 +176,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const isAllStores = activeStoreId === 'all';
   const isStoreReady = !isLoading && (Boolean(activeStoreId) || stores.length === 0);
+  const currency = normalizeCurrencyCode(
+    activeStore?.currency || stores[0]?.currency || DEFAULT_STORE_CURRENCY,
+  );
+
+  // Sync module-level formatter synchronously so child renders and non-hook helpers see the latest store currency immediately.
+  setActiveCurrency(currency);
+
+  useEffect(() => {
+    setActiveCurrency(currency);
+  }, [currency]);
 
   const contextValue = useMemo<StoreContextType>(
     () => ({
       stores,
       activeStoreId,
       activeStore,
+      currency,
       isAllStores,
       isMultiStore: stores.length > 1,
       storeCount: stores.length,
@@ -192,6 +206,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       stores,
       activeStoreId,
       activeStore,
+      currency,
       isAllStores,
       isLoading,
       isStoreReady,
@@ -214,4 +229,8 @@ export function useStore() {
     throw new Error('useStore must be used within a StoreProvider');
   }
   return context;
+}
+
+export function useCurrency(): string {
+  return useStore().currency;
 }
