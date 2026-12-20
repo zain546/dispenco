@@ -1,5 +1,6 @@
 import { SaleDetailResponse, SaleResponse } from '../services/sales-api';
 import { formatCurrency, formatDateTime } from '@/lib/format';
+import { getPosPreferences } from '@/lib/pos-preferences';
 
 export type ThermalPaperWidth = '80mm' | '58mm';
 
@@ -49,7 +50,7 @@ export function buildThermalReceiptHtml(
   options: PrintThermalReceiptOptions = {},
 ): string {
   const rawSale = sale as SaleDetailResponse & SaleResponse;
-  const paperWidth = options.paperWidth ?? '80mm';
+  const paperWidth = options.paperWidth ?? getPosPreferences().paperWidth;
   const printableWidth = paperWidth === '58mm' ? '52mm' : '72mm';
   const baseFontSize = paperWidth === '58mm' ? '10px' : '11px';
 

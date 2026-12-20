@@ -23,6 +23,16 @@ export interface CreateStorePayload {
   expiryAlertDays?: number;
 }
 
+export interface UpdateStorePayload {
+  name?: string;
+  address?: string;
+  currency?: string;
+  taxRate?: number;
+  receiptFooter?: string;
+  expiryAlertDays?: number;
+  isActive?: boolean;
+}
+
 export interface ChainStoreSummary {
   id: string;
   name: string;
@@ -80,6 +90,19 @@ export const storesApi = {
 
   async getStores(): Promise<{ success: boolean; data: StoreData[]; total: number }> {
     const { data } = await apiClient.get('/stores');
+    return data;
+  },
+
+  async updateStore(
+    id: string,
+    payload: UpdateStorePayload,
+  ): Promise<{ success: boolean; data: StoreData; message?: string }> {
+    const { data } = await apiClient.patch(`/stores/${id}`, payload);
+    return data;
+  },
+
+  async deleteStore(id: string): Promise<{ success: boolean; message?: string }> {
+    const { data } = await apiClient.delete(`/stores/${id}`);
     return data;
   },
 

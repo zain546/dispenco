@@ -24,6 +24,7 @@ export function sessionProfile(user: SessionUser) {
     id: user.id,
     email: user.email,
     name: user.name,
+    phone: user.phone ?? null,
     tenantId: user.tenantId,
     storeId: store?.id,
     storeName: store?.name,

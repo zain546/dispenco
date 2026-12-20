@@ -1,0 +1,147 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { apiClient } from '@/lib/api';
+import { queryKeys } from '@/lib/query-keys';
+import { getErrorMessage } from '@/lib/errors';
+import { storesApi, type UpdateStorePayload } from '@/lib/stores-api';
+import { taxRatesApi, type TaxRateData } from '../services/tax-rates-api';
+import { useAuth } from '@/context/auth-context';
+import { useStore } from '@/context/store-context';
+
+export function useTaxRates(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.taxRates.all,
+    queryFn: () => taxRatesApi.getTaxRates(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateTaxRate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: TaxRateData) => taxRatesApi.createTaxRate(payload),
+    onSuccess: () => {
+      toast.success('Tax rate created');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.taxRates.all });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to create tax rate'));
+    },
+  });
+}
+
+export function useUpdateTaxRate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<TaxRateData> }) =>
+      taxRatesApi.updateTaxRate(id, payload),
+    onSuccess: () => {
+      toast.success('Tax rate updated');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.taxRates.all });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to update tax rate'));
+    },
+  });
+}
+
+export function useDeleteTaxRate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => taxRatesApi.deleteTaxRate(id),
+    onSuccess: () => {
+      toast.success('Tax rate removed');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.taxRates.all });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to delete tax rate'));
+    },
+  });
+}
+
+export function useUpdateStore() {
+  const queryClient = useQueryClient();
+  const { refreshStores } = useStore();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateStorePayload }) =>
+      storesApi.updateStore(id, payload),
+    onSuccess: async () => {
+      toast.success('Store settings saved');
+      await queryClient.invalidateQueries({ queryKey: queryKeys.stores.all });
+      await refreshStores();
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to update store settings'));
+    },
+  });
+}
+
+export function useDeleteStore() {
+  const queryClient = useQueryClient();
+  const { refreshStores } = useStore();
+  return useMutation({
+    mutationFn: (id: string) => storesApi.deleteStore(id),
+    onSuccess: async () => {
+      toast.success('Store branch archived');
+      await queryClient.invalidateQueries({ queryKey: queryKeys.stores.all });
+      await refreshStores();
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to archive store branch'));
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const { refreshSession } = useAuth();
+  return useMutation({
+    mutationFn: async (payload: { name?: string; phone?: string }) => {
+      const { data } = await apiClient.patch('/auth/me', payload);
+      return data;
+    },
+    onSuccess: async () => {
+      toast.success('Profile updated');
+      await refreshSession();
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to update profile'));
+    },
+  });
+}
+
+export function useChangePassword() {
+  const { refreshSession } = useAuth();
+  return useMutation({
+    mutationFn: async (payload: { currentPassword: string; newPassword: string }) => {
+      const { data } = await apiClient.post('/auth/change-password', payload);
+      return data as { success: boolean; message?: string };
+    },
+    onSuccess: async (data) => {
+      toast.success(data?.message || 'Password updated. All other devices have been signed out.');
+      await refreshSession();
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to update password'));
+    },
+  });
+}
+
+export function useRevokeOtherSessions() {
+  const { refreshSession } = useAuth();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post('/auth/revoke-other-sessions');
+      return data as { success: boolean; message?: string };
+    },
+    onSuccess: async (data) => {
+      toast.success(data?.message || 'Signed out of all other devices');
+      await refreshSession();
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to sign out other devices'));
+    },
+  });
+}

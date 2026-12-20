@@ -1,0 +1,579 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Building2,
+  Check,
+  Plus,
+  Printer,
+  ReceiptText,
+  Store,
+  Trash2,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { CreateStoreModal } from '@/components/create-store-modal';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { useStore } from '@/context/store-context';
+import { useAuth } from '@/context/auth-context';
+import type { StoreData } from '@/lib/stores-api';
+import {
+  DEFAULT_POS_PREFERENCES,
+  getPosPreferences,
+  savePosPreferences,
+  type PosPreferences,
+} from '@/lib/pos-preferences';
+import { printThermalReceipt } from '@/features/sales/utils/thermal-print';
+import type { SaleDetailResponse } from '@/features/sales/services/sales-api';
+import { useDeleteStore, useUpdateStore } from '../hooks/use-settings-queries';
+
+export function StorePosSettingsView() {
+  const { stores, activeStore, setActiveStoreId } = useStore();
+  const { user } = useAuth();
+  const [selectedStoreId, setSelectedStoreId] = useState<string>('');
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<StoreData | null>(null);
+
+  const selectedStore = useMemo<StoreData | null>(() => {
+    if (selectedStoreId) {
+      return stores.find((s) => s.id === selectedStoreId) ?? activeStore ?? stores[0] ?? null;
+    }
+    return activeStore ?? stores[0] ?? null;
+  }, [selectedStoreId, stores, activeStore]);
+
+  // Store form fields
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [currency, setCurrency] = useState('PKR');
+  const [taxRate, setTaxRate] = useState('0');
+  const [expiryAlertDays, setExpiryAlertDays] = useState('90');
+  const [receiptFooter, setReceiptFooter] = useState('');
+
+  // Per-counter POS / Thermal printer preferences
+  const [posPrefs, setPosPrefs] = useState<PosPreferences>(DEFAULT_POS_PREFERENCES);
+
+  const updateStore = useUpdateStore();
+  const deleteStore = useDeleteStore();
+
+  useEffect(() => {
+    setPosPrefs(getPosPreferences());
+  }, []);
+
+  useEffect(() => {
+    if (!selectedStore) return;
+    setName(selectedStore.name ?? '');
+    setAddress(selectedStore.address ?? '');
+    setCurrency(selectedStore.currency ?? 'PKR');
+    setTaxRate(String(Number(selectedStore.taxRate ?? 0)));
+    setExpiryAlertDays(String(selectedStore.expiryAlertDays ?? 90));
+    setReceiptFooter(selectedStore.receiptFooter ?? '');
+  }, [selectedStore]);
+
+  const handleSaveStore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedStore || name.trim().length < 2) return;
+    const parsedTax = Number(taxRate);
+    const parsedExpiry = Number(expiryAlertDays);
+    if (Number.isNaN(parsedTax) || parsedTax < 0 || parsedTax > 100) {
+      toast.error('Tax rate must be between 0 and 100');
+      return;
+    }
+    if (!Number.isInteger(parsedExpiry) || parsedExpiry < 1 || parsedExpiry > 365) {
+      toast.error('Expiry alert days must be between 1 and 365');
+      return;
+    }
+
+    await updateStore.mutateAsync({
+      id: selectedStore.id,
+      payload: {
+        name: name.trim(),
+        address: address.trim(),
+        currency: currency.trim() || 'PKR',
+        taxRate: parsedTax,
+        expiryAlertDays: parsedExpiry,
+        receiptFooter: receiptFooter.trim(),
+      },
+    });
+  };
+
+  const handlePrefChange = (patch: Partial<PosPreferences>) => {
+    const updated = savePosPreferences(patch);
+    setPosPrefs(updated);
+    toast.success('Counter printer preferences updated for this device');
+  };
+
+  const handlePrintTestReceipt = () => {
+    const nowIso = new Date().toISOString();
+    const sampleSale = {
+      id: 'test-receipt',
+      receiptNumber: 'REC-TEST-0001',
+      status: 'COMPLETED',
+      createdAt: nowIso,
+      subtotal: 420,
+      discountAmount: 20,
+      taxAmount: 0,
+      totalAmount: 400,
+      doctorName: 'Self',
+      store: {
+        id: selectedStore?.id ?? 'sample',
+        name: name.trim() || selectedStore?.name || 'Dispenco Pharmacy',
+        address: address.trim() || selectedStore?.address || 'Main Boulevard, Lahore',
+        receiptFooter:
+          receiptFooter.trim() ||
+          'Thank you for choosing us! Retain receipt for returns/exchanges within 7 days.',
+      },
+      user: { id: user?.id ?? 'u', name: user?.name ?? 'Counter Pharmacist' },
+      payments: [{ id: 'p1', method: 'CASH', amount: 400, status: 'COMPLETED' }],
+      items: [
+        {
+          id: 'i1',
+          quantity: 2,
+          unitPrice: 120,
+          discount: 0,
+          taxApplied: 0,
+          unitType: 'PACK',
+          product: { name: 'Panadol 500mg', unit: 'Pack' },
+          batch: { batchNumber: 'B-2026-01', expiryDate: '2027-08-31T00:00:00.000Z' },
+        },
+        {
+          id: 'i2',
+          quantity: 1,
+          unitPrice: 180,
+          discount: 20,
+          taxApplied: 0,
+          unitType: 'PACK',
+          product: { name: 'Augmentin 625mg', unit: 'Pack' },
+          batch: { batchNumber: 'B-2026-09', expiryDate: '2027-11-30T00:00:00.000Z' },
+        },
+      ],
+    } as unknown as SaleDetailResponse;
+
+    const ok = printThermalReceipt(sampleSale, {
+      storeName: name.trim() || selectedStore?.name,
+      paperWidth: posPrefs.paperWidth,
+    });
+    if (!ok) {
+      toast.error('Unable to open print dialog in this browser');
+    }
+  };
+
+  const handleArchiveStore = async () => {
+    if (!archiveTarget) return;
+    await deleteStore.mutateAsync(archiveTarget.id);
+    setArchiveTarget(null);
+  };
+
+  const activeStoreCount = stores.filter((s) => s.isActive).length;
+
+  return (
+    <div className="space-y-6">
+      {/* Store Profile & Receipt Settings */}
+      <Card className="rounded-2xl border-border/80 shadow-xs">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Store className="size-4 text-primary" />
+                Pharmacy Branch Profile &amp; Receipt Identity
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                Configure your pharmacy name, address, FEFO expiry warning threshold, and custom thermal receipt footer.
+              </CardDescription>
+            </div>
+
+            {stores.length > 1 && selectedStore && (
+              <Select
+                value={selectedStore.id}
+                onValueChange={(val) => setSelectedStoreId(val)}
+              >
+                <SelectTrigger className="w-full sm:w-56 h-8.5 text-xs">
+                  <SelectValue placeholder="Select branch to edit" />
+                </SelectTrigger>
+                <SelectContent>
+                  {stores.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+        </CardHeader>
+
+        <form onSubmit={handleSaveStore}>
+          <CardContent className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="store-name" className="text-xs">
+                  Pharmacy / Branch Name
+                </Label>
+                <Input
+                  id="store-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Al-Shifa Pharmacy — Gulberg Branch"
+                  required
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="store-address" className="text-xs">
+                  Street Address (printed on receipts)
+                </Label>
+                <Input
+                  id="store-address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. Shop 14, Main Market, Gulberg II, Lahore"
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="store-currency" className="text-xs">
+                  Currency
+                </Label>
+                <Select value={currency} onValueChange={setCurrency}>
+                  <SelectTrigger id="store-currency" className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PKR">PKR — Pakistani Rupee</SelectItem>
+                    <SelectItem value="USD">USD — US Dollar</SelectItem>
+                    <SelectItem value="AED">AED — UAE Dirham</SelectItem>
+                    <SelectItem value="SAR">SAR — Saudi Riyal</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="store-tax-rate" className="text-xs">
+                  Default Store Tax Rate (%)
+                </Label>
+                <Input
+                  id="store-tax-rate"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  value={taxRate}
+                  onChange={(e) => setTaxRate(e.target.value)}
+                  className="h-9 text-xs"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Keep 0% for exempt medicines; set product-specific GST under Tax Rates.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="store-expiry-days" className="text-xs">
+                  FEFO Expiry Alert Window (Days)
+                </Label>
+                <div className="flex items-center gap-1.5">
+                  {[30, 60, 90].map((preset) => (
+                    <Button
+                      key={preset}
+                      type="button"
+                      size="sm"
+                      variant={expiryAlertDays === String(preset) ? 'default' : 'outline'}
+                      className="h-9 px-2.5 text-xs"
+                      onClick={() => setExpiryAlertDays(String(preset))}
+                    >
+                      {preset}d
+                    </Button>
+                  ))}
+                  <Input
+                    id="store-expiry-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={expiryAlertDays}
+                    onChange={(e) => setExpiryAlertDays(e.target.value)}
+                    className="h-9 text-xs flex-1 min-w-[64px]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+              <div className="lg:col-span-2 space-y-1.5">
+                <Label htmlFor="store-receipt-footer" className="text-xs">
+                  Custom Thermal Receipt Footer
+                </Label>
+                <Textarea
+                  id="store-receipt-footer"
+                  value={receiptFooter}
+                  onChange={(e) => setReceiptFooter(e.target.value)}
+                  placeholder="e.g. Thank you! No returns without original receipt within 7 days. DRAP Reg #..."
+                  rows={3}
+                  className="text-xs"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Printed at the bottom of every 58mm/80mm thermal slip and A4 invoice for this branch.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-dashed border-border bg-muted/30 p-3.5 text-center space-y-1">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center justify-center gap-1">
+                  <ReceiptText className="size-3" />
+                  Receipt Preview ({posPrefs.paperWidth})
+                </div>
+                <div className="font-mono text-[11px] font-bold text-foreground truncate pt-1">
+                  {name.trim() || 'Pharmacy Store'}
+                </div>
+                {address.trim() && (
+                  <div className="font-mono text-[10px] text-muted-foreground line-clamp-2">
+                    {address.trim()}
+                  </div>
+                )}
+                <div className="border-t border-dashed border-border/80 my-2" />
+                <div className="font-mono text-[10px] text-muted-foreground italic line-clamp-3">
+                  {receiptFooter.trim() ||
+                    'Thank you for choosing us! Retain receipt for returns/exchanges within 7 days.'}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+
+          <CardFooter className="border-t border-border/60 pt-4 flex justify-end">
+            <Button
+              type="submit"
+              size="sm"
+              className="h-8.5 text-xs gap-1.5"
+              disabled={!selectedStore || name.trim().length < 2 || updateStore.isPending}
+            >
+              <Check className="size-3.5" />
+              {updateStore.isPending ? 'Saving...' : 'Save Branch Settings'}
+            </Button>
+          </CardFooter>
+        </form>
+      </Card>
+
+      {/* POS & Thermal Printer Preferences (Per Counter / Browser) */}
+      <Card className="rounded-2xl border-border/80 shadow-xs">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Printer className="size-4 text-primary" />
+                Counter Thermal Printer &amp; POS Preferences
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                Saved locally for this browser/counter so different counters can use 80mm or 58mm printers independently.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5 shrink-0"
+              onClick={handlePrintTestReceipt}
+            >
+              <Printer className="size-3.5" />
+              Print Test Receipt
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="thermal-paper-width" className="text-xs">
+                Thermal Paper Roll Width
+              </Label>
+              <Select
+                value={posPrefs.paperWidth}
+                onValueChange={(val) =>
+                  handlePrefChange({ paperWidth: val as PosPreferences['paperWidth'] })
+                }
+              >
+                <SelectTrigger id="thermal-paper-width" className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="80mm">80mm Standard POS Roll (Recommended)</SelectItem>
+                  <SelectItem value="58mm">58mm Compact Thermal Roll</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="default-print-format" className="text-xs">
+                Default Receipt Format
+              </Label>
+              <Select
+                value={posPrefs.defaultPrintFormat}
+                onValueChange={(val) =>
+                  handlePrefChange({
+                    defaultPrintFormat: val as PosPreferences['defaultPrintFormat'],
+                  })
+                }
+              >
+                <SelectTrigger id="default-print-format" className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="thermal">Thermal Slip (58mm / 80mm)</SelectItem>
+                  <SelectItem value="a4">A4 Tax Invoice PDF</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 p-3.5">
+            <div className="space-y-0.5 pr-4">
+              <Label htmlFor="auto-print-sale" className="text-xs font-medium cursor-pointer">
+                Auto-open print dialog after completing a POS sale
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                Saves a click on busy counters by automatically opening the receipt print dialog on checkout.
+              </p>
+            </div>
+            <Switch
+              id="auto-print-sale"
+              checked={posPrefs.autoPrintAfterSale}
+              onCheckedChange={(checked) => handlePrefChange({ autoPrintAfterSale: checked })}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Branches Directory */}
+      <Card className="rounded-2xl border-border/80 shadow-xs overflow-hidden">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Building2 className="size-4 text-primary" />
+              Pharmacy Branches ({stores.length})
+            </CardTitle>
+            <CardDescription className="text-xs mt-0.5">
+              Add additional pharmacy branches to unlock inter-store transfers and Chain Operations.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 text-xs gap-1.5 shrink-0"
+            onClick={() => setCreateModalOpen(true)}
+          >
+            <Plus className="size-3.5" />
+            Add Branch
+          </Button>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Branch</TableHead>
+                  <TableHead>Tax &amp; Expiry</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stores.map((s) => {
+                  const isCurrent = activeStore?.id === s.id;
+                  return (
+                    <TableRow key={s.id}>
+                      <TableCell>
+                        <div className="font-medium text-xs text-foreground flex items-center gap-2">
+                          <span>{s.name}</span>
+                          {isCurrent && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Active Branch
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {s.address || 'No address configured'}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground tabular-nums">
+                        {Number(s.taxRate ?? 0)}% tax • {s.expiryAlertDays ?? 90}d expiry alert
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          variant={s.isActive ? 'success' : 'neutral'}
+                          label={s.isActive ? 'Active' : 'Archived'}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            onClick={() => {
+                              setSelectedStoreId(s.id);
+                              setActiveStoreId(s.id);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          {s.isActive && activeStoreCount > 1 && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                              aria-label={`Archive ${s.name}`}
+                              onClick={() => setArchiveTarget(s)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <CreateStoreModal open={createModalOpen} onOpenChange={setCreateModalOpen} />
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        onOpenChange={(open) => !open && setArchiveTarget(null)}
+        title={`Archive ${archiveTarget?.name ?? 'branch'}?`}
+        description="Archived branches are hidden from active POS operations while keeping all historical sales and batch records intact."
+        confirmLabel="Archive Branch"
+        variant="destructive"
+        isLoading={deleteStore.isPending}
+        onConfirm={handleArchiveStore}
+      />
+    </div>
+  );
+}

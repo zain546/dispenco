@@ -26,6 +26,9 @@ async function forward(request: NextRequest, context: Context) {
     return NextResponse.json({ message: 'Invalid request origin' }, { status: 403 });
   }
   const publicAuth = ['auth/login', 'auth/signup'].includes(endpoint) && request.method === 'POST';
+  const sessionRotate =
+    ['auth/change-password', 'auth/revoke-other-sessions'].includes(endpoint) &&
+    request.method === 'POST';
   if (endpoint === 'auth/refresh')
     return NextResponse.json({ message: 'Not found' }, { status: 404 });
   let tokens: SessionTokens = {
@@ -62,7 +65,7 @@ async function forward(request: NextRequest, context: Context) {
       if (!upstream.ok && upstream.status !== 401) throw new Error('Unable to revoke session');
       return writeSession(NextResponse.json({ success: true }), null);
     }
-    if (publicAuth && upstream.ok) {
+    if ((publicAuth || sessionRotate) && upstream.ok) {
       const data = await upstream.json();
       if (typeof data.accessToken !== 'string') throw new Error('Invalid session response');
       tokens = responseTokens(upstream, data.accessToken);

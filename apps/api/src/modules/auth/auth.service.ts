@@ -1,5 +1,5 @@
 import { STARTER_PLAN } from '@dispenco/types';
-import { Injectable, Logger, Optional, UnauthorizedException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, Optional, UnauthorizedException, ConflictException, ServiceUnavailableException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Response, Request } from 'express';
@@ -10,6 +10,7 @@ import { RedisCacheService } from '../cache/redis-cache.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SignupDto } from './dtos/signup.dto';
 import { LoginDto } from './dtos/login.dto';
+import { ChangePasswordDto, UpdateProfileDto } from './dtos/account.dto';
 import { sessionProfile, sessionUserInclude } from './session-user';
 import { JwtPayload, AuthenticatedUser } from './interfaces/jwt-payload.interface';
 
@@ -228,6 +229,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         name: user.name,
+        phone: profile.phone,
         tenantId: user.tenantId,
         storeId,
         storeName,
@@ -322,6 +324,115 @@ export class AuthService {
     return {
       success: true,
       message: 'Logged out successfully',
+    };
+  }
+
+  async updateProfile(authUser: AuthenticatedUser, dto: UpdateProfileDto) {
+    if (dto.name === undefined && dto.phone === undefined) {
+      throw new BadRequestException('Provide at least one profile field to update');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: authUser.userId },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone || null } : {}),
+      },
+      include: sessionUserInclude,
+    });
+
+    if (this.cache) {
+      await this.cache.delByPattern(`auth:session:${authUser.userId}:*`);
+    }
+
+    return {
+      success: true,
+      user: sessionProfile(updated),
+      message: 'Profile updated successfully',
+    };
+  }
+
+  async changePassword(authUser: AuthenticatedUser, dto: ChangePasswordDto, res: Response) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: authUser.userId },
+      include: sessionUserInclude,
+    });
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const isCurrentValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!isCurrentValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException('New password must be different from your current password');
+    }
+
+    const newPasswordHash = await bcrypt.hash(dto.newPassword, 12);
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: newPasswordHash,
+        tokenVersion: { increment: 1 },
+        refreshTokenHash: null,
+      },
+      include: sessionUserInclude,
+    });
+
+    if (this.cache) {
+      await this.cache.delByPattern(`auth:session:${user.id}:*`);
+    }
+
+    const profile = sessionProfile(updated);
+    const { accessToken, refreshToken } = this.generateTokens({
+      sub: updated.id,
+      email: updated.email,
+      tenantId: updated.tenantId,
+      tokenVersion: updated.tokenVersion,
+      role: profile.role,
+      permissions: profile.permissions,
+    });
+    this.setAuthCookies(res, accessToken, refreshToken);
+
+    return {
+      success: true,
+      accessToken,
+      message: 'Password updated. All other devices have been signed out.',
+    };
+  }
+
+  async revokeOtherSessions(authUser: AuthenticatedUser, res: Response) {
+    const updated = await this.prisma.user.update({
+      where: { id: authUser.userId },
+      data: {
+        tokenVersion: { increment: 1 },
+        refreshTokenHash: null,
+      },
+      include: sessionUserInclude,
+    });
+
+    if (this.cache) {
+      await this.cache.delByPattern(`auth:session:${updated.id}:*`);
+    }
+
+    const profile = sessionProfile(updated);
+    const { accessToken, refreshToken } = this.generateTokens({
+      sub: updated.id,
+      email: updated.email,
+      tenantId: updated.tenantId,
+      tokenVersion: updated.tokenVersion,
+      role: profile.role,
+      permissions: profile.permissions,
+    });
+    this.setAuthCookies(res, accessToken, refreshToken);
+
+    return {
+      success: true,
+      accessToken,
+      message: 'All other active sessions have been signed out.',
     };
   }
 

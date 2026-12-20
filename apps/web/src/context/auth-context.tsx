@@ -11,6 +11,7 @@ export interface UserSession {
   id: string;
   email: string;
   name: string;
+  phone?: string | null;
   tenantId: string;
   storeId?: string;
   storeName?: string;
@@ -47,6 +48,7 @@ function isSameUserSession(a: UserSession | null, b: UserSession | null): boolea
     a.id !== b.id ||
     a.email !== b.email ||
     a.name !== b.name ||
+    (a.phone ?? null) !== (b.phone ?? null) ||
     a.tenantId !== b.tenantId ||
     a.storeId !== b.storeId ||
     a.storeName !== b.storeName ||

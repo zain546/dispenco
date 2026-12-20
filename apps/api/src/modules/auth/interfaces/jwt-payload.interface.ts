@@ -11,6 +11,7 @@ export interface JwtPayload {
 export interface AuthenticatedUser {
   id: string;
   name: string;
+  phone?: string | null;
   storeId?: string;
   storeName?: string;
   userId: string;
