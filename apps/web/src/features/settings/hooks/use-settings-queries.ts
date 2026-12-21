@@ -8,7 +8,6 @@ import { getErrorMessage } from '@/lib/errors';
 import { storesApi, type UpdateStorePayload } from '@/lib/stores-api';
 import { taxRatesApi, type TaxRateData } from '../services/tax-rates-api';
 import { useAuth } from '@/context/auth-context';
-import { useStore } from '@/context/store-context';
 
 export function useTaxRates(enabled = true) {
   return useQuery({
@@ -76,7 +75,6 @@ export function useAllStoresWithArchived(enabled = true) {
 
 export function useUpdateStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateStorePayload }) =>
@@ -88,7 +86,6 @@ export function useUpdateStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },
@@ -100,7 +97,6 @@ export function useUpdateStore() {
 
 export function useDeleteStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: (id: string) => storesApi.deleteStore(id),
@@ -111,7 +107,6 @@ export function useDeleteStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },
@@ -123,7 +118,6 @@ export function useDeleteStore() {
 
 export function useRestoreStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: (id: string) => storesApi.updateStore(id, { isActive: true }),
@@ -134,7 +128,6 @@ export function useRestoreStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },
@@ -146,7 +139,6 @@ export function useRestoreStore() {
 
 export function usePermanentDeleteStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: (id: string) => storesApi.deleteStore(id, { permanent: true }),
@@ -157,7 +149,6 @@ export function usePermanentDeleteStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },

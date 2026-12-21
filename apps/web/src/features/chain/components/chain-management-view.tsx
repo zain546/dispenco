@@ -32,7 +32,11 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { storesApi, ChainOverviewData, ChainStoreSummary } from '@/lib/stores-api';
+import {
+  useBroadcastSetting,
+  useBulkPricePush,
+  useChainOverview,
+} from '../hooks/use-chain-queries';
 import { productsApi, ProductData } from '@/features/inventory/services/products-api';
 import { CreateStoreModal } from '@/components/create-store-modal';
 import { useStore } from '@/context/store-context';
@@ -41,10 +45,17 @@ import { toast } from 'sonner';
 
 export function ChainManagementView() {
   const { stores, activeStoreId, isAllStores, isMultiStore, setActiveStoreId, refreshStores, currency } = useStore();
-  const [data, setData] = useState<ChainOverviewData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+
+  const {
+    data = null,
+    isLoading,
+    isFetching: isRefreshing,
+    error: overviewError,
+    refetch: refetchOverview,
+  } = useChainOverview();
+  const bulkPricePushMutation = useBulkPricePush();
+  const broadcastSettingMutation = useBroadcastSetting();
 
   // Bulk Price Push State
   const [pricePushMode, setPricePushMode] = useState<'SINGLE' | 'CATEGORY'>('SINGLE');
@@ -58,37 +69,32 @@ export function ChainManagementView() {
   const [percentAdjustmentInput, setPercentAdjustmentInput] = useState<string>('');
   const [selectedTargetStores, setSelectedTargetStores] = useState<string[]>([]);
   const [pricePushReason, setPricePushReason] = useState<string>('');
-  const [isSubmittingPricePush, setIsSubmittingPricePush] = useState(false);
+  const isSubmittingPricePush = bulkPricePushMutation.isPending;
 
   // Broadcast Settings State
   const [broadcastTargetStores, setBroadcastTargetStores] = useState<string[]>([]);
   const [broadcastTaxRate, setBroadcastTaxRate] = useState<string>('');
   const [broadcastReceiptFooter, setBroadcastReceiptFooter] = useState<string>('');
   const [broadcastExpiryDays, setBroadcastExpiryDays] = useState<string>('');
-  const [isSubmittingBroadcast, setIsSubmittingBroadcast] = useState(false);
-
-  const fetchOverview = useCallback(async () => {
-    try {
-      const res = await storesApi.getChainOverview();
-      if (res?.data) {
-        setData(res.data);
-        // Default target all stores
-        const allIds = res.data.stores.map((s) => s.id);
-        setSelectedTargetStores(allIds);
-        setBroadcastTargetStores(allIds);
-      }
-    } catch (err) {
-      console.error('Failed to load chain overview:', err);
-      toast.error('Failed to load multi-store chain metrics');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
+  const isSubmittingBroadcast = broadcastSettingMutation.isPending;
 
   useEffect(() => {
-    fetchOverview();
-  }, [fetchOverview]);
+    if (overviewError) {
+      toast.error('Failed to load multi-store chain metrics');
+    }
+  }, [overviewError]);
+
+  useEffect(() => {
+    if (data?.stores && data.stores.length > 0) {
+      const allIds = data.stores.map((s) => s.id);
+      setSelectedTargetStores((prev) => (prev.length === 0 ? allIds : prev));
+      setBroadcastTargetStores((prev) => (prev.length === 0 ? allIds : prev));
+    }
+  }, [data]);
+
+  const fetchOverview = useCallback(async () => {
+    await refetchOverview();
+  }, [refetchOverview]);
 
   // Search product for single-product price push
   useEffect(() => {
@@ -117,7 +123,6 @@ export function ChainManagementView() {
   }, [productSearchQuery, activeStoreId, isAllStores]);
 
   const handleRefresh = async () => {
-    setIsRefreshing(true);
     await Promise.all([fetchOverview(), refreshStores()]);
     toast.success('Multi-store data refreshed');
   };
@@ -191,7 +196,6 @@ export function ChainManagementView() {
       }
     }
 
-    setIsSubmittingPricePush(true);
     try {
       const payload = {
         productId: pricePushMode === 'SINGLE' ? selectedProduct?.id : undefined,
@@ -202,19 +206,16 @@ export function ChainManagementView() {
         reason: pricePushReason.trim() || undefined,
       };
 
-      const res = await storesApi.bulkPricePush(payload);
+      const res = await bulkPricePushMutation.mutateAsync(payload);
       toast.success(res.message || 'Pushed prices across branch stores successfully!');
       setNewPriceInput('');
       setPercentAdjustmentInput('');
       setSelectedProduct(null);
       setProductSearchQuery('');
       setPricePushReason('');
-      await fetchOverview();
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to push price update';
       toast.error(msg);
-    } finally {
-      setIsSubmittingPricePush(false);
     }
   };
 
@@ -248,19 +249,15 @@ export function ChainManagementView() {
       return;
     }
 
-    setIsSubmittingBroadcast(true);
     try {
-      const res = await storesApi.broadcastSetting(payload);
+      const res = await broadcastSettingMutation.mutateAsync(payload);
       toast.success(res.message || 'Settings broadcasted across branches successfully!');
       setBroadcastTaxRate('');
       setBroadcastReceiptFooter('');
       setBroadcastExpiryDays('');
-      await fetchOverview();
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to broadcast settings';
       toast.error(msg);
-    } finally {
-      setIsSubmittingBroadcast(false);
     }
   };
 

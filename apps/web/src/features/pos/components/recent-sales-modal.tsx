@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SaleResponse, ReturnRecord, salesApi } from '@/features/sales/services/sales-api';
+import { useVoidSale } from '@/features/sales/hooks/use-sales-queries';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { SensitiveValue } from '@/components/ui/sensitive-value';
 import { getErrorMessage } from '@/lib/errors';
@@ -42,7 +43,8 @@ export function RecentSalesModal({
   const [downloadingSaleId, setDownloadingSaleId] = useState<string | null>(null);
   const [saleToVoid, setSaleToVoid] = useState<SaleResponse | null>(null);
   const [voidReason, setVoidReason] = useState('Customer Return');
-  const [isVoiding, setIsVoiding] = useState(false);
+  const voidSaleMutation = useVoidSale();
+  const isVoiding = voidSaleMutation.isPending;
   const [saleIdToReturn, setSaleIdToReturn] = useState<string | null>(null);
   const [returnRecordForSlip, setReturnRecordForSlip] = useState<ReturnRecord | null>(null);
 
@@ -75,9 +77,11 @@ export function RecentSalesModal({
 
   const handleConfirmVoid = async () => {
     if (!saleToVoid) return;
-    setIsVoiding(true);
     try {
-      await salesApi.voidSale(saleToVoid.id, voidReason.trim() || 'Cashier Void');
+      await voidSaleMutation.mutateAsync({
+        saleId: saleToVoid.id,
+        reason: voidReason.trim() || 'Cashier Void',
+      });
       toast.success(`Sale #${saleToVoid.receiptNumber} voided successfully! Stock restored.`);
       setSaleToVoid(null);
       setVoidReason('Customer Return');
@@ -87,8 +91,6 @@ export function RecentSalesModal({
       }
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to void sale'));
-    } finally {
-      setIsVoiding(false);
     }
   };
 

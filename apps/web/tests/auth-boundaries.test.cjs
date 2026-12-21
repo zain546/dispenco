@@ -75,10 +75,12 @@ test('expired access refreshes through server cookies; invalid refresh is reject
   assert.equal((await proxy(request('/dashboard', 'refresh_token=invalid'))).status, 307);
 });
 test('permissions are enforced on the server and shared with client navigation', async () => {
-  assert.equal((await proxy(request('/settings', 'dispenco_access_token=staff-access'))).status, 403);
+  assert.equal((await proxy(request('/chain', 'dispenco_access_token=staff-access'))).status, 403);
   assert.equal((await proxy(request('/inventory', 'dispenco_access_token=staff-access'))).status, 200);
-  assert.equal(canAccessPage('/settings', staff), false);
+  assert.equal((await proxy(request('/settings', 'dispenco_access_token=staff-access'))).status, 200);
+  assert.equal(canAccessPage('/chain', staff), false);
   assert.equal(canAccessPage('/inventory', staff), true);
+  assert.equal(canAccessPage('/settings', staff), true);
 });
 test('return URLs cannot redirect off site or into an auth loop', () => {
   for (const value of ['https://evil.test', '//evil.test', '/\\evil.test', '/login', '/signup', '/dashboard\n', '/dashboard/../../login']) assert.equal(safeReturnPath(value), '/dashboard');

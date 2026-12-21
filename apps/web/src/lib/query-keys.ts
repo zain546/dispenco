@@ -49,11 +49,21 @@ export const queryKeys = {
       ['reports', 'sales', { storeId: storeId ?? 'all', ...(params ?? {}) }] as const,
     anomalies: (storeId?: string, params?: Record<string, unknown>) =>
       ['reports', 'anomalies', { storeId: storeId ?? 'all', ...(params ?? {}) }] as const,
+    anomaliesSummary: ['reports', 'anomalies-summary'] as const,
     audit: (params?: Record<string, unknown>) =>
       ['reports', 'audit', params ?? {}] as const,
-    chainOverview: ['reports', 'chain-overview'] as const,
+    auditSummary: (params?: Record<string, unknown>) =>
+      ['reports', 'audit-summary', params ?? {}] as const,
     orgOverview: (params?: Record<string, unknown>) =>
       ['reports', 'org-overview', params ?? {}] as const,
+  },
+  transfers: {
+    all: ['transfers'] as const,
+    list: (storeId?: string, params?: Record<string, unknown>) =>
+      ['transfers', { storeId: storeId ?? 'all', ...(params ?? {}) }] as const,
+  },
+  notifications: {
+    all: ['notifications'] as const,
   },
   suppliers: {
     all: ['suppliers'] as const,

@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { salesApi, SaleDetailResponse, ReturnRecord } from '../services/sales-api';
+import { salesApi, ReturnRecord } from '../services/sales-api';
+import { useSaleDetail, useVoidSale } from '../hooks/use-sales-queries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -125,14 +126,26 @@ interface ReceiptViewProps {
 export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'thermal' }: ReceiptViewProps) {
   const router = useRouter();
   const { canVoidSales } = usePermissions();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saleData, setSaleData] = useState<SaleDetailResponse | null>(null);
+  const {
+    data: saleRes,
+    isLoading: loading,
+    error: queryError,
+    refetch: refetchSale,
+  } = useSaleDetail(saleId);
+  const voidSaleMutation = useVoidSale();
+
+  const saleData = saleRes?.success ? (saleRes.sale ?? null) : null;
+  const error = queryError
+    ? getErrorMessage(queryError, 'Receipt not found or accessible.')
+    : saleRes && (!saleRes.success || !saleRes.sale)
+    ? saleRes.message || 'Failed to load receipt details.'
+    : null;
+  const isVoiding = voidSaleMutation.isPending;
+
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isVoidModalOpen, setIsVoidModalOpen] = useState(false);
   const [voidReason, setVoidReason] = useState('');
-  const [isVoiding, setIsVoiding] = useState(false);
 
   // View mode: 'a4' for Formal Tax Invoice, 'thermal' for 80mm POS Slip
   const [viewMode, setViewMode] = useState<'a4' | 'thermal'>(initialViewMode);
@@ -146,43 +159,19 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
   const [whatsAppPhone, setWhatsAppPhone] = useState('');
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
 
-  const fetchReceipt = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await salesApi.getSaleById(saleId);
-      if (res.success && res.sale) {
-        setSaleData(res.sale);
-      } else {
-        setError(res.message || 'Failed to load receipt details.');
-      }
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Receipt not found or accessible.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (saleId) {
-      fetchReceipt();
-    }
-  }, [saleId]);
-
   const handleVoidSale = async () => {
     if (!saleId) return;
-    setIsVoiding(true);
     try {
-      const res = await salesApi.voidSale(saleId, voidReason);
+      const res = await voidSaleMutation.mutateAsync({
+        saleId,
+        reason: voidReason,
+      });
       toast.success(res?.message || 'Sale voided and inventory restored successfully.');
       setIsVoidModalOpen(false);
-      fetchReceipt();
     } catch (err: unknown) {
       toast.error('Failed to void sale', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setIsVoiding(false);
     }
   };
 
@@ -1258,7 +1247,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
         onReturnSuccess={(newReturn) => {
           setIsReturnModalOpen(false);
           setReturnRecordForSlip(newReturn);
-          fetchReceipt();
+          void refetchSale();
         }}
       />
 

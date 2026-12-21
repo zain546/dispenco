@@ -73,6 +73,19 @@ export function useExpiryRisk(
   });
 }
 
+export function useProductBatches(
+  productId: string,
+  storeId?: string,
+  options?: { enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: queryKeys.inventory.batches(productId, storeId),
+    queryFn: () => productsApi.getProductBatches(productId, storeId),
+    enabled: Boolean(productId) && (options?.enabled ?? true),
+    staleTime: 60 * 1000,
+  });
+}
+
 export function useAdjustBatchStock() {
   const queryClient = useQueryClient();
 

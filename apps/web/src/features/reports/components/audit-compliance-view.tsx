@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   ShieldAlert,
@@ -55,12 +55,14 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
-import { AuditLogItem, AuditMetricsSummary } from '@dispenco/types';
-import { auditApi } from '../services/audit-api';
+import { AuditLogItem } from '@dispenco/types';
+import { auditApi, AuditLogFilterParams } from '../services/audit-api';
+import { useAuditLogs, useAuditSummary } from '../hooks/use-reports-queries';
 import { generateAuditPdf } from '../utils/audit-pdf-generator';
 import { getErrorMessage } from '@/lib/errors';
 import { formatCurrency } from '@/lib/format';
 import { useStore } from '@/context/store-context';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 
 type PresetRange = 'today' | '7d' | '30d' | 'month' | 'all';
 
@@ -263,16 +265,10 @@ export function AuditComplianceView() {
   const [preset, setPreset] = useState<PresetRange>('30d');
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [page, setPage] = useState(1);
   const limit = 25;
 
-  const [items, setItems] = useState<AuditLogItem[]>([]);
-  const [summary, setSummary] = useState<AuditMetricsSummary | null>(null);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-
-  const [isLoading, setIsLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
@@ -303,50 +299,61 @@ export function AuditComplianceView() {
     };
   };
 
-  const fetchAuditData = useCallback(async () => {
-    setIsLoading(true);
-    setFetchError(null);
-    try {
-      const { startDate, endDate } = calculateDateRange(preset);
+  const { startDate, endDate } = useMemo(
+    () => calculateDateRange(preset),
+    [preset],
+  );
 
-      const params: any = {
-        page,
-        limit,
-        startDate,
-        endDate,
-      };
-
-      if (category !== 'all') {
-        params.category = category;
-      }
-
-      if (search.trim()) {
-        params.search = search.trim();
-      }
-
-      const [logsRes, summaryRes] = await Promise.all([
-        auditApi.getAuditLogs(params),
-        auditApi.getAuditSummary(params),
-      ]);
-
-      setItems(logsRes.items);
-      setTotalPages(logsRes.pagination.totalPages || 1);
-      setTotalCount(logsRes.pagination.total || 0);
-      setSummary(summaryRes);
-    } catch (err) {
-      const msg = getErrorMessage(err, 'Failed to load compliance audit logs');
-      setFetchError(msg);
-      toast.error('Failed to load compliance audit logs', {
-        description: msg,
-      });
-    } finally {
-      setIsLoading(false);
+  const summaryParams = useMemo<AuditLogFilterParams>(() => {
+    const params: AuditLogFilterParams = {
+      startDate,
+      endDate,
+    };
+    if (category !== 'all') {
+      params.category = category;
     }
-  }, [preset, category, search, page]);
+    if (debouncedSearch.trim()) {
+      params.search = debouncedSearch.trim();
+    }
+    return params;
+  }, [startDate, endDate, category, debouncedSearch]);
 
-  useEffect(() => {
-    fetchAuditData();
-  }, [fetchAuditData]);
+  const logsParams = useMemo<AuditLogFilterParams>(
+    () => ({
+      ...summaryParams,
+      page,
+      limit,
+    }),
+    [summaryParams, page, limit],
+  );
+
+  const {
+    data: logsRes,
+    isLoading,
+    isFetching: isLogsFetching,
+    error: logsError,
+    refetch: refetchLogs,
+  } = useAuditLogs(logsParams);
+
+  const {
+    data: summary = null,
+    isLoading: isSummaryLoading,
+    isFetching: isSummaryFetching,
+    refetch: refetchSummary,
+  } = useAuditSummary(summaryParams);
+
+  const items = logsRes?.items ?? [];
+  const totalPages = logsRes?.pagination.totalPages || 1;
+  const totalCount = logsRes?.pagination.total || 0;
+  const fetchError = logsError
+    ? getErrorMessage(logsError, 'Failed to load compliance audit logs')
+    : null;
+  const isRefreshing = isLogsFetching || isSummaryFetching;
+
+  const handleRefresh = () => {
+    void refetchLogs();
+    void refetchSummary();
+  };
 
   const handleExportCsv = async () => {
     setIsExportingCsv(true);
@@ -556,7 +563,7 @@ export function AuditComplianceView() {
           caption="Logged in time window"
           icon={ShieldCheck}
           variant="default"
-          isLoading={isLoading}
+          isLoading={isSummaryLoading && !summary}
         />
         <StatCard
           title="Sale Voids & Reversals"
@@ -564,7 +571,7 @@ export function AuditComplianceView() {
           caption="Transaction cancellations"
           icon={AlertTriangle}
           variant={summary && summary.voidsCount > 0 ? 'destructive' : 'default'}
-          isLoading={isLoading}
+          isLoading={isSummaryLoading && !summary}
         />
         <StatCard
           title="Stock Adjustments"
@@ -572,7 +579,7 @@ export function AuditComplianceView() {
           caption="Shrinkage, damage, expiry"
           icon={Package}
           variant={summary && summary.stockAdjustmentsCount > 0 ? 'warning' : 'default'}
-          isLoading={isLoading}
+          isLoading={isSummaryLoading && !summary}
         />
         <StatCard
           title="Security & Permissions"
@@ -580,7 +587,7 @@ export function AuditComplianceView() {
           caption="Roles, keys, invitations"
           icon={Key}
           variant="default"
-          isLoading={isLoading}
+          isLoading={isSummaryLoading && !summary}
         />
       </div>
 
@@ -702,11 +709,11 @@ export function AuditComplianceView() {
             <Button
               variant="outline"
               size="sm"
-              onClick={fetchAuditData}
-              disabled={isLoading}
+              onClick={handleRefresh}
+              disabled={isRefreshing}
               className="h-9 px-3 gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
             >
-              <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
           </div>
@@ -723,7 +730,7 @@ export function AuditComplianceView() {
           <ErrorState
             title="Failed to Load Audit Logs"
             description={fetchError}
-            onRetry={fetchAuditData}
+            onRetry={handleRefresh}
           />
         </div>
       ) : items.length === 0 ? (

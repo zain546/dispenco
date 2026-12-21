@@ -1,7 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { notificationsApi, NotificationItem } from '@/features/notifications/services/notifications-api';
+import React, { useState } from 'react';
+import {
+  useNotifications,
+  useMarkNotificationRead,
+  useMarkAllNotificationsRead,
+  useTriggerInventoryScan,
+} from '@/features/notifications/hooks/use-notifications-queries';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -15,43 +20,19 @@ import {
 import { toast } from 'sonner';
 
 export function NotificationBell() {
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
 
-  const fetchNotifications = async () => {
-    try {
-      setLoading(true);
-      const res = await notificationsApi.getNotifications();
-      if (res.success) {
-        setNotifications(res.data || []);
-        setUnreadCount(res.unreadCount || 0);
-      }
-    } catch (err) {
-      console.error('Fetch notifications error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: notificationsRes } = useNotifications();
+  const markAsReadMutation = useMarkNotificationRead();
+  const markAllAsReadMutation = useMarkAllNotificationsRead();
+  const triggerScanMutation = useTriggerInventoryScan();
 
-  useEffect(() => {
-    void fetchNotifications();
-    const interval = setInterval(() => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      void fetchNotifications();
-    }, 60000); // Poll every 60s when visible & online
-    return () => clearInterval(interval);
-  }, []);
+  const notifications = notificationsRes?.success ? notificationsRes.data || [] : [];
+  const unreadCount = notificationsRes?.success ? notificationsRes.unreadCount || 0 : 0;
 
   const handleMarkAsRead = async (id: string) => {
     try {
-      await notificationsApi.markAsRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      await markAsReadMutation.mutateAsync(id);
     } catch {
       toast.error('Failed to mark notification as read');
     }
@@ -59,9 +40,7 @@ export function NotificationBell() {
 
   const handleMarkAllAsRead = async () => {
     try {
-      await notificationsApi.markAllAsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-      setUnreadCount(0);
+      await markAllAsReadMutation.mutateAsync();
       toast.success('All notifications marked as read');
     } catch {
       toast.error('Failed to mark all as read');
@@ -70,12 +49,8 @@ export function NotificationBell() {
 
   const handleManualScan = async () => {
     try {
-      await Promise.all([
-        notificationsApi.triggerLowStockScan(),
-        notificationsApi.triggerExpiryScan(),
-      ]);
+      await triggerScanMutation.mutateAsync();
       toast.success('Inventory alert scan completed successfully');
-      setTimeout(fetchNotifications, 1000);
     } catch {
       toast.error('Failed to trigger inventory scan');
     }
@@ -128,10 +103,11 @@ export function NotificationBell() {
                   variant="ghost"
                   size="icon"
                   onClick={handleManualScan}
+                  disabled={triggerScanMutation.isPending}
                   title="Run Low-Stock Scan"
                   className="size-7 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
                 >
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className={`size-3.5 ${triggerScanMutation.isPending ? 'animate-spin' : ''}`} />
                 </Button>
                 {unreadCount > 0 && (
                   <Button

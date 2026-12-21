@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Plus, Trash2, ArrowRightLeft, Loader2, Building2 } from 'lucide-react';
-import { transfersApi } from '../services/transfers-api';
+import { useRequestTransfer } from '../hooks/use-transfers-queries';
 import { productsApi, ProductData } from '@/features/inventory/services/products-api';
 import { useStore } from '@/context/store-context';
 import { getErrorMessage } from '@/lib/errors';
@@ -51,7 +51,8 @@ export function RequestTransferModal({
   ]);
   const [products, setProducts] = useState<ProductData[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const requestTransferMutation = useRequestTransfer();
+  const submitting = requestTransferMutation.isPending;
 
   useEffect(() => {
     if (isOpen) {
@@ -129,8 +130,7 @@ export function RequestTransferModal({
     }
 
     try {
-      setSubmitting(true);
-      const res = await transfersApi.createTransferRequest({
+      const res = await requestTransferMutation.mutateAsync({
         sourceStoreId,
         targetStoreId,
         notes: notes.trim() || undefined,
@@ -147,8 +147,6 @@ export function RequestTransferModal({
       toast.error('Failed to create transfer request', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 
