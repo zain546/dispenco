@@ -37,6 +37,20 @@ interface CreateKeyModalProps {
   onCreated: (result: CreateApiKeyResult) => void;
 }
 
+const RATE_LIMIT_LABELS: Record<string, string> = {
+  '30': '30 req / min (Strict)',
+  '60': '60 req / min (Standard)',
+  '120': '120 req / min (High)',
+  '300': '300 req / min (Enterprise)',
+};
+
+const EXPIRY_LABELS: Record<string, string> = {
+  '30': 'Expires in 30 days',
+  '90': 'Expires in 90 days (Recommended)',
+  '365': 'Expires in 1 year',
+  never: 'Never expires',
+};
+
 export function CreateKeyModal({
   open,
   onOpenChange,
@@ -48,7 +62,7 @@ export function CreateKeyModal({
     PublicApiScope.SALES_READ,
   ]);
   const [rateLimit, setRateLimit] = useState('60');
-  const [expiresInDays, setExpiresInDays] = useState<string>('never');
+  const [expiresInDays, setExpiresInDays] = useState<string>('90');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const toggleScope = (scope: PublicApiScope) => {
@@ -88,11 +102,11 @@ export function CreateKeyModal({
       };
 
       const result = await integrationsApi.createKey(payload);
-      toast.success('API key generated successfully');
+      toast.success('API key generated');
       setName('');
       setSelectedScopes([PublicApiScope.INVENTORY_READ, PublicApiScope.SALES_READ]);
       setRateLimit('60');
-      setExpiresInDays('never');
+      setExpiresInDays('90');
       onOpenChange(false);
       onCreated(result);
     } catch (err) {
@@ -105,131 +119,126 @@ export function CreateKeyModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1.5">
+    <Dialog open={open} onOpenChange={(nextOpen) => !isSubmitting && onOpenChange(nextOpen)}>
+      <DialogContent className="sm:max-w-xl w-full max-h-[90vh] overflow-y-auto overflow-x-hidden">
+        <form onSubmit={handleSubmit} className="space-y-5 min-w-0">
+          <DialogHeader className="space-y-1 pr-6">
             <div className="flex items-center gap-2 text-primary">
-              <Key className="size-5" />
-              <DialogTitle className="text-xl">Generate Integration API Key</DialogTitle>
+              <Key className="size-4.5 shrink-0" aria-hidden="true" />
+              <DialogTitle className="text-base sm:text-lg font-semibold text-foreground">
+                Generate API Key
+              </DialogTitle>
             </div>
-            <DialogDescription>
-              Create a scoped API credential for connecting external accounting software, ERPs, or distributor systems.
+            <DialogDescription className="text-xs text-muted-foreground">
+              Create a read-only scoped credential for accounting software, BI dashboards, or an online store.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-6 py-4">
+          <div className="space-y-5 min-w-0">
             {/* Key Name */}
-            <div className="space-y-2">
-              <Label htmlFor="key-name" className="text-sm font-semibold">
+            <div className="space-y-1.5">
+              <Label htmlFor="key-name" className="text-xs font-semibold">
                 Key Name <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="key-name"
-                placeholder="e.g. QuickBooks Accounting Sync, Distributor ERP"
+                placeholder="e.g. QuickBooks Sync, Online Storefront"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                maxLength={80}
                 autoFocus
                 required
+                className="h-9 text-xs"
               />
-              <p className="text-xs text-muted-foreground">
-                Give this key a label that clearly identifies which third-party system is using it.
-              </p>
             </div>
 
             {/* Permission Scopes */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-semibold flex items-center gap-1.5">
-                  <ShieldCheck className="size-4 text-primary" />
-                  Permission Scopes ({selectedScopes.length} selected)
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs font-semibold flex items-center gap-1.5">
+                  <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
+                  <span>Permission Scopes ({selectedScopes.length} selected)</span>
                 </Label>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                   onClick={handleSelectAllScopes}
                 >
                   {selectedScopes.length === ALL_PUBLIC_API_SCOPES.length
-                    ? 'Deselect All'
-                    : 'Select All'}
+                    ? 'Clear all'
+                    : 'Select all'}
                 </Button>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5">
+              <div className="grid grid-cols-1 gap-2">
                 {ALL_PUBLIC_API_SCOPES.map((scopeDef) => {
                   const isChecked = selectedScopes.includes(scopeDef.scope);
+                  const checkboxId = `scope-${scopeDef.scope}`;
                   return (
-                    <div
+                    <label
                       key={scopeDef.scope}
-                      onClick={() => toggleScope(scopeDef.scope)}
-                      className={`flex items-start gap-3 p-3 rounded-lg border text-sm transition-all cursor-pointer ${
+                      htmlFor={checkboxId}
+                      className={`flex items-start gap-3 p-3 rounded-xl border text-xs transition-colors cursor-pointer ${
                         isChecked
-                          ? 'border-primary/50 bg-primary/5 dark:bg-primary/10'
-                          : 'border-border/60 hover:border-border hover:bg-muted/40'
+                          ? 'border-primary/45 bg-primary/[0.06]'
+                          : 'border-border/70 hover:border-border hover:bg-muted/30'
                       }`}
                     >
                       <Checkbox
+                        id={checkboxId}
                         checked={isChecked}
                         onCheckedChange={() => toggleScope(scopeDef.scope)}
-                        className="mt-0.5"
+                        className="mt-0.5 shrink-0"
                       />
-                      <div className="space-y-0.5 flex-1 select-none">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                          <span className="font-medium text-foreground">
+                      <div className="space-y-0.5 flex-1 min-w-0 select-none">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-semibold text-foreground">
                             {scopeDef.name}
                           </span>
-                          <span className="font-mono text-micro text-muted-foreground bg-muted px-1.5 py-0.5 rounded self-start sm:self-auto">
+                          <code className="font-mono text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                             {scopeDef.scope}
-                          </span>
+                          </code>
                         </div>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
                           {scopeDef.description}
                         </p>
-                        <p className="text-xs text-primary/80 font-medium pt-0.5">
-                          Use case: {scopeDef.recommendedFor}
-                        </p>
                       </div>
-                    </div>
+                    </label>
                   );
                 })}
               </div>
             </div>
 
-            {/* Limits & Expiry Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
-              {/* Rate Limit */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold flex items-center gap-1.5">
-                  <Zap className="size-4 text-warning" />
-                  Rate Limit
+            {/* Limits & Expiry */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-border/60">
+              <div className="space-y-1.5">
+                <Label htmlFor="key-rate-limit" className="text-xs font-semibold flex items-center gap-1.5">
+                  <Zap className="size-3.5 text-warning" aria-hidden="true" />
+                  <span>Rate Limit</span>
                 </Label>
                 <Select value={rateLimit} onValueChange={setRateLimit}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select rate limit" />
+                  <SelectTrigger id="key-rate-limit" className="w-full h-9 text-xs">
+                    <SelectValue>{RATE_LIMIT_LABELS[rateLimit] || `${rateLimit} req / min`}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="30">30 requests / minute (Strict)</SelectItem>
-                    <SelectItem value="60">60 requests / minute (Standard)</SelectItem>
-                    <SelectItem value="120">120 requests / minute (High Throughput)</SelectItem>
-                    <SelectItem value="300">300 requests / minute (Enterprise)</SelectItem>
+                    <SelectItem value="30">30 req / min (Strict)</SelectItem>
+                    <SelectItem value="60">60 req / min (Standard)</SelectItem>
+                    <SelectItem value="120">120 req / min (High)</SelectItem>
+                    <SelectItem value="300">300 req / min (Enterprise)</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">
-                  Per-key sliding window threshold before returning HTTP 429.
-                </p>
               </div>
 
-              {/* Expiry */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold flex items-center gap-1.5">
-                  <Clock className="size-4 text-primary" />
-                  Key Expiration
+              <div className="space-y-1.5">
+                <Label htmlFor="key-expiry" className="text-xs font-semibold flex items-center gap-1.5">
+                  <Clock className="size-3.5 text-primary" aria-hidden="true" />
+                  <span>Expiration</span>
                 </Label>
                 <Select value={expiresInDays} onValueChange={setExpiresInDays}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select expiration" />
+                  <SelectTrigger id="key-expiry" className="w-full h-9 text-xs">
+                    <SelectValue>{EXPIRY_LABELS[expiresInDays] || EXPIRY_LABELS['90']}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="30">Expires in 30 days</SelectItem>
@@ -238,26 +247,30 @@ export function CreateKeyModal({
                     <SelectItem value="never">Never expires</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">
-                  Periodic key rotation is recommended for high security.
-                </p>
               </div>
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border/60">
+          <DialogFooter className="gap-2 pt-3 border-t border-border/60">
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
+              className="h-9 text-xs"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="min-w-32">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isSubmitting || !name.trim() || selectedScopes.length === 0}
+              className="h-9 text-xs font-semibold min-w-28"
+            >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="size-4 mr-2 animate-spin" />
+                  <Loader2 className="size-3.5 mr-1.5 animate-spin" />
                   Generating...
                 </>
               ) : (

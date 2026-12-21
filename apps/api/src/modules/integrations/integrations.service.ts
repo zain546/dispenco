@@ -41,6 +41,20 @@ export class IntegrationsService {
     userId: string,
     dto: CreateApiKeyDto
   ): Promise<CreateApiKeyResult> {
+    const trimmedName = dto.name.trim();
+    if (!trimmedName) {
+      throw new BadRequestException('API key name cannot be empty');
+    }
+
+    const existingCount = await this.prisma.apiKey.count?.({ where: { tenantId } });
+    if (typeof existingCount === 'number' && existingCount >= 25) {
+      throw new BadRequestException(
+        'Maximum limit of 25 API keys per workspace reached. Revoke unused keys before generating a new one.'
+      );
+    }
+
+    const uniquePermissions = Array.from(new Set(dto.permissions));
+
     // Generate secure random key: dsp_live_<48 hex chars>
     const randomHex = crypto.randomBytes(24).toString('hex');
     const rawKey = `dsp_live_${randomHex}`;
@@ -56,10 +70,10 @@ export class IntegrationsService {
     const apiKey = await this.prisma.apiKey.create({
       data: {
         tenantId,
-        name: dto.name.trim(),
+        name: trimmedName,
         keyPrefix,
         keyHash,
-        permissions: dto.permissions,
+        permissions: uniquePermissions,
         rateLimit: dto.rateLimit || 60,
         expiresAt,
         createdById: userId,
@@ -113,6 +127,12 @@ export class IntegrationsService {
 
     if (!key) {
       throw new NotFoundException('API key not found');
+    }
+
+    if (!key.isActive && key.expiresAt && key.expiresAt < new Date()) {
+      throw new BadRequestException(
+        'Cannot reactivate an expired API key. Please generate a new key instead.'
+      );
     }
 
     const updated = await this.prisma.apiKey.update({
@@ -302,7 +322,7 @@ export class IntegrationsService {
     const now = new Date();
     if (query.isExpiringSoon) {
       const thresholdDate = new Date();
-      thresholdDate.setDate(thresholdDate.getDate() + 90);
+      thresholdDate.setDate(thresholdDate.getDate() + 180);
       whereClause.expiryDate = { lte: thresholdDate };
     }
 
@@ -371,7 +391,24 @@ export class IntegrationsService {
     }
 
     if (query.status) {
-      whereClause.status = query.status;
+      const normalizedStatus = query.status.toUpperCase().trim() as SaleStatus;
+      if (!Object.values(SaleStatus).includes(normalizedStatus)) {
+        throw new BadRequestException(
+          `Invalid status "${query.status}". Allowed values: ${Object.values(SaleStatus).join(', ')}`
+        );
+      }
+      whereClause.status = normalizedStatus;
+    }
+
+    if (query.paymentMethod) {
+      whereClause.payments = {
+        some: {
+          method: {
+            equals: query.paymentMethod.toUpperCase().trim(),
+            mode: 'insensitive',
+          },
+        },
+      };
     }
 
     if (query.startDate || query.endDate) {
@@ -452,7 +489,11 @@ export class IntegrationsService {
     ledger: PublicLedgerTransaction[];
     pagination: { total: number; page: number; limit: number; totalPages: number };
   }> {
-    const { sales, pagination } = await this.getPublicSales(tenantId, query);
+    const effectiveQuery: PublicSalesQueryDto = {
+      ...query,
+      status: query.status || SaleStatus.COMPLETED,
+    };
+    const { sales, pagination } = await this.getPublicSales(tenantId, effectiveQuery);
 
     const ledger: PublicLedgerTransaction[] = [];
 

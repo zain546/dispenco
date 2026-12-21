@@ -26,6 +26,8 @@ async function forward(request: NextRequest, context: Context) {
     return NextResponse.json({ message: 'Invalid request origin' }, { status: 403 });
   }
   const publicAuth = ['auth/login', 'auth/signup'].includes(endpoint) && request.method === 'POST';
+  const isPublicApiConsoleTest =
+    endpoint.startsWith('public/v1/') && request.method === 'GET';
   const sessionRotate =
     ['auth/change-password', 'auth/revoke-other-sessions'].includes(endpoint) &&
     request.method === 'POST';
@@ -47,9 +49,15 @@ async function forward(request: NextRequest, context: Context) {
     const headers = new Headers();
     const contentType = request.headers.get('content-type');
     if (contentType) headers.set('Content-Type', contentType);
+    const apiKeyHeader = request.headers.get('x-api-key');
+    if (isPublicApiConsoleTest && apiKeyHeader) {
+      headers.set('x-api-key', apiKeyHeader);
+    }
     const body = mutation ? await request.arrayBuffer() : undefined;
     const send = () => {
-      if (!publicAuth && tokens.access) headers.set('Authorization', `Bearer ${tokens.access}`);
+      if (!publicAuth && !isPublicApiConsoleTest && tokens.access) {
+        headers.set('Authorization', `Bearer ${tokens.access}`);
+      }
       return backendFetch(`${endpoint}${request.nextUrl.search}`, {
         method: request.method,
         headers,
@@ -57,7 +65,7 @@ async function forward(request: NextRequest, context: Context) {
       });
     };
     let upstream = await send();
-    if (!publicAuth && upstream.status === 401 && tokens.refresh) {
+    if (!publicAuth && !isPublicApiConsoleTest && upstream.status === 401 && tokens.refresh) {
       tokens = (await refreshSession(tokens.refresh)) || {};
       if (tokens.access) upstream = await send();
     }
@@ -82,7 +90,18 @@ async function forward(request: NextRequest, context: Context) {
     });
     const disposition = upstream.headers.get('content-disposition');
     if (disposition) response.headers.set('Content-Disposition', disposition);
-    return writeSession(response, upstream.status === 401 && !publicAuth ? null : tokens);
+    for (const headerName of [
+      'x-ratelimit-limit',
+      'x-ratelimit-remaining',
+      'x-ratelimit-reset',
+      'retry-after',
+    ]) {
+      const val = upstream.headers.get(headerName);
+      if (val) response.headers.set(headerName, val);
+    }
+    const shouldClearSession =
+      upstream.status === 401 && !publicAuth && !isPublicApiConsoleTest;
+    return writeSession(response, shouldClearSession ? null : tokens);
   } catch {
     return NextResponse.json(
       { message: 'The service is temporarily unavailable. Please try again.' },
