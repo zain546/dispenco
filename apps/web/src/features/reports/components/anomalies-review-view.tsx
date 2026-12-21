@@ -62,6 +62,7 @@ import {
 } from '@dispenco/types';
 import { anomaliesApi } from '../services/anomalies-api';
 import { getErrorMessage } from '@/lib/errors';
+import { formatCurrency } from '@/lib/format';
 import { useStore } from '@/context/store-context';
 
 const TYPE_CONFIG: Record<
@@ -193,7 +194,10 @@ interface VarianceMetricsDisplay {
   extraNote?: string;
 }
 
-function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
+function formatVarianceMetrics(
+  flag: AnomalyFlagItem,
+  flagCurrency?: string,
+): VarianceMetricsDisplay {
   const meta = (flag.metadata as Record<string, any>) || {};
 
   switch (flag.type) {
@@ -205,16 +209,16 @@ function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
 
       return {
         observedLabel: 'Sale Price',
-        observedValue: unitPrice !== null ? `PKR ${unitPrice.toFixed(2)}` : '--',
+        observedValue: unitPrice !== null ? formatCurrency(unitPrice, { decimals: 2, currency: flagCurrency }) : '--',
         baselineLabel: 'Batch Cost',
-        baselineValue: costPrice !== null ? `PKR ${costPrice.toFixed(2)}` : '--',
+        baselineValue: costPrice !== null ? formatCurrency(costPrice, { decimals: 2, currency: flagCurrency }) : '--',
         scoreBadge: score
           ? {
               label: `${score}x below cost`,
               className: 'bg-destructive/10 text-destructive border-destructive/25',
             }
           : undefined,
-        extraNote: deficit && deficit > 0 ? `Margin Deficit: -PKR ${deficit.toFixed(2)}/unit` : undefined,
+        extraNote: deficit && deficit > 0 ? `Margin Deficit: -${formatCurrency(deficit, { decimals: 2, currency: flagCurrency })}/unit` : undefined,
       };
     }
 
@@ -229,7 +233,7 @@ function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
           label: 'After-Hours Checkout',
           className: 'bg-primary/10 text-primary border-primary/25',
         },
-        extraNote: meta.totalAmount ? `Total: PKR ${Number(meta.totalAmount).toLocaleString()}` : undefined,
+        extraNote: meta.totalAmount ? `Total: ${formatCurrency(Number(meta.totalAmount))}` : undefined,
       };
     }
 
@@ -254,7 +258,7 @@ function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
               className: 'bg-warning/10 text-warning border-warning/30',
             }
           : undefined,
-        extraNote: meta.discountAmount ? `Discount: PKR ${Number(meta.discountAmount).toFixed(2)}` : undefined,
+        extraNote: meta.discountAmount ? `Discount: ${formatCurrency(Number(meta.discountAmount), { decimals: 2 })}` : undefined,
       };
     }
 
@@ -318,7 +322,7 @@ function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
 }
 
 export function AnomaliesReviewView() {
-  const { activeStore, activeStoreId, isAllStores } = useStore();
+  const { stores, activeStore, activeStoreId, isAllStores } = useStore();
 
   const [statusFilter, setStatusFilter] = useState<AnomalyStatus | 'ALL'>('ALL');
   const [typeFilter, setTypeFilter] = useState<AnomalyType | 'ALL'>('ALL');
@@ -854,7 +858,8 @@ export function AnomaliesReviewView() {
 
                       {/* Mobile Metric Summary */}
                       {(() => {
-                        const vm = formatVarianceMetrics(flag);
+                        const flagCurrency = stores.find((s) => s.id === flag.storeId)?.currency;
+                        const vm = formatVarianceMetrics(flag, flagCurrency);
                         return (
                           <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50 text-xs space-y-1">
                             <div className="flex items-center justify-between gap-2">
@@ -971,7 +976,8 @@ export function AnomaliesReviewView() {
 
                           <TableCell className="text-xs">
                             {(() => {
-                              const vm = formatVarianceMetrics(flag);
+                              const flagCurrency = stores.find((s) => s.id === flag.storeId)?.currency;
+                              const vm = formatVarianceMetrics(flag, flagCurrency);
                               return (
                                 <div className="space-y-1 text-xs">
                                   <div className="flex items-center gap-1.5 text-foreground font-semibold">
@@ -1125,9 +1131,9 @@ export function AnomaliesReviewView() {
 
             if (meta.receiptNumber) contextTiles.push({ label: 'Receipt Reference', value: String(meta.receiptNumber), isCopyable: true });
             if (meta.checkoutTimePkt) contextTiles.push({ label: 'Checkout Time', value: `${meta.checkoutTimePkt} PKT` });
-            if (meta.totalAmount !== undefined) contextTiles.push({ label: 'Total Amount', value: `PKR ${Number(meta.totalAmount).toLocaleString()}` });
-            if (meta.discountAmount !== undefined) contextTiles.push({ label: 'Discount Amount', value: `PKR ${Number(meta.discountAmount).toFixed(2)}` });
-            if (meta.grossAmount !== undefined) contextTiles.push({ label: 'Gross Sale', value: `PKR ${Number(meta.grossAmount).toFixed(2)}` });
+            if (meta.totalAmount !== undefined) contextTiles.push({ label: 'Total Amount', value: formatCurrency(Number(meta.totalAmount)) });
+            if (meta.discountAmount !== undefined) contextTiles.push({ label: 'Discount Amount', value: formatCurrency(Number(meta.discountAmount), { decimals: 2 }) });
+            if (meta.grossAmount !== undefined) contextTiles.push({ label: 'Gross Sale', value: formatCurrency(Number(meta.grossAmount), { decimals: 2 }) });
             if (meta.discountPercentage !== undefined) contextTiles.push({ label: 'Discount Rate', value: `${meta.discountPercentage}%` });
             if (meta.voidedTransactions !== undefined && meta.totalTransactions !== undefined) {
               contextTiles.push({ label: 'Void Ratio', value: `${meta.voidedTransactions} / ${meta.totalTransactions} sales` });

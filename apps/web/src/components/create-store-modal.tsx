@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,13 +15,15 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CurrencySelect } from '@/components/currency-select';
 import { useStore } from '@/context/store-context';
+import { DEFAULT_STORE_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
 import { Store, Loader2, MapPin, Building2, Receipt, CalendarClock } from 'lucide-react';
 
 const createStoreSchema = z.object({
   name: z.string().min(2, 'Store name must be at least 2 characters'),
   address: z.string().optional(),
-  currency: z.string().default('PKR'),
+  currency: z.string().default(DEFAULT_STORE_CURRENCY),
   taxRate: z
     .string()
     .optional()
@@ -29,7 +31,7 @@ const createStoreSchema = z.object({
   expiryAlertDays: z
     .string()
     .optional()
-    .transform((val) => (val ? Number(val) : 90)),
+    .transform((val) => (val ? Number(val) : 180)),
   receiptFooter: z.string().optional(),
 });
 
@@ -42,25 +44,36 @@ interface CreateStoreModalProps {
 }
 
 export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreModalProps) {
-  const { createStore } = useStore();
+  const { createStore, currency: activeCurrency, isStoreReady } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    watch,
+    setValue,
+    formState: { errors, dirtyFields },
   } = useForm<CreateStoreFormValues>({
     resolver: zodResolver(createStoreSchema) as any,
     defaultValues: {
       name: '',
       address: '',
-      currency: 'PKR',
+      currency: activeCurrency || DEFAULT_STORE_CURRENCY,
       taxRate: '0' as any,
-      expiryAlertDays: '90' as any,
+      expiryAlertDays: '180' as any,
       receiptFooter: 'Thank you for choosing our pharmacy!',
     },
   });
+
+  useEffect(() => {
+    if (!open || !isStoreReady || dirtyFields.currency) return;
+    if (activeCurrency) {
+      setValue('currency', activeCurrency, { shouldDirty: false });
+    }
+  }, [open, isStoreReady, activeCurrency, dirtyFields.currency, setValue]);
+
+  const selectedCurrency = normalizeCurrencyCode(watch('currency') || activeCurrency);
 
   const onSubmit = async (data: CreateStoreFormValues) => {
     try {
@@ -68,9 +81,9 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
       await createStore({
         name: data.name.trim(),
         address: data.address?.trim() || undefined,
-        currency: data.currency || 'PKR',
+        currency: data.currency || DEFAULT_STORE_CURRENCY,
         taxRate: Number(data.taxRate) || 0,
-        expiryAlertDays: Number(data.expiryAlertDays) || 90,
+        expiryAlertDays: Number(data.expiryAlertDays) || 180,
         receiptFooter: data.receiptFooter?.trim() || undefined,
       });
       reset();
@@ -135,7 +148,13 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
               <Label htmlFor="currency" className="text-xs font-semibold">
                 Currency
               </Label>
-              <Input id="currency" defaultValue="PKR" {...register('currency')} />
+              <CurrencySelect
+                id="currency"
+                value={selectedCurrency}
+                onValueChange={(val) =>
+                  setValue('currency', val, { shouldDirty: true })
+                }
+              />
             </div>
 
             {/* Tax Rate % */}
@@ -167,7 +186,7 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
                 type="number"
                 min="7"
                 max="365"
-                placeholder="90"
+                placeholder="180"
                 {...register('expiryAlertDays')}
               />
             </div>

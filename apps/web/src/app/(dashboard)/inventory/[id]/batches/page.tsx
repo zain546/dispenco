@@ -30,10 +30,12 @@ import {
   Edit3,
 } from 'lucide-react';
 import { extractIdFromSlugParam } from '@/features/inventory/utils/seo-utils';
+import { useStore } from '@/context/store-context';
 
 export default function ProductBatchesPage() {
   const params = useParams();
   const router = useRouter();
+  const { activeStoreId, isAllStores, currency } = useStore();
   const rawParam = params?.id as string;
   const productId = extractIdFromSlugParam(rawParam);
 
@@ -50,8 +52,9 @@ export default function ProductBatchesPage() {
   const fetchBatches = () => {
     if (productId) {
       setLoading(true);
+      const storeScope = !isAllStores && activeStoreId ? activeStoreId : undefined;
       productsApi
-        .getProductBatches(productId)
+        .getProductBatches(productId, storeScope)
         .then((res) => {
           setProductInfo(res.product);
           setBatches(res.batches || []);
@@ -68,7 +71,7 @@ export default function ProductBatchesPage() {
 
   useEffect(() => {
     fetchBatches();
-  }, [productId]);
+  }, [productId, activeStoreId, isAllStores]);
 
   const iconConfig = productInfo
     ? getMedicineIconConfig(productInfo.category, productInfo.name, productInfo.unit)
@@ -257,7 +260,7 @@ export default function ProductBatchesPage() {
                               <span>•</span>
                               <span className="flex items-center gap-1">
                                 <DollarSign className="size-3.5 text-muted-foreground/70" />
-                                Selling Price: PKR {batch.sellPrice.toFixed(2)} (Cost: PKR {batch.costPrice.toFixed(2)})
+                                Selling Price: {currency} {batch.sellPrice.toFixed(2)} (Cost: {currency} {batch.costPrice.toFixed(2)})
                               </span>
                               {batch.vendorName && (
                                 <>

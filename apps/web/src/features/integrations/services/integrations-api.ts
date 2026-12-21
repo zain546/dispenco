@@ -7,8 +7,20 @@ import {
   PublicApiScopeDefinition,
 } from '@dispenco/types';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+/**
+ * Resolve the external Public REST API base URL for documentation snippets and copy-URL actions.
+ * Falls back cleanly from NEXT_PUBLIC_API_URL to the production API origin (never hardcoding localhost in prod).
+ */
+export function getPublicApiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (configured) {
+    return `${configured.replace(/\/$/, '')}/public/v1`;
+  }
+  if (process.env.NODE_ENV === 'development') {
+    return 'http://localhost:4000/api/v1/public/v1';
+  }
+  return 'https://api.dispenco.com/api/v1/public/v1';
+}
 
 export const integrationsApi = {
   /**
@@ -71,7 +83,8 @@ export const integrationsApi = {
   },
 
   /**
-   * Test a public API endpoint using the provided API key (Playground client)
+   * Test a public API endpoint using the provided API key via the same-origin proxy
+   * (avoids browser CORS issues and never touches user session tokens on 401 key errors).
    */
   async testPublicEndpoint(
     endpoint: string,
@@ -86,12 +99,14 @@ export const integrationsApi = {
   }> {
     const startTime = performance.now();
     try {
-      const response = await axios.get(`${API_BASE_URL}/public/v1${endpoint}`, {
+      const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+      const response = await axios.get(`/api/backend/public/v1${normalizedPath}`, {
+        withCredentials: true,
         headers: {
           'x-api-key': apiKey.trim(),
         },
         params,
-        validateStatus: () => true, // Don't throw so we capture 4xx/5xx responses nicely in playground
+        validateStatus: () => true,
       });
 
       const durationMs = Math.round(performance.now() - startTime);
@@ -101,10 +116,9 @@ export const integrationsApi = {
         statusText: response.statusText,
         durationMs,
         headers: {
-          'x-ratelimit-limit': response.headers['x-ratelimit-limit'] || '60',
-          'x-ratelimit-remaining':
-            response.headers['x-ratelimit-remaining'] || 'N/A',
-          'x-ratelimit-reset': response.headers['x-ratelimit-reset'] || 'N/A',
+          'x-ratelimit-limit': response.headers['x-ratelimit-limit'] || '--',
+          'x-ratelimit-remaining': response.headers['x-ratelimit-remaining'] || '--',
+          'x-ratelimit-reset': response.headers['x-ratelimit-reset'] || '--',
         },
         data: response.data,
       };

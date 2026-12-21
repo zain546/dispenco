@@ -77,8 +77,8 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
   const maskAmount = useCallback(
     (formattedStr: string, customMask = '****'): string => {
       if (!effectivePrivacyMode) return formattedStr;
-      // Match patterns like "PKR 12,345.67", "$123.45", "-PKR 50.00"
-      const match = formattedStr.match(/^([+-]?\s*[A-Z]{3}|\$|£|€)?\s*(.+)$/);
+      // Match patterns like "PKR 12,345.67", "INR 1,234.00", "₹123.45", "$123.45", "-PKR 50.00"
+      const match = formattedStr.match(/^([+-]?\s*(?:[A-Z]{3}|₹|\$|£|€))?\s*(.+)$/);
       if (match && match[1]) {
         return `${match[1].trim()} ${customMask}`;
       }

@@ -63,7 +63,7 @@ export function RolesPermissionsView() {
         onValueChange={(val) => setActiveTab(val as 'team' | 'roles')}
         className="space-y-4"
       >
-        <div className="flex items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <TabsList className="h-9 p-1 bg-muted/60 rounded-xl border border-border/70 inline-flex items-center gap-1 w-auto">
             <TabsTrigger
               value="team"
@@ -80,8 +80,8 @@ export function RolesPermissionsView() {
               className="gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:border data-[state=active]:border-border/60 data-[state=active]:shadow-2xs rounded-lg transition-all cursor-pointer"
             >
               <Shield className="size-3.5 text-primary shrink-0" />
-              <span className="hidden xs:inline">Roles &amp; Permissions</span>
-              <span className="xs:hidden">Roles</span>
+              <span className="hidden sm:inline">Roles &amp; Permissions</span>
+              <span className="sm:hidden">Roles</span>
               <span className="text-micro font-bold tabular-nums px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground">
                 {roles.length}
               </span>

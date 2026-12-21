@@ -1,5 +1,5 @@
 import { STARTER_PLAN } from '@dispenco/types';
-import { Injectable, Logger, Optional, UnauthorizedException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, Optional, UnauthorizedException, ConflictException, ServiceUnavailableException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Response, Request } from 'express';
@@ -10,7 +10,8 @@ import { RedisCacheService } from '../cache/redis-cache.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SignupDto } from './dtos/signup.dto';
 import { LoginDto } from './dtos/login.dto';
-import { sessionProfile, sessionUserInclude } from './session-user';
+import { ChangePasswordDto, UpdateProfileDto } from './dtos/account.dto';
+import { sessionProfile, sessionUserInclude, type SessionUser } from './session-user';
 import { JwtPayload, AuthenticatedUser } from './interfaces/jwt-payload.interface';
 
 @Injectable()
@@ -228,6 +229,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         name: user.name,
+        phone: profile.phone,
         tenantId: user.tenantId,
         storeId,
         storeName,
@@ -322,6 +324,172 @@ export class AuthService {
     return {
       success: true,
       message: 'Logged out successfully',
+    };
+  }
+
+  private async rotateUserSession(user: SessionUser, res: Response): Promise<string> {
+    if (this.cache) {
+      await this.cache.delByPattern(`auth:session:${user.id}:*`);
+    }
+
+    const profile = sessionProfile(user);
+    const { accessToken, refreshToken } = this.generateTokens({
+      sub: user.id,
+      email: user.email,
+      tenantId: user.tenantId,
+      tokenVersion: user.tokenVersion,
+      role: profile.role,
+      permissions: profile.permissions,
+    });
+    this.setAuthCookies(res, accessToken, refreshToken);
+    return accessToken;
+  }
+
+  async updateProfile(authUser: AuthenticatedUser, dto: UpdateProfileDto) {
+    if (dto.name === undefined && dto.phone === undefined) {
+      throw new BadRequestException('Provide at least one profile field to update');
+    }
+
+    const existing = await this.prisma.user.findFirst({
+      where: { id: authUser.userId, tenantId: authUser.tenantId },
+      select: { id: true, isActive: true },
+    });
+
+    if (!existing || !existing.isActive) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const updateResult = await this.prisma.user.updateMany({
+      where: { id: existing.id, tenantId: authUser.tenantId, isActive: true },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone || null } : {}),
+      },
+    });
+
+    if (updateResult.count === 0) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const updated = await this.prisma.user.findFirst({
+      where: { id: existing.id, tenantId: authUser.tenantId },
+      include: sessionUserInclude,
+    });
+
+    if (!updated) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    if (this.cache) {
+      await this.cache.delByPattern(`auth:session:${existing.id}:*`);
+    }
+
+    return {
+      success: true,
+      user: sessionProfile(updated),
+      message: 'Profile updated successfully',
+    };
+  }
+
+  async changePassword(authUser: AuthenticatedUser, dto: ChangePasswordDto, res: Response) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: authUser.userId, tenantId: authUser.tenantId },
+      include: sessionUserInclude,
+    });
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const isCurrentValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!isCurrentValid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException('New password must be different from your current password');
+    }
+
+    const newPasswordHash = await bcrypt.hash(dto.newPassword, 12);
+    const updateResult = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        tenantId: authUser.tenantId,
+        isActive: true,
+        tokenVersion: authUser.tokenVersion,
+        passwordHash: user.passwordHash,
+      },
+      data: {
+        passwordHash: newPasswordHash,
+        tokenVersion: { increment: 1 },
+        refreshTokenHash: null,
+      },
+    });
+
+    if (updateResult.count === 0) {
+      throw new UnauthorizedException('Session has expired or been superseded. Please sign in again.');
+    }
+
+    const updated = await this.prisma.user.findFirst({
+      where: { id: user.id, tenantId: authUser.tenantId },
+      include: sessionUserInclude,
+    });
+
+    if (!updated) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const accessToken = await this.rotateUserSession(updated, res);
+
+    return {
+      success: true,
+      accessToken,
+      message: 'Password updated. All other devices have been signed out.',
+    };
+  }
+
+  async revokeOtherSessions(authUser: AuthenticatedUser, res: Response) {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: authUser.userId, tenantId: authUser.tenantId },
+      select: { id: true, isActive: true },
+    });
+
+    if (!existing || !existing.isActive) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const updateResult = await this.prisma.user.updateMany({
+      where: {
+        id: existing.id,
+        tenantId: authUser.tenantId,
+        isActive: true,
+        tokenVersion: authUser.tokenVersion,
+      },
+      data: {
+        tokenVersion: { increment: 1 },
+        refreshTokenHash: null,
+      },
+    });
+
+    if (updateResult.count === 0) {
+      throw new UnauthorizedException('Session has expired or been superseded. Please sign in again.');
+    }
+
+    const updated = await this.prisma.user.findFirst({
+      where: { id: existing.id, tenantId: authUser.tenantId },
+      include: sessionUserInclude,
+    });
+
+    if (!updated) {
+      throw new UnauthorizedException('User account is inactive or invalid');
+    }
+
+    const accessToken = await this.rotateUserSession(updated, res);
+
+    return {
+      success: true,
+      accessToken,
+      message: 'All other active sessions have been signed out.',
     };
   }
 

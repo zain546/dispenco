@@ -24,15 +24,18 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { billingApi, SubscriptionInfo } from '../services/billing-api';
+import { billingApi } from '../services/billing-api';
 import { useSubscription, useVerifyBillingSession } from '../hooks/use-billing-queries';
+import { printSubscriptionInvoice } from '../utils/subscription-invoice-print';
 import { STARTER_PLAN } from '@dispenco/types';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAuth } from '@/context/auth-context';
+import { marketingConfig } from '@/components/marketing/config';
 
 // --- Skeleton Loading State ---
 function BillingSkeleton() {
   return (
-    <div className="space-y-6 pb-28 sm:pb-12">
+    <div className="space-y-6 pb-8">
       {/* Top Banner Skeleton */}
       <div className="rounded-2xl bg-card border border-border/80 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -104,6 +107,7 @@ function BillingSkeleton() {
 
 export function BillingView() {
   const { canManageBilling } = usePermissions();
+  const { user, storeName } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -203,7 +207,14 @@ export function BillingView() {
   const isExpired = subscription?.isExpired || rawStatus === 'EXPIRED';
   const isTrial = (subscription?.isTrial || rawStatus === 'TRIALING') && !isExpired;
   const isActive = (rawStatus === 'ACTIVE' || (!isTrial && !isExpired)) && !isExpired;
-  const daysLeft = subscription?.daysRemaining ?? 0;
+  const daysLeft = Math.max(0, subscription?.daysRemaining ?? 0);
+  const daysLeftLabel =
+    daysLeft === 0
+      ? 'Renews today'
+      : daysLeft === 1
+        ? '1 day left'
+        : `${daysLeft} days left`;
+  const isExpiringSoon = !isExpired && daysLeft <= 7;
   const trialProgress = isTrial ? Math.max(0, Math.min(100, Math.round(((30 - daysLeft) / 30) * 100))) : 100;
 
   // Next Renewal or Trial End Date (Never returns N/A if date exists)
@@ -225,7 +236,7 @@ export function BillingView() {
   };
 
   return (
-    <div className="space-y-6 pb-28 sm:pb-12">
+    <div className="space-y-6 pb-8">
       {/* Status Alert Banner */}
       {isExpired ? (
         <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 sm:p-5 shadow-xs">
@@ -294,23 +305,47 @@ export function BillingView() {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 sm:p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-2">
+        <div
+          className={`rounded-2xl border p-4 sm:p-5 shadow-xs ${
+            isExpiringSoon
+              ? 'border-warning/30 bg-warning/10'
+              : 'border-success/25 bg-success/[0.07]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="size-8 sm:size-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="size-4.5 text-emerald-400" />
+              <div
+                className={`size-8 sm:size-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  isExpiringSoon
+                    ? 'bg-warning/15 text-warning'
+                    : 'bg-success/15 text-success'
+                }`}
+              >
+                <CheckCircle2 className="size-4.5" />
               </div>
-              <h3 className="font-semibold text-foreground text-sm sm:text-base leading-snug truncate">
-                Subscription Active
-              </h3>
+              <div className="min-w-0">
+                <h3 className="font-semibold text-foreground text-sm sm:text-base leading-snug truncate">
+                  Subscription Active
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                  {effectiveDate
+                    ? `Active through ${formatDate(effectiveDate)}. All pharmacy POS, inventory, and AI features are unlocked.`
+                    : 'Your monthly subscription is active. All pharmacy POS, inventory, and AI features are unlocked.'}
+                </p>
+              </div>
             </div>
-            <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white font-semibold text-[11px] sm:text-xs px-2.5 py-0.5 rounded-lg shrink-0">
-              Active
+            <Badge
+              variant="outline"
+              className={`font-semibold text-[11px] sm:text-xs px-2.5 py-1 rounded-lg gap-1.5 tabular-nums shrink-0 ${
+                isExpiringSoon
+                  ? 'border-warning/35 bg-warning/15 text-warning'
+                  : 'border-success/30 bg-success/15 text-success'
+              }`}
+            >
+              <Clock className="size-3.5" aria-hidden="true" />
+              <span>{daysLeftLabel}</span>
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-            Your monthly subscription is active. All pharmacy point-of-sale, inventory, and AI features are fully unlocked.
-          </p>
         </div>
       )}
 
@@ -360,39 +395,33 @@ export function BillingView() {
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {/* Cycle Details - clean responsive metadata box */}
-            <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/60 divide-y sm:divide-y-0 sm:grid sm:grid-cols-3 gap-3 divide-border/40 text-xs">
+            {/* Cycle Details - clean responsive 3-column metadata box */}
+            <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/60 divide-y sm:divide-y-0 sm:grid sm:grid-cols-3 gap-4 divide-border/40 text-xs">
               <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start pb-2.5 sm:pb-0">
                 <span className="text-muted-foreground text-[11px]">Billing Cycle</span>
                 <span className="font-semibold text-foreground sm:mt-0.5">Monthly (30 Days)</span>
               </div>
               <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start py-2.5 sm:py-0">
+                <span className="text-muted-foreground text-[11px]">Time Remaining</span>
+                <span
+                  className={`font-semibold tabular-nums sm:mt-0.5 ${
+                    isExpired
+                      ? 'text-destructive'
+                      : isExpiringSoon
+                        ? 'text-warning'
+                        : 'text-foreground'
+                  }`}
+                >
+                  {isExpired ? 'Expired' : daysLeftLabel}
+                </span>
+              </div>
+              <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start pt-2.5 sm:pt-0">
                 <span className="text-muted-foreground text-[11px]">
                   {isTrial ? 'Trial Concludes' : 'Next Renewal'}
                 </span>
                 <span className="font-semibold text-foreground sm:mt-0.5">
                   {formatDate(effectiveDate)}
                 </span>
-              </div>
-              <div className="flex flex-col justify-start items-start pt-2.5 sm:pt-0">
-                <span className="text-muted-foreground text-[11px] mb-1.5">Supported Channels</span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span title="Easypaisa Mobile Wallet" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/easypaisa.png" alt="Easypaisa" className="h-3.5 w-auto object-contain" />
-                  </span>
-                  <span title="JazzCash Mobile Wallet" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/jazzcash.png" alt="JazzCash" className="h-4.5 w-auto object-contain" />
-                  </span>
-                  <span title="Visa Debit & Credit" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/visa.svg" alt="Visa" className="h-2.5 w-auto object-contain" />
-                  </span>
-                  <span title="Mastercard Debit & Credit" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/mastercard.svg" alt="Mastercard" className="h-3.5 w-auto object-contain" />
-                  </span>
-                  <span title="PayPak 1Link Domestic Cards" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/paypak.svg" alt="PayPak" className="h-3 w-auto object-contain" />
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -408,7 +437,7 @@ export function BillingView() {
                   'AI Automated Invoice & Slip Extraction',
                   'WhatsApp & Thermal Receipt Printing',
                   'Multi-Store & Role-Based Permissions',
-                  'Secure Developer API & Webhooks',
+                  'Secure Developer REST API',
                   'Automated Daily Business Backups',
                   'Real-time Low Stock & Expiry Alerts',
                 ].map((feat, idx) => (
@@ -421,33 +450,47 @@ export function BillingView() {
             </div>
           </CardContent>
 
-          <CardFooter className="pt-3 border-t border-border/60 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5">
-            <div className="text-[11px] text-muted-foreground text-center xl:text-left">
-              Need custom multi-branch enterprise terms? <a href="mailto:support@dispenco.com" className="text-primary hover:underline font-medium">Contact Dispenco Sales</a>
-            </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 w-full xl:w-auto shrink-0">
-              {process.env.NODE_ENV !== 'production' && (<Button
-                variant="outline"
-                size="sm"
-                onClick={handleRenew}
-                disabled={isRenewing || isCheckingOut || !canManageBilling}
-                className="w-full sm:w-auto text-xs h-9 px-3 gap-1.5 text-muted-foreground hover:text-foreground border-border/80 rounded-xl whitespace-nowrap"
-                title="Simulate renewal instantly for testing without leaving page"
+          <CardFooter className="pt-4 border-t border-border/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <p className="text-[11px] text-muted-foreground text-center sm:text-left">
+              Need multi-branch enterprise terms?{' '}
+              <a
+                href={`mailto:${marketingConfig.email}`}
+                className="text-primary hover:underline font-medium whitespace-nowrap"
               >
-                {isRenewing ? <RefreshCw className="size-3.5 animate-spin" /> : <Zap className="size-3.5 text-amber-500" />}
-                <span>Simulate Renewal (Dev)</span>
-              </Button>)}
+                Contact Dispenco Sales
+              </a>
+            </p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+              {process.env.NODE_ENV !== 'production' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRenew}
+                  disabled={isRenewing || isCheckingOut || !canManageBilling}
+                  className="w-full sm:w-auto text-xs h-9 px-3 gap-1.5 text-muted-foreground hover:text-foreground border-border/80 rounded-xl whitespace-nowrap"
+                  title="Simulate renewal instantly for testing without leaving page"
+                >
+                  {isRenewing ? (
+                    <RefreshCw className="size-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="size-3.5 text-amber-500" />
+                  )}
+                  <span>Simulate (Dev)</span>
+                </Button>
+              )}
               <Button
                 onClick={handleCheckout}
                 disabled={isCheckingOut || isRenewing || !canManageBilling}
-                className="w-full sm:w-auto font-semibold text-xs sm:text-sm h-11 sm:h-9 px-4 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs rounded-xl whitespace-nowrap"
+                className="w-full sm:w-auto font-semibold text-xs h-10 sm:h-9 px-4 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs rounded-xl whitespace-nowrap"
               >
                 {isCheckingOut ? (
-                  <RefreshCw className="size-4 animate-spin" />
+                  <RefreshCw className="size-3.5 animate-spin" />
                 ) : (
-                  <CreditCard className="size-4" />
+                  <CreditCard className="size-3.5" />
                 )}
-                {isTrial ? `Subscribe via Safepay (PKR ${pricePkr})` : `Renew via Safepay (PKR ${pricePkr})`}
+                {isTrial
+                  ? `Subscribe via Safepay (PKR ${pricePkr})`
+                  : `Renew via Safepay (PKR ${pricePkr})`}
               </Button>
             </div>
           </CardFooter>
@@ -642,13 +685,22 @@ export function BillingView() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          disabled={inv.status !== 'PAID'}
                           onClick={() => {
-                            window.print();
+                            const ok = printSubscriptionInvoice(
+                              inv,
+                              subscription.plan.name || STARTER_PLAN.name,
+                              storeName || user?.storeName || 'Dispenco Pharmacy',
+                              user?.role?.toLowerCase() === 'owner' ? (user?.email || '') : '',
+                            );
+                            if (!ok) {
+                              toast.error('Unable to open print dialog in this browser');
+                            }
                           }}
                           className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary hover:bg-primary/10 rounded-md"
                         >
                           <Download className="size-3" />
-                          <span>PDF</span>
+                          <span>Receipt</span>
                         </Button>
                       </td>
                     </tr>
@@ -663,6 +715,31 @@ export function BillingView() {
               <p>Your complimentary 30-day trial is currently underway. Invoices will populate upon your first monthly renewal.</p>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Manual Payment & Billing Support */}
+      <Card className="border-border/80 shadow-xs rounded-2xl bg-muted/20">
+        <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-xs sm:text-sm font-semibold text-foreground">
+              Prefer JazzCash, EasyPaisa, or Direct Bank Transfer?
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Message Dispenco billing support on WhatsApp with your pharmacy name and payment slip for manual activation, or email {marketingConfig.email}.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="h-8.5 text-xs gap-1.5 shrink-0"
+          >
+            <a href={marketingConfig.whatsappHref} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5" />
+              WhatsApp Billing Support
+            </a>
+          </Button>
         </CardContent>
       </Card>
     </div>

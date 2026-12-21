@@ -52,6 +52,7 @@ import {
 import { toast } from 'sonner';
 import { importApi, CsvParseResult, CsvPreviewRow } from '../services/import-api';
 import { getErrorMessage } from '@/lib/errors';
+import { useCurrency, useStore } from '@/context/store-context';
 
 interface ImportProductsModalProps {
   isOpen: boolean;
@@ -66,13 +67,13 @@ Brufen 400mg,Ibuprofen,TABLET_CAPSULE,PACK,180.00,135.00,8964000555666,80,BRU-20
 Softin 10mg Syrup,Loratadine,SYRUP_LIQUID,BOTTLE,110.00,85.00,8964000777888,30,SOF-2026-09,2026-08-30,Getz Pharma,Rack D-01,10mg/5ml,Syrup,10,No
 Rocephin 1g Injection,Ceftriaxone,INJECTION_INFUSION,VIAL,480.00,350.00,8964000999000,25,ROC-2026-12,2027-11-15,Roche,Rack E-05,1g,Injection,5,Yes`;
 
-const TARGET_FIELDS = [
+const getTargetFields = (currency: string) => [
   { key: 'name', label: 'Product / Brand Name *', required: true },
   { key: 'genericname', label: 'Generic / Salt Formula', required: false },
   { key: 'category', label: 'Category', required: false },
   { key: 'unit', label: 'Packaging Unit (Pack/Strip/Bottle)', required: false },
-  { key: 'unitprice', label: 'Selling Price (PKR) *', required: true },
-  { key: 'costprice', label: 'Cost / Purchase Price (PKR)', required: false },
+  { key: 'unitprice', label: `Selling Price (${currency}) *`, required: true },
+  { key: 'costprice', label: `Cost / Purchase Price (${currency})`, required: false },
   { key: 'barcode', label: 'Barcode / EAN / UPC', required: false },
   { key: 'initialstock', label: 'Initial Stock Qty', required: false },
   { key: 'batchnumber', label: 'Batch / Lot Number', required: false },
@@ -91,6 +92,9 @@ export function ImportProductsModal({
   onSuccess,
 }: ImportProductsModalProps) {
   const queryClient = useQueryClient();
+  const currency = useCurrency();
+  const { activeStoreId, isAllStores } = useStore();
+  const targetFields = React.useMemo(() => getTargetFields(currency), [currency]);
   const [step, setStep] = useState<1 | 2>(1);
   const [inputMode, setInputMode] = useState<'file' | 'raw'>('file');
   const [csvContent, setCsvContent] = useState<string>('');
@@ -184,7 +188,7 @@ export function ImportProductsModal({
       // Auto initialize mapping from headers if not already set
       if (res.summary.headers.length > 0 && Object.keys(columnMapping).length === 0) {
         const initialMapping: Record<string, string> = {};
-        TARGET_FIELDS.forEach((tf) => {
+        targetFields.forEach((tf) => {
           const matchedHeader = res.summary.headers.find(
             (h) => h.toLowerCase().includes(tf.key) || h.toLowerCase().includes(tf.label.toLowerCase())
           );
@@ -254,7 +258,8 @@ export function ImportProductsModal({
 
     try {
       setIsConfirming(true);
-      const res = await importApi.confirmImport(validItems);
+      const targetStoreId = !isAllStores && activeStoreId ? activeStoreId : undefined;
+      const res = await importApi.confirmImport(validItems, targetStoreId);
       toast.success(res.message || `Successfully imported ${res.importedCount} medicine catalog items!`);
       await queryClient.invalidateQueries({ queryKey: ['inventory'] });
       await queryClient.invalidateQueries({ queryKey: ['reports'] });
@@ -652,7 +657,7 @@ export function ImportProductsModal({
                     </Badge>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                    {TARGET_FIELDS.map((field) => (
+                    {targetFields.map((field) => (
                       <div key={field.key} className="space-y-1">
                         <div className="flex items-center justify-between text-xs font-medium text-foreground">
                           <span>{field.label}</span>
@@ -774,7 +779,7 @@ export function ImportProductsModal({
                               )}
                             </td>
                             <td className="p-2.5 text-right font-bold text-foreground">
-                              PKR {row.data.unitPrice.toFixed(2)}
+                              {currency} {row.data.unitPrice.toFixed(2)}
                             </td>
                             <td className="p-2.5 text-center font-bold text-xs">
                               {row.data.initialStockQuantity ? row.data.initialStockQuantity : '-'}
@@ -867,7 +872,7 @@ export function ImportProductsModal({
 
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <Label className="text-xs font-semibold text-muted-foreground">Selling Price (PKR)</Label>
+                            <Label className="text-xs font-semibold text-muted-foreground">Selling Price ({currency})</Label>
                             <Input
                               type="number"
                               value={selectedRow.data.unitPrice}
@@ -877,7 +882,7 @@ export function ImportProductsModal({
                           </div>
 
                           <div>
-                            <Label className="text-xs font-semibold text-muted-foreground">Cost Price (PKR)</Label>
+                            <Label className="text-xs font-semibold text-muted-foreground">Cost Price ({currency})</Label>
                             <Input
                               type="number"
                               value={selectedRow.data.costPrice ?? ''}

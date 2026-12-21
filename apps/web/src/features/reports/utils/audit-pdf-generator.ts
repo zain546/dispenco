@@ -1,4 +1,5 @@
 import { AuditLogItem, AuditMetricsSummary } from '@dispenco/types';
+import { resolveBrandPrimaryRgb } from '@/lib/brand-colors';
 
 interface GenerateAuditPdfOptions {
   pharmacyName?: string;
@@ -25,7 +26,7 @@ export async function generateAuditPdf({
     format: 'a4',
   });
 
-  const primaryColor = [15, 118, 110]; // #0f766e (Teal / Pharmacy brand)
+  const primaryColor = resolveBrandPrimaryRgb();
   const darkColor = [24, 24, 27]; // #18181b
   const mutedColor = [113, 113, 122]; // #71717a
   const borderColor = [228, 228, 231]; // #e4e4e7

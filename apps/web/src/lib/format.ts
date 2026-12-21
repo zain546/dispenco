@@ -3,34 +3,62 @@
  * Never call toFixed / toLocaleString / hardcode "PKR" inside components.
  */
 
-const DEFAULT_CURRENCY = 'PKR';
+import {
+  DEFAULT_STORE_CURRENCY,
+  getLocaleForCurrency,
+  normalizeCurrencyCode,
+} from './currency';
+
 const LOCALE = 'en-PK';
+
+let activeStoreCurrency = DEFAULT_STORE_CURRENCY;
+
+/** Returns the active pharmacy store's ISO currency code (e.g. "PKR", "INR", "USD"). */
+export function getActiveCurrency(): string {
+  return activeStoreCurrency;
+}
+
+/** Synced automatically by StoreProvider whenever the active branch or its settings change. */
+export function setActiveCurrency(code?: string | null): void {
+  activeStoreCurrency = normalizeCurrencyCode(code);
+}
 
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
 function getCurrencyFormatter(currency: string, fractionDigits: number) {
-  const key = `${currency}:${fractionDigits}`;
+  const code = normalizeCurrencyCode(currency);
+  const key = `${code}:${fractionDigits}`;
   let fmt = currencyFormatters.get(key);
   if (!fmt) {
-    fmt = new Intl.NumberFormat(LOCALE, {
-      style: 'currency',
-      currency,
-      currencyDisplay: 'code',
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
-    });
+    try {
+      fmt = new Intl.NumberFormat(getLocaleForCurrency(code), {
+        style: 'currency',
+        currency: code,
+        currencyDisplay: 'code',
+        minimumFractionDigits: fractionDigits,
+        maximumFractionDigits: fractionDigits,
+      });
+    } catch {
+      fmt = new Intl.NumberFormat(LOCALE, {
+        style: 'currency',
+        currency: DEFAULT_STORE_CURRENCY,
+        currencyDisplay: 'code',
+        minimumFractionDigits: fractionDigits,
+        maximumFractionDigits: fractionDigits,
+      });
+    }
     currencyFormatters.set(key, fmt);
   }
   return fmt;
 }
 
-/** "PKR 1,500" (whole amounts) or "PKR 1,500.50" (with paisa). */
+/** Formats money using the active store currency (or explicit override): e.g. "PKR 1,500" / "INR 1,500". */
 export function formatCurrency(
   value: number | string | null | undefined,
   options: { currency?: string; decimals?: 'auto' | 0 | 2 } = {},
 ): string {
   const amount = Number(value) || 0;
-  const { currency = DEFAULT_CURRENCY, decimals = 'auto' } = options;
+  const { currency = activeStoreCurrency, decimals = 'auto' } = options;
   const digits = decimals === 'auto' ? (Number.isInteger(amount) ? 0 : 2) : decimals;
   // Intl inserts a non-breaking space after the code; normalise to a regular space.
   return getCurrencyFormatter(currency, digits).format(amount).replace(/\u00a0/g, ' ');

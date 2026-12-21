@@ -55,10 +55,15 @@ interface ExpiryRiskViewProps {
 }
 
 export function ExpiryRiskView({ onNavigateToCatalog }: ExpiryRiskViewProps) {
-  const { activeStoreId, isAllStores, isStoreReady } = useStore();
+  const { activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
 
-  // Filters
-  const [timeframeDays, setTimeframeDays] = useState<number>(30);
+  // Default to the store's configured FEFO expiry alert window clamped to the API's supported velocity range (7-180d)
+  const storeDefaultWindow = activeStore?.expiryAlertDays ?? 180;
+  const clampedDefaultTimeframe = Math.max(7, Math.min(180, storeDefaultWindow));
+  const [timeframeOverride, setTimeframeOverride] = useState<number | null>(null);
+  const timeframeDays = timeframeOverride ?? clampedDefaultTimeframe;
+  const setTimeframeDays = (days: number) =>
+    setTimeframeOverride(Math.max(7, Math.min(180, days)));
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
   const debouncedSearch = useDebouncedValue(search, 250);
@@ -111,7 +116,7 @@ export function ExpiryRiskView({ onNavigateToCatalog }: ExpiryRiskViewProps) {
       quantityRemaining: item.quantityRemaining,
       daysUntilExpiry: item.daysUntilExpiry,
       isExpired: item.isExpired,
-      isNearExpiry: item.daysUntilExpiry <= 180,
+      isNearExpiry: item.daysUntilExpiry <= storeDefaultWindow,
       createdAt: new Date().toISOString(),
     };
     setSelectedBatchForEdit(batchData);
@@ -235,7 +240,7 @@ export function ExpiryRiskView({ onNavigateToCatalog }: ExpiryRiskViewProps) {
             {/* Timeframe selector */}
             <div className="flex items-center bg-secondary/50 p-1 rounded-lg border border-border/60">
               <span className="text-micro font-medium text-muted-foreground px-2">Velocity:</span>
-              {[14, 30, 60, 90].map((days) => (
+              {[14, 30, 60, 90, 180].map((days) => (
                 <button
                   key={days}
                   onClick={() => setTimeframeDays(days)}

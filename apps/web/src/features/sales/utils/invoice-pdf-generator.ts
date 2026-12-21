@@ -1,5 +1,6 @@
 import { SaleDetailResponse, SaleResponse } from '../services/sales-api';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatCurrency, formatDateTime, getActiveCurrency } from '@/lib/format';
+import { resolveBrandPrimaryRgb } from '@/lib/brand-colors';
 import { toast } from 'sonner';
 
 export interface PharmacyBrandingOptions {
@@ -12,6 +13,7 @@ export interface PharmacyBrandingOptions {
   dslNumber?: string;
   receiptFooter?: string;
   logoUrl?: string;
+  currency?: string;
 }
 
 /**
@@ -23,6 +25,9 @@ export async function downloadA4TaxInvoicePdf(
   branding?: PharmacyBrandingOptions,
 ) {
   try {
+    // Capture currency synchronously before async jsPDF import so branch switches mid-load cannot mutate denomination
+    const currency =
+      branding?.currency || (sale as any).store?.currency || getActiveCurrency();
     const { jsPDF } = await import('jspdf');
 
     const pdf = new jsPDF({
@@ -31,7 +36,7 @@ export async function downloadA4TaxInvoicePdf(
       format: 'a4', // 210 x 297 mm
     });
 
-    const primaryColor = [15, 76, 129]; // Refined navy brand color
+    const primaryColor = resolveBrandPrimaryRgb();
     const darkColor = [30, 41, 59];
     const mutedColor = [100, 116, 139];
     const lightBg = [248, 250, 252];
@@ -42,9 +47,7 @@ export async function downloadA4TaxInvoicePdf(
       (sale as any).store?.name ||
       'Dispenco Pharmacy Dispensary';
     const storeAddress =
-      branding?.address ||
-      (sale as any).store?.address ||
-      'Main Commercial Area, Healthcare District';
+      (branding?.address || (sale as any).store?.address || '').trim() || null;
     const dslNo =
       branding?.dslNumber ||
       (sale as any).store?.dslNumber ||
@@ -52,7 +55,6 @@ export async function downloadA4TaxInvoicePdf(
       null;
     const ntnNo = branding?.ntn || (sale as any).store?.ntn || null;
     const phoneNo = branding?.phone || (sale as any).store?.phone || null;
-    const currency = (sale as any).store?.currency || 'PKR';
     const isVoided = sale.status === 'VOIDED';
 
     let currentY = 18;
@@ -77,8 +79,12 @@ export async function downloadA4TaxInvoicePdf(
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8.5);
     pdf.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2]);
-    const phonePart = phoneNo ? ` • Phone: ${phoneNo}` : '';
-    pdf.text(`${storeAddress}${phonePart}`, 14, currentY);
+    const headerSubline = [storeAddress, phoneNo ? `Phone: ${phoneNo}` : null]
+      .filter(Boolean)
+      .join(' • ');
+    if (headerSubline) {
+      pdf.text(headerSubline, 14, currentY);
+    }
 
     pdf.setFont('helvetica', 'bold');
     pdf.text(`ORIGINAL FOR RECIPIENT`, 196, currentY, { align: 'right' });
@@ -418,15 +424,16 @@ export async function downloadA4TaxInvoicePdf(
 export async function generateThermalReceiptPdf(
   sale: SaleResponse | SaleDetailResponse,
   storeName?: string,
+  currencyOverride?: string,
 ) {
+  const rawSale = sale as any;
+  const currency = currencyOverride || rawSale.store?.currency || getActiveCurrency();
   const { jsPDF } = await import('jspdf');
 
   const items = sale.items || [];
   const displayName = storeName || (sale as any).store?.name || 'Pharmacy Store';
   const storeAddress = (sale as any).store?.address || '';
   const isVoided = sale.status === 'VOIDED';
-  const rawSale = sale as any;
-  const currency = rawSale.store?.currency || 'PKR';
   const custName = rawSale.customer?.name || rawSale.customerName;
   const discount = Number(sale.discountAmount || 0);
   const taxAmount = Number((sale as any).taxAmount || 0);
@@ -677,9 +684,11 @@ export async function generateThermalReceiptPdf(
 export async function downloadThermalReceiptPdf(
   sale: SaleResponse | SaleDetailResponse,
   storeName?: string,
+  currencyOverride?: string,
 ) {
+  const capturedCurrency = currencyOverride || (sale as any).store?.currency || getActiveCurrency();
   try {
-    const pdf = await generateThermalReceiptPdf(sale, storeName);
+    const pdf = await generateThermalReceiptPdf(sale, storeName, capturedCurrency);
     pdf.save(`Receipt-${sale.receiptNumber}.pdf`);
     toast.success('Thermal Receipt PDF downloaded successfully!');
   } catch (err) {

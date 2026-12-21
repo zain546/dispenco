@@ -13,6 +13,7 @@ import {
 import { formatUnitPlural } from '../product-list';
 import type { ProductData } from '../../services/products-api';
 import type { ProductFormValues } from '../../schemas/product-schema';
+import { useCurrency } from '@/context/store-context';
 
 interface InvertedPriceDialogProps {
   open: boolean;
@@ -29,6 +30,7 @@ export function InvertedPriceDialog({
   isLoading,
   onConfirm,
 }: InvertedPriceDialogProps) {
+  const currency = useCurrency();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-md p-5 sm:p-6 gap-4">
@@ -58,13 +60,13 @@ export function InvertedPriceDialog({
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Purchase Cost:</span>
                   <span className="font-semibold text-foreground">
-                    PKR {pendingValues?.costPrice !== undefined ? Number(pendingValues.costPrice).toFixed(2) : '0.00'}
+                    {currency} {pendingValues?.costPrice !== undefined ? Number(pendingValues.costPrice).toFixed(2) : '0.00'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Retail Price (MRP):</span>
                   <span className="font-bold text-destructive">
-                    PKR {pendingValues?.sellPrice !== undefined ? Number(pendingValues.sellPrice).toFixed(2) : '0.00'}
+                    {currency} {pendingValues?.sellPrice !== undefined ? Number(pendingValues.sellPrice).toFixed(2) : '0.00'}
                   </span>
                 </div>
               </div>

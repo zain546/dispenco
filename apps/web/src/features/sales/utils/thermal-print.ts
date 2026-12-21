@@ -1,20 +1,13 @@
 import { SaleDetailResponse, SaleResponse } from '../services/sales-api';
 import { formatCurrency, formatDateTime } from '@/lib/format';
+import { getPosPreferences } from '@/lib/pos-preferences';
+import { escapeHtml, printHtmlInIframe } from '@/lib/print-html';
 
 export type ThermalPaperWidth = '80mm' | '58mm';
 
 export interface PrintThermalReceiptOptions {
   storeName?: string;
   paperWidth?: ThermalPaperWidth;
-}
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function buildBarcodeSvg(value: string): string {
@@ -49,13 +42,16 @@ export function buildThermalReceiptHtml(
   options: PrintThermalReceiptOptions = {},
 ): string {
   const rawSale = sale as SaleDetailResponse & SaleResponse;
-  const paperWidth = options.paperWidth ?? '80mm';
+  const paperWidth = options.paperWidth ?? getPosPreferences().paperWidth;
   const printableWidth = paperWidth === '58mm' ? '52mm' : '72mm';
   const baseFontSize = paperWidth === '58mm' ? '10px' : '11px';
 
   const storeName = options.storeName || rawSale.store?.name || 'Pharmacy Store';
   const storeAddress = rawSale.store?.address || '';
   const storePhone = (rawSale.store as { phone?: string } | undefined)?.phone || '';
+  const storeCurrency = (rawSale.store as { currency?: string } | undefined)?.currency;
+  const fmtMoney = (val: number | string | null | undefined) =>
+    formatCurrency(val, storeCurrency ? { currency: storeCurrency } : undefined);
   const receiptFooter =
     (rawSale.store as { receiptFooter?: string } | undefined)?.receiptFooter ||
     'Thank you for choosing us! Retain receipt for returns/exchanges within 7 days.';
@@ -118,7 +114,7 @@ export function buildThermalReceiptHtml(
         : '';
       const discountLine =
         Number(item.discount || 0) > 0
-          ? `<div class="item-meta right">Discount: -${escapeHtml(formatCurrency(item.discount))}</div>`
+          ? `<div class="item-meta right">Discount: -${escapeHtml(fmtMoney(item.discount))}</div>`
           : '';
       const returnedLine =
         Number(item.returnedQuantity || 0) > 0
@@ -129,10 +125,10 @@ export function buildThermalReceiptHtml(
         <div class="item">
           <div class="item-row">
             <span class="item-name">${escapeHtml(item.productName || 'Medicine')}</span>
-            <span class="item-total">${escapeHtml(formatCurrency(item.lineTotal))}</span>
+            <span class="item-total">${escapeHtml(fmtMoney(item.lineTotal))}</span>
           </div>
           <div class="item-meta">
-            ${escapeHtml(item.quantity)}${unitLabel} &times; ${escapeHtml(formatCurrency(item.unitPrice))}
+            ${escapeHtml(item.quantity)}${unitLabel} &times; ${escapeHtml(fmtMoney(item.unitPrice))}
           </div>
           ${batchLine}
           ${discountLine}
@@ -311,30 +307,30 @@ export function buildThermalReceiptHtml(
 
       <div class="divider"></div>
 
-      <div class="kv"><span>Subtotal:</span><span class="mono">${escapeHtml(formatCurrency(subtotal))}</span></div>
+      <div class="kv"><span>Subtotal:</span><span class="mono">${escapeHtml(fmtMoney(subtotal))}</span></div>
       ${
         discountAmount > 0
-          ? `<div class="kv"><span>Discount:</span><span class="mono">-${escapeHtml(formatCurrency(discountAmount))}</span></div>`
+          ? `<div class="kv"><span>Discount:</span><span class="mono">-${escapeHtml(fmtMoney(discountAmount))}</span></div>`
           : ''
       }
       ${
         taxAmount > 0
-          ? `<div class="kv"><span>Tax (GST):</span><span class="mono">+${escapeHtml(formatCurrency(taxAmount))}</span></div>`
+          ? `<div class="kv"><span>Tax (GST):</span><span class="mono">+${escapeHtml(fmtMoney(taxAmount))}</span></div>`
           : ''
       }
 
       <div class="solid-divider"></div>
       <div class="grand-total">
         <span>GRAND TOTAL</span>
-        <span class="mono">${escapeHtml(formatCurrency(totalAmount))}</span>
+        <span class="mono">${escapeHtml(fmtMoney(totalAmount))}</span>
       </div>
       ${
         totalRefunded > 0
           ? `
-            <div class="kv"><span>Refund Issued:</span><span class="mono">-${escapeHtml(formatCurrency(totalRefunded))}</span></div>
+            <div class="kv"><span>Refund Issued:</span><span class="mono">-${escapeHtml(fmtMoney(totalRefunded))}</span></div>
             <div class="grand-total" style="font-size:12px;">
               <span>NET RETAINED</span>
-              <span class="mono">${escapeHtml(formatCurrency(netRetained))}</span>
+              <span class="mono">${escapeHtml(fmtMoney(netRetained))}</span>
             </div>
           `
           : ''
@@ -365,51 +361,6 @@ export function printThermalReceipt(
   sale: SaleResponse | SaleDetailResponse,
   options: PrintThermalReceiptOptions = {},
 ): boolean {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return false;
-  }
-
   const html = buildThermalReceiptHtml(sale, options);
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.style.visibility = 'hidden';
-
-  document.body.appendChild(iframe);
-
-  const cleanup = () => {
-    setTimeout(() => {
-      if (iframe.parentNode) {
-        iframe.parentNode.removeChild(iframe);
-      }
-    }, 1000);
-  };
-
-  const doc = iframe.contentWindow?.document;
-  if (!doc || !iframe.contentWindow) {
-    cleanup();
-    return false;
-  }
-
-  doc.open();
-  doc.write(html);
-  doc.close();
-
-  const triggerPrint = () => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } finally {
-      cleanup();
-    }
-  };
-
-  // Allow layout & SVG barcode paint before invoking browser print dialog
-  setTimeout(triggerPrint, 120);
-  return true;
+  return printHtmlInIframe(html);
 }

@@ -42,6 +42,7 @@ export interface SaleItemData {
   unitPrice: number;
   discount: number;
   discountType?: 'FLAT' | 'PERCENT';
+  taxCode?: string | null;
   taxRate?: number;
   taxApplied: number;
   lineTotal: number;

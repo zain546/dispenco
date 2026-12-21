@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency } from '@/lib/format';
+import { useCurrency } from '@/context/store-context';
 import { getErrorMessage } from '@/lib/errors';
 import { useRecordKhataPayment } from '../hooks/use-customers-queries';
 
@@ -35,6 +36,7 @@ export function RecordKhataPaymentModal({
   onSuccess,
   customer,
 }: RecordKhataPaymentModalProps) {
+  const currency = useCurrency();
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'CASH' | 'DIGITAL'>('CASH');
   const [notes, setNotes] = useState('');
@@ -147,7 +149,7 @@ export function RecordKhataPaymentModal({
             {/* Payment Amount */}
             <div className="space-y-2">
               <Label htmlFor="pay-amount" className="text-xs font-semibold">
-                {isDebt ? 'Repayment Amount (PKR)' : 'Payment / Deposit Amount (PKR)'} <span className="text-destructive">*</span>
+                {isDebt ? `Repayment Amount (${currency})` : `Payment / Deposit Amount (${currency})`} <span className="text-destructive">*</span>
               </Label>
               <div className="relative">
                 <Input
@@ -163,7 +165,7 @@ export function RecordKhataPaymentModal({
                   autoFocus
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
-                  PKR
+                  {currency}
                 </span>
               </div>
 
@@ -175,7 +177,7 @@ export function RecordKhataPaymentModal({
                     onClick={() => setAmount(String(currentBalance))}
                     className="text-xs px-2.5 py-1 rounded-md bg-muted/80 hover:bg-muted font-medium text-foreground transition-colors cursor-pointer border border-border/50"
                   >
-                    Pay Full (PKR {currentBalance.toLocaleString()})
+                    Pay Full ({formatCurrency(currentBalance)})
                   </button>
                   {currentBalance > 500 && (
                     <button

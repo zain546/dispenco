@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, Printer, Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -11,12 +11,20 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { SaleResponse, salesApi } from '@/features/sales/services/sales-api';
+import { SaleItemData, SaleResponse, salesApi } from '@/features/sales/services/sales-api';
+import type { TaxRateData } from '@/features/settings/services/tax-rates-api';
 import { formatCurrency } from '@/lib/format';
 import { useAuth } from '@/context/auth-context';
+import { useStore } from '@/context/store-context';
+import { useTaxRates } from '@/features/settings/hooks/use-settings-queries';
 import { getErrorMessage } from '@/lib/errors';
-import { downloadThermalReceiptPdf,
-  shareThermalReceiptOnWhatsApp, printThermalReceipt } from '../utils/pos-receipt-pdf';
+import { getPosPreferences } from '@/lib/pos-preferences';
+import {
+  downloadA4TaxInvoicePdf,
+  downloadThermalReceiptPdf,
+  shareThermalReceiptOnWhatsApp,
+  printThermalReceipt,
+} from '../utils/pos-receipt-pdf';
 import { toast } from 'sonner';
 
 export interface ReceiptModalProps {
@@ -40,6 +48,94 @@ function WhatsAppIcon({ className = 'size-3.5' }: { className?: string }) {
   );
 }
 
+function formatTaxPercent(rate: number): string {
+  return `${Number(rate.toFixed(2))}%`;
+}
+
+function formatSingleTaxLabel(
+  item: Pick<SaleItemData, 'taxCode' | 'taxRate'>,
+  tenantTaxRates: TaxRateData[],
+  storeTaxRate: number,
+): string | null {
+  const rawCode = item.taxCode?.trim().toUpperCase();
+  const matchedProfile = rawCode
+    ? tenantTaxRates.find((tr) => tr.code.toUpperCase() === rawCode)
+    : undefined;
+  const itemRate =
+    typeof item.taxRate === 'number' && item.taxRate > 0
+      ? item.taxRate
+      : matchedProfile
+        ? Number(matchedProfile.ratePercent)
+        : undefined;
+
+  const rateStr = itemRate !== undefined ? formatTaxPercent(itemRate) : null;
+  const rateDigits = itemRate !== undefined ? String(Number(itemRate.toFixed(2))) : null;
+
+  const cleanCode = (code: string) => {
+    if (!rateDigits) return code;
+    const stripped = code.replace(new RegExp(`[_-]?${rateDigits}$`), '').replace(/[_-]+$/, '');
+    return stripped || code;
+  };
+
+  if (matchedProfile) {
+    const shortName = matchedProfile.name.replace(/\s*\([^)]*\)\s*/g, '').trim();
+    const label = shortName && shortName.length <= 22 ? shortName : cleanCode(matchedProfile.code);
+    return rateStr ? `${label}, ${rateStr}` : label;
+  }
+
+  if (rawCode) {
+    const label = cleanCode(rawCode);
+    return rateStr ? `${label}, ${rateStr}` : label;
+  }
+
+  if (itemRate !== undefined && rateStr) {
+    const defaultProfile = tenantTaxRates.find(
+      (tr) => Number(tr.ratePercent) === itemRate && tr.isDefault,
+    );
+    if (defaultProfile) {
+      const shortName = defaultProfile.name.replace(/\s*\([^)]*\)\s*/g, '').trim();
+      const label = shortName && shortName.length <= 22 ? shortName : cleanCode(defaultProfile.code);
+      return `${label}, ${rateStr}`;
+    }
+    if (storeTaxRate > 0 && Math.abs(storeTaxRate - itemRate) < 0.01) {
+      return `Store Default, ${rateStr}`;
+    }
+    return rateStr;
+  }
+
+  return null;
+}
+
+function getSaleTaxLabel(
+  sale: SaleResponse,
+  tenantTaxRates: TaxRateData[],
+  storeTaxRate: number,
+): string {
+  const taxedItems = (sale.items || []).filter((it) => Number(it.taxApplied ?? 0) > 0);
+  const descriptorSet = new Set<string>();
+
+  for (const item of taxedItems) {
+    const label = formatSingleTaxLabel(item, tenantTaxRates, storeTaxRate);
+    if (label) descriptorSet.add(label);
+  }
+
+  const descriptors = Array.from(descriptorSet);
+  if (descriptors.length === 1) return descriptors[0];
+  if (descriptors.length === 2) return descriptors.join(' · ');
+  if (descriptors.length > 2) return 'Mixed Rates';
+
+  const base = Math.max(0, Number(sale.totalAmount ?? 0) - Number(sale.taxAmount ?? 0));
+  if (base > 0) {
+    const derivedRate = (Number(sale.taxAmount) / base) * 100;
+    if (storeTaxRate > 0 && Math.abs(storeTaxRate - derivedRate) < 0.1) {
+      return `Store Default, ${formatTaxPercent(storeTaxRate)}`;
+    }
+    return `GST/VAT, ${formatTaxPercent(derivedRate)}`;
+  }
+
+  return 'GST/VAT';
+}
+
 export function ReceiptModal({
   open,
   onOpenChange,
@@ -48,7 +144,58 @@ export function ReceiptModal({
   onNextSale,
 }: ReceiptModalProps) {
   const { user: currentUser } = useAuth();
+  const { activeStore } = useStore();
+  const { data: tenantTaxRates = [] } = useTaxRates();
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const lastAutoPrintedSaleIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !sale?.id) return;
+    if (lastAutoPrintedSaleIdRef.current === sale.id) return;
+    const prefs = getPosPreferences();
+    if (!prefs.autoPrintAfterSale) return;
+
+    lastAutoPrintedSaleIdRef.current = sale.id;
+    const saleForPrint: SaleResponse = {
+      ...sale,
+      cashierName:
+        (sale.cashierName && sale.cashierName !== 'Pharmacy Staff' && sale.cashierName !== 'Staff'
+          ? sale.cashierName
+          : null) ||
+        sale.user?.name ||
+        currentUser?.name ||
+        'Staff',
+      user:
+        sale.user ||
+        (currentUser
+          ? { id: currentUser.id, name: currentUser.name, email: currentUser.email }
+          : undefined),
+    };
+
+    const isOfflineLocalSale = sale.id.startsWith('local-');
+    const capturedCurrency = activeStore?.currency;
+
+    if (prefs.defaultPrintFormat === 'a4') {
+      if (isOfflineLocalSale) {
+        void downloadA4TaxInvoicePdf(saleForPrint, {
+          storeName: storeName || activeStore?.name,
+          address: activeStore?.address || undefined,
+          receiptFooter: activeStore?.receiptFooter || undefined,
+          currency: capturedCurrency,
+        });
+      } else {
+        window.open(`/pos/receipt/${sale.id}?print=1&format=a4`, '_blank', 'noopener,noreferrer');
+      }
+    } else {
+      const printed = printThermalReceipt(saleForPrint, {
+        storeName,
+        paperWidth: prefs.paperWidth,
+      });
+      if (!printed && !isOfflineLocalSale) {
+        window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
+      }
+    }
+  }, [open, sale, storeName, currentUser, activeStore]);
 
   if (!sale) return null;
 
@@ -64,10 +211,26 @@ export function ReceiptModal({
     user: sale.user || (currentUser ? { id: currentUser.id, name: currentUser.name, email: currentUser.email } : undefined),
   };
 
+  const posPrefs = getPosPreferences();
+  const isOfflineLocalSale = sale.id.startsWith('local-');
+
   const handleDownload = async () => {
+    const capturedCurrency = activeStore?.currency;
+    const capturedStoreName = storeName || activeStore?.name;
+    const capturedAddress = activeStore?.address || undefined;
+    const capturedFooter = activeStore?.receiptFooter || undefined;
     setIsDownloadingPdf(true);
     try {
-      await downloadThermalReceiptPdf(effectiveSale, storeName);
+      if (posPrefs.defaultPrintFormat === 'a4') {
+        await downloadA4TaxInvoicePdf(effectiveSale, {
+          storeName: capturedStoreName,
+          address: capturedAddress,
+          receiptFooter: capturedFooter,
+          currency: capturedCurrency,
+        });
+      } else {
+        await downloadThermalReceiptPdf(effectiveSale, capturedStoreName, capturedCurrency);
+      }
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -75,6 +238,7 @@ export function ReceiptModal({
 
   const handleSendWhatsApp = async () => {
     await shareThermalReceiptOnWhatsApp(effectiveSale, storeName);
+    if (isOfflineLocalSale) return;
     const rawPhone = sale.customer?.phone || '';
     const cleanPhone = rawPhone.replace(/\D/g, '');
     if (cleanPhone) {
@@ -82,10 +246,27 @@ export function ReceiptModal({
     }
   };
 
-  const handlePrintThermal = () => {
-    const printed = printThermalReceipt(effectiveSale, { storeName });
-    if (!printed) {
-      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank');
+  const handlePrintDefault = () => {
+    const prefs = getPosPreferences();
+    if (prefs.defaultPrintFormat === 'a4') {
+      if (isOfflineLocalSale) {
+        void downloadA4TaxInvoicePdf(effectiveSale, {
+          storeName: storeName || activeStore?.name,
+          address: activeStore?.address || undefined,
+          receiptFooter: activeStore?.receiptFooter || undefined,
+          currency: activeStore?.currency,
+        });
+        return;
+      }
+      window.open(`/pos/receipt/${sale.id}?print=1&format=a4`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const printed = printThermalReceipt(effectiveSale, {
+      storeName,
+      paperWidth: prefs.paperWidth,
+    });
+    if (!printed && !isOfflineLocalSale) {
+      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -130,6 +311,44 @@ export function ReceiptModal({
                 {sale.paymentMethod}
               </Badge>
             </div>
+            {(Number(sale.taxAmount ?? 0) > 0 || Number(sale.discountAmount ?? 0) > 0) && (
+              <div className="pt-1.5 border-t border-border/60 space-y-1.5">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Subtotal:</span>
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatCurrency(
+                      Number(
+                        sale.subtotal ??
+                          Math.max(
+                            0,
+                            Number(sale.totalAmount ?? 0) -
+                              Number(sale.taxAmount ?? 0) +
+                              Number(sale.discountAmount ?? 0),
+                          ),
+                      ),
+                    )}
+                  </span>
+                </div>
+                {Number(sale.discountAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Discount:</span>
+                    <span className="font-medium text-success tabular-nums">
+                      -{formatCurrency(Number(sale.discountAmount))}
+                    </span>
+                  </div>
+                )}
+                {Number(sale.taxAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>
+                      Tax ({getSaleTaxLabel(sale, tenantTaxRates, Number(activeStore?.taxRate ?? 0))}):
+                    </span>
+                    <span className="font-medium text-foreground tabular-nums">
+                      +{formatCurrency(Number(sale.taxAmount))}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="flex justify-between text-muted-foreground pt-1.5 border-t border-border/60">
               <span className="font-medium">Total Amount Paid:</span>
               <span className="font-extrabold text-sm text-primary tabular-nums">
@@ -144,17 +363,27 @@ export function ReceiptModal({
               Purchased Items ({sale.items?.length || 0})
             </p>
             <div className="max-h-40 overflow-y-auto divide-y divide-border/60 border border-border/60 rounded-xl p-2 bg-card custom-scrollbar">
-              {(sale.items || []).map((item) => (
-                <div key={item.id} className="py-1.5 flex items-center justify-between text-xs">
-                  <div className="min-w-0 pr-2">
-                    <p className="font-semibold text-foreground leading-tight truncate">{item.productName}</p>
-                    <p className="text-micro text-muted-foreground">
-                      {item.quantity} {item.unit} x {formatCurrency(item.unitPrice)} {item.batchNumber ? `(Batch ${item.batchNumber})` : ''}
-                    </p>
+              {(sale.items || []).map((item) => {
+                const itemTaxLabel =
+                  Number(item.taxApplied ?? 0) > 0
+                    ? formatSingleTaxLabel(item, tenantTaxRates, Number(activeStore?.taxRate ?? 0))
+                    : null;
+                return (
+                  <div key={item.id} className="py-1.5 flex items-center justify-between text-xs">
+                    <div className="min-w-0 pr-2">
+                      <p className="font-semibold text-foreground leading-tight truncate">{item.productName}</p>
+                      <p className="text-micro text-muted-foreground">
+                        {item.quantity} {item.unit} x {formatCurrency(item.unitPrice)}
+                        {item.batchNumber ? ` (Batch ${item.batchNumber})` : ''}
+                        {Number(item.taxApplied ?? 0) > 0
+                          ? ` • Tax${itemTaxLabel ? ` (${itemTaxLabel})` : ''} ${formatCurrency(Number(item.taxApplied))}`
+                          : ''}
+                      </p>
+                    </div>
+                    <span className="font-bold tabular-nums text-foreground shrink-0">{formatCurrency(item.lineTotal)}</span>
                   </div>
-                  <span className="font-bold tabular-nums text-foreground shrink-0">{formatCurrency(item.lineTotal)}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -203,12 +432,16 @@ export function ReceiptModal({
             <Button
               type="button"
               variant="outline"
-              onClick={handlePrintThermal}
+              onClick={handlePrintDefault}
               className="w-full h-10.5 text-xs sm:text-sm font-bold gap-1.5 cursor-pointer border-primary/40 text-primary hover:bg-primary/5 active:scale-98"
-              title="Print 80mm thermal receipt directly"
+              title={
+                posPrefs.defaultPrintFormat === 'a4'
+                  ? 'Print A4 tax invoice'
+                  : `Print ${posPrefs.paperWidth} thermal receipt directly`
+              }
             >
               <Printer className="size-4 shrink-0" />
-              <span>Print Slip</span>
+              <span>{posPrefs.defaultPrintFormat === 'a4' ? 'Print A4' : 'Print Slip'}</span>
             </Button>
             <Button
               type="button"

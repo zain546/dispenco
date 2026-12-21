@@ -45,7 +45,7 @@ export function StockReceiveForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { activeStoreId, activeStore, isAllStores } = useStore();
+  const { activeStoreId, activeStore, isAllStores, currency } = useStore();
   const preselectedProductId = searchParams.get('productId');
 
   // Search & Product Selection State
@@ -514,7 +514,7 @@ export function StockReceiveForm() {
               {/* Cost Price */}
               <div className="space-y-1.5">
                 <Label htmlFor="costPrice" className="text-xs font-semibold">
-                  Purchase Cost Price (PKR) *
+                  Purchase Cost Price ({currency}) *
                 </Label>
                 <Input
                   id="costPrice"
@@ -533,7 +533,7 @@ export function StockReceiveForm() {
               {/* Retail MRP */}
               <div className="space-y-1.5">
                 <Label htmlFor="sellPrice" className="text-xs font-semibold">
-                  Retail MRP / Selling Price (PKR) *
+                  Retail MRP / Selling Price ({currency}) *
                 </Label>
                 <Input
                   id="sellPrice"
@@ -587,14 +587,14 @@ export function StockReceiveForm() {
                       <div className="sm:px-3 first:pl-0 space-y-0.5">
                         <span className="text-micro font-medium text-muted-foreground uppercase tracking-wider block">Cost / {packSizeValNum > 1 ? 'Tablet' : selectedProduct?.unit || 'Unit'}</span>
                         <p className="text-xs sm:text-sm font-bold text-foreground">
-                          PKR {(numCost / packSizeValNum).toFixed(2)}
+                          {currency} {(numCost / packSizeValNum).toFixed(2)}
                         </p>
                       </div>
 
                       <div className="sm:px-3 space-y-0.5">
                         <span className="text-micro font-medium text-muted-foreground uppercase tracking-wider block">Retail / {packSizeValNum > 1 ? 'Tablet' : selectedProduct?.unit || 'Unit'}</span>
                         <p className="text-xs sm:text-sm font-extrabold text-success">
-                          PKR {(numSell / packSizeValNum).toFixed(2)}
+                          {currency} {(numSell / packSizeValNum).toFixed(2)}
                         </p>
                       </div>
 
@@ -608,7 +608,7 @@ export function StockReceiveForm() {
                       <div className="sm:px-3 last:pr-0 space-y-0.5">
                         <span className="text-micro font-medium text-muted-foreground uppercase tracking-wider block">Est. Gross Margin</span>
                         <p className="text-xs sm:text-sm font-bold text-success">
-                          {marginPercent}% (+PKR {marginPkr.toFixed(2)})
+                          {marginPercent}% (+{currency} {marginPkr.toFixed(2)})
                         </p>
                       </div>
                     </div>

@@ -76,10 +76,11 @@ export const importApi = {
 
   confirmImport: async (
     products: ConfirmImportRequest['products'],
+    storeId?: string,
   ): Promise<{ success: boolean; message: string; importedCount: number }> => {
     const res = await apiClient.post<{ success: boolean; message: string; importedCount: number }>(
       '/products/import/confirm',
-      { products },
+      { products, ...(storeId ? { storeId } : {}) },
     );
     return res.data;
   },

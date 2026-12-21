@@ -27,7 +27,7 @@ const FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif";
 
 const color = {
-  brand: '#007595',
+  brand: '#007492',
   brandTint: '#ECFEFF',
   ink: '#0F172A',
   body: '#475569',

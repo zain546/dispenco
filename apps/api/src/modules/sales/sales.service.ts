@@ -39,8 +39,9 @@ export class SalesService {
         quantity: number;
         unitPrice: any;
         discount: any;
+        taxRate?: any;
         taxApplied: any;
-        product: { name: string; unit: string };
+        product: { name: string; unit: string; taxCode?: string | null };
         batch: { batchNumber: string; expiryDate?: Date | null };
       }>;
     },
@@ -95,6 +96,8 @@ export class SalesService {
           unitPrice: Number(si.unitPrice),
           discount: Number(si.discount),
           discountAmount: Number(si.discount),
+          taxRate: si.taxRate !== undefined && si.taxRate !== null ? Number(si.taxRate) : undefined,
+          taxCode: si.product.taxCode ?? null,
           taxApplied: Number(si.taxApplied),
           taxAmount: Number(si.taxApplied),
           lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount) + Number(si.taxApplied),
@@ -127,6 +130,7 @@ export class SalesService {
 
     // Determine target store
     let targetStoreId = dto.storeId;
+    let targetStoreTaxRate = 0;
     if (targetStoreId) {
       const storeExists = await this.prisma.store.findFirst({
         where: { id: targetStoreId, tenantId, isActive: true },
@@ -134,6 +138,7 @@ export class SalesService {
       if (!storeExists) {
         throw new NotFoundException(`Active store with ID "${targetStoreId}" not found for this tenant`);
       }
+      targetStoreTaxRate = Number(storeExists.taxRate ?? 0);
     } else {
       const defaultStore = await this.prisma.store.findFirst({
         where: { tenantId, isActive: true },
@@ -143,6 +148,7 @@ export class SalesService {
         throw new NotFoundException('No active store found for this tenant');
       }
       targetStoreId = defaultStore.id;
+      targetStoreTaxRate = Number(defaultStore.taxRate ?? 0);
     }
 
     let customerCreated = false;
@@ -278,6 +284,7 @@ export class SalesService {
       const taxRateMap = new Map(
         taxRatesList.map((tr) => [tr.code.toUpperCase().trim(), Number(tr.ratePercent)]),
       );
+      const tenantDefaultTaxRate = taxRatesList.find((tr) => tr.isDefault);
 
       // Pre-fetch all available batches for cart products in this store (eliminates N+1 DB queries in FEFO allocation)
       const allBatches = tx.batch?.findMany
@@ -333,6 +340,7 @@ export class SalesService {
                   break;
                 case 'STANDARD':
                 case 'GST_18':
+                case 'GST18':
                 case 'DEFAULT':
                   effectiveTaxRatePercent = 18;
                   break;
@@ -340,6 +348,10 @@ export class SalesService {
                   effectiveTaxRatePercent = 0;
               }
             }
+          } else if (targetStoreTaxRate > 0) {
+            effectiveTaxRatePercent = targetStoreTaxRate;
+          } else if (tenantDefaultTaxRate) {
+            effectiveTaxRatePercent = Number(tenantDefaultTaxRate.ratePercent ?? 0);
           }
         }
 

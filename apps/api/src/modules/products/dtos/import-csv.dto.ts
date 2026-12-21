@@ -113,6 +113,10 @@ export class CsvProductImportItemDto {
 }
 
 export class ConfirmCsvImportDto {
+  @IsOptional()
+  @IsString()
+  storeId?: string;
+
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CsvProductImportItemDto)

@@ -1,5 +1,14 @@
 import { apiClient } from './api';
 
+export interface StoreCounts {
+  sales: number;
+  batches: number;
+  purchaseOrders: number;
+  outgoingTransfers: number;
+  incomingTransfers: number;
+  prescriptions: number;
+}
+
 export interface StoreData {
   id: string;
   tenantId: string;
@@ -10,6 +19,8 @@ export interface StoreData {
   receiptFooter?: string | null;
   expiryAlertDays?: number | null;
   isActive: boolean;
+  canPermanentlyDelete?: boolean;
+  _count?: StoreCounts;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -21,6 +32,16 @@ export interface CreateStorePayload {
   taxRate?: number;
   receiptFooter?: string;
   expiryAlertDays?: number;
+}
+
+export interface UpdateStorePayload {
+  name?: string;
+  address?: string;
+  currency?: string;
+  taxRate?: number;
+  receiptFooter?: string;
+  expiryAlertDays?: number;
+  isActive?: boolean;
 }
 
 export interface ChainStoreSummary {
@@ -78,8 +99,30 @@ export const storesApi = {
     return data;
   },
 
-  async getStores(): Promise<{ success: boolean; data: StoreData[]; total: number }> {
-    const { data } = await apiClient.get('/stores');
+  async getStores(options?: {
+    includeArchived?: boolean;
+  }): Promise<{ success: boolean; data: StoreData[]; total: number }> {
+    const { data } = await apiClient.get('/stores', {
+      params: options?.includeArchived ? { includeArchived: 'true' } : undefined,
+    });
+    return data;
+  },
+
+  async updateStore(
+    id: string,
+    payload: UpdateStorePayload,
+  ): Promise<{ success: boolean; data: StoreData; message?: string }> {
+    const { data } = await apiClient.patch(`/stores/${id}`, payload);
+    return data;
+  },
+
+  async deleteStore(
+    id: string,
+    options?: { permanent?: boolean },
+  ): Promise<{ success: boolean; message?: string }> {
+    const { data } = await apiClient.delete(`/stores/${id}`, {
+      params: options?.permanent ? { permanent: 'true' } : undefined,
+    });
     return data;
   },
 

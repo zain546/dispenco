@@ -177,7 +177,7 @@ function WhatsAppIcon({ className = 'size-3.5 shrink-0' }: { className?: string 
 
 export function ReportsView() {
   const queryClient = useQueryClient();
-  const { activeStoreId, activeStore, isAllStores, setActiveStoreId, isStoreReady } = useStore();
+  const { activeStoreId, activeStore, isAllStores, setActiveStoreId, isStoreReady, currency } = useStore();
   const { user } = useAuth();
   const { isPrivacyMode } = usePrivacyMode();
   const [preset, setPreset] = useState<PresetRange>('30d');
@@ -486,6 +486,7 @@ export function ReportsView() {
         ? 'All Pharmacy Branches'
         : activeStore?.name || 'Dispenco Pharmacy',
       storeAddress: isAllStores ? 'Organization-Wide Consolidated Report' : activeStore?.address,
+      currency: activeStore?.currency || currency,
       periodLabel: getPresetLabel(preset),
       startDate: range.startStr,
       endDate: range.endStr,
@@ -1004,10 +1005,10 @@ export function ReportsView() {
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right font-bold text-foreground tabular-nums">
-                              <SensitiveValue>{formatCurrency(s.totalRevenue)}</SensitiveValue>
+                              <SensitiveValue>{formatCurrency(s.totalRevenue, { currency: s.currency })}</SensitiveValue>
                             </td>
                             <td className="px-4 py-3 text-right font-bold text-success tabular-nums">
-                              <SensitiveValue>{formatCurrency(sProfit)}</SensitiveValue>
+                              <SensitiveValue>{formatCurrency(sProfit, { currency: s.currency })}</SensitiveValue>
                             </td>
                             <td className="px-4 py-3 text-right font-semibold text-muted-foreground tabular-nums">
                               <SensitiveValue>{sMargin.toFixed(1)}%</SensitiveValue>
@@ -1144,7 +1145,7 @@ export function ReportsView() {
                         <YAxis
                           tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                           axisLine={{ stroke: 'var(--border)' }}
-                          tickFormatter={(v) => (isPrivacyMode ? '' : `PKR ${v}`)}
+                          tickFormatter={(v) => (isPrivacyMode ? '' : `${currency} ${v}`)}
                         />
                         <Tooltip
                           cursor={{ stroke: 'var(--border)', strokeDasharray: '3 3' }}
@@ -1197,7 +1198,7 @@ export function ReportsView() {
                         <YAxis
                           tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                           axisLine={{ stroke: 'var(--border)' }}
-                          tickFormatter={(v) => (isPrivacyMode ? '' : `PKR ${v}`)}
+                          tickFormatter={(v) => (isPrivacyMode ? '' : `${currency} ${v}`)}
                         />
                         <Tooltip
                           cursor={{ fill: 'var(--muted)', opacity: 0.25 }}

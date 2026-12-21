@@ -47,6 +47,8 @@ import {
 } from '../schemas/product-schema';
 import { productsApi, type ProductData, type BatchData } from '../services/products-api';
 import { suppliersApi, type SupplierData } from '@/features/suppliers/services/suppliers-api';
+import { useTaxRates } from '@/features/settings/hooks/use-settings-queries';
+import { useStore } from '@/context/store-context';
 import { formatUnitPlural } from './product-list';
 import { getErrorMessage } from '@/lib/errors';
 import {
@@ -83,6 +85,8 @@ export function ProductForm({
   initialBatchNumber = null,
 }: ProductFormProps) {
   const router = useRouter();
+  const { activeStore } = useStore();
+  const { data: taxRates = [] } = useTaxRates();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
@@ -431,7 +435,7 @@ export function ProductForm({
           category: values.category,
           unit: values.unit,
           barcode: values.barcode || undefined,
-          taxCode: values.taxCode || undefined,
+          taxCode: values.taxCode?.trim() ?? '',
           isControlledSubstance: values.isControlledSubstance,
           lowStockThreshold: Number(values.lowStockThreshold),
           attributes,
@@ -470,7 +474,7 @@ export function ProductForm({
           category: values.category,
           unit: values.unit,
           barcode: values.barcode || undefined,
-          taxCode: values.taxCode || undefined,
+          taxCode: values.taxCode?.trim() ?? '',
           isControlledSubstance: values.isControlledSubstance,
           lowStockThreshold: Number(values.lowStockThreshold),
 
@@ -1253,8 +1257,67 @@ export function ProductForm({
               </p>
             </div>
 
-            {/* Controlled Substance Panel */}
+            {/* Tax Profile Selector */}
             <div className="space-y-1.5 col-span-1">
+              <Label htmlFor="taxCode" className="text-xs sm:text-sm">Tax Profile</Label>
+              {(() => {
+                const currentTaxCode = watch('taxCode') || '';
+                const storeRate = Number(activeStore?.taxRate ?? 0);
+                const tenantDefaultProfile = taxRates.find((tr) => tr.isDefault);
+                const effectiveDefaultRate =
+                  storeRate > 0
+                    ? storeRate
+                    : tenantDefaultProfile
+                      ? Number(tenantDefaultProfile.ratePercent ?? 0)
+                      : 0;
+                const defaultLabel =
+                  storeRate > 0
+                    ? `Store Default (${effectiveDefaultRate}%)`
+                    : tenantDefaultProfile
+                      ? `Default — ${tenantDefaultProfile.code} (${effectiveDefaultRate}%)`
+                      : 'Store Default (0%)';
+                const selectedProfile = taxRates.find(
+                  (tr) => tr.code.toUpperCase() === currentTaxCode.toUpperCase(),
+                );
+                const displayLabel = selectedProfile
+                  ? `${selectedProfile.code} — ${selectedProfile.name} (${Number(selectedProfile.ratePercent)}%)`
+                  : currentTaxCode
+                    ? currentTaxCode
+                    : defaultLabel;
+                return (
+                  <Select
+                    value={currentTaxCode || '__STORE_DEFAULT__'}
+                    onValueChange={(val) =>
+                      setValue('taxCode', val === '__STORE_DEFAULT__' ? '' : val, {
+                        shouldDirty: true,
+                      })
+                    }
+                  >
+                    <SelectTrigger id="taxCode" className="w-full h-10 text-xs sm:text-sm">
+                      <SelectValue placeholder={defaultLabel}>
+                        {displayLabel}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__STORE_DEFAULT__">
+                        {defaultLabel}
+                      </SelectItem>
+                      {taxRates.map((tr) => (
+                        <SelectItem key={tr.id || tr.code} value={tr.code}>
+                          {tr.code} — {tr.name} ({Number(tr.ratePercent)}%)
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                );
+              })()}
+              <p className="text-micro text-muted-foreground">
+                Manage tax rates under Settings → Tax Rates.
+              </p>
+            </div>
+
+            {/* Controlled Substance Panel */}
+            <div className="space-y-1.5 col-span-1 sm:col-span-2">
               <Label htmlFor="isControlledSubstance" className="text-xs sm:text-sm">Prescription Status</Label>
               <PrescriptionStatusSection control={control} setValue={setValue} />
             </div>

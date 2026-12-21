@@ -94,7 +94,7 @@ const DEFAULT_AGGREGATION_DATA = {
 };
 
 export function InventoryDashboard() {
-  const { activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
+  const { stores, activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
   const { user } = useAuth();
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [activeTab, setActiveTab] = useState<InventoryTab>('full-catalog');
@@ -138,6 +138,7 @@ export function InventoryDashboard() {
   } = useInventoryAggregation(
     {
       storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+      expiryAlertDays: activeStore?.expiryAlertDays ?? 180,
       inStockOnly: activeTab === 'in-stock' ? true : undefined,
       lowStockOnly: activeTab === 'low-stock' ? true : undefined,
       expiringSoonOnly: activeTab === 'expiring-soon' ? true : undefined,
@@ -162,16 +163,24 @@ export function InventoryDashboard() {
       let exportProducts = data.products;
       let exportSummary = data.summary;
 
+      const exportExpiryAlertDays = activeStore?.expiryAlertDays ?? 180;
+      const capturedCurrency = activeStore?.currency;
+      const distinctStoreCurrencies = new Set(
+        stores.map((s) => (s.currency || 'PKR').toUpperCase()),
+      );
+      const isMixedCurrency = isAllStores && distinctStoreCurrencies.size > 1;
       // When downloading 'all', fetch complete store catalog regardless of UI tab/search
       if (scope === 'all') {
         const fullRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
         });
         exportProducts = fullRes.products;
         exportSummary = fullRes.summary;
       } else if (scope === 'in-stock') {
         const inStockRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
           inStockOnly: true,
         });
         exportProducts = inStockRes.products;
@@ -179,6 +188,7 @@ export function InventoryDashboard() {
       } else if (scope === 'low-stock') {
         const lowStockRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
           lowStockOnly: true,
         });
         exportProducts = lowStockRes.products;
@@ -186,6 +196,7 @@ export function InventoryDashboard() {
       } else if (scope === 'expiring') {
         const expRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
           expiringSoonOnly: true,
         });
         exportProducts = expRes.products;
@@ -195,6 +206,9 @@ export function InventoryDashboard() {
       const { doc, filename } = await generateInventoryStockPdfDoc({
         storeName: isAllStores ? 'All Pharmacy Branches' : (activeStore?.name || 'Dispenco Pharmacy'),
         storeAddress: isAllStores ? 'Consolidated Organization-Wide Inventory' : activeStore?.address,
+        currency: capturedCurrency,
+        isMixedCurrency,
+        expiryAlertDays: exportExpiryAlertDays,
         reportScope: scope,
         generatedBy: user?.name || 'Pharmacy Staff',
         summary: exportSummary,
@@ -344,7 +358,7 @@ export function InventoryDashboard() {
                   >
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
                       <Clock className="size-3.5 text-destructive shrink-0" />
-                      <span>Expiring Soon (&lt; 180 Days)</span>
+                      <span>Expiring Soon (&lt; {activeStore?.expiryAlertDays ?? 180} Days)</span>
                     </div>
                     <span className="text-micro text-muted-foreground">
                       Batches requiring supplier return or markdown
@@ -490,7 +504,7 @@ export function InventoryDashboard() {
                     : 'text-muted-foreground bg-muted/60 border-border/60'
                 }`}
               >
-                &lt; 180 Days
+                &lt; {activeStore?.expiryAlertDays ?? 180} Days
               </span>
             </div>
             <div className="text-[11px] sm:text-xs text-muted-foreground mt-1 line-clamp-1 leading-snug">
@@ -1105,7 +1119,7 @@ export function InventoryDashboard() {
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <Clock className="size-4 text-destructive" />
-                  <span>FEFO Expiry Warning Queue (180 Days Window)</span>
+                  <span>FEFO Expiry Warning Queue ({activeStore?.expiryAlertDays ?? 180} Days Window)</span>
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground mt-0.5">
                   Batches approaching expiration date to prioritize for sales or vendor returns

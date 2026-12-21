@@ -11,6 +11,7 @@ export const queryKeys = {
   },
   stores: {
     all: ['stores'] as const,
+    withArchived: ['stores', 'with-archived'] as const,
     chainOverview: ['stores', 'chain-overview'] as const,
     detail: (id: string) => ['stores', 'detail', id] as const,
   },

@@ -1,9 +1,14 @@
 import type { jsPDF } from 'jspdf';
 import { formatCategory, formatUnitPlural } from './inventory-formatters';
+import { formatCurrency } from '@/lib/format';
+import { resolveBrandPrimaryRgb } from '@/lib/brand-colors';
 
 export interface InventoryStockReportPdfOptions {
   storeName: string;
   storeAddress?: string | null;
+  currency?: string;
+  isMixedCurrency?: boolean;
+  expiryAlertDays?: number;
   reportScope: 'all' | 'in-stock' | 'low-stock' | 'expiring';
   generatedBy?: string;
   summary: {
@@ -63,11 +68,15 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
   const {
     storeName,
     storeAddress,
+    currency,
+    isMixedCurrency = false,
+    expiryAlertDays = 180,
     reportScope,
     generatedBy = 'Pharmacy Staff',
     summary,
     products,
   } = options;
+  const resolvedCurrency = currency || undefined;
 
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -81,7 +90,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
   const contentWidth = pageWidth - margin * 2; // 182
   let y = 16;
 
-  const primaryColor = [15, 118, 110]; // #0f766e Teal
+  const primaryColor = resolveBrandPrimaryRgb();
   const darkColor = [15, 23, 42]; // #0f172a Slate 900
   const mutedColor = [100, 116, 139]; // Slate 500
   const borderColor = [226, 232, 240]; // Slate 200
@@ -90,7 +99,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
     all: 'Complete Stock & Batches Audit (Entire Inventory)',
     'in-stock': 'Active In-Stock Inventory (Stock > 0)',
     'low-stock': 'Low Stock & Depleted Restock Sheet',
-    expiring: 'Expiring Soon & Vulnerable Batches (< 180 Days)',
+    expiring: `Expiring Soon & Vulnerable Batches (< ${expiryAlertDays} Days)`,
   };
 
   const currentScopeTitle = scopeLabels[reportScope] || 'Inventory Stock Report';
@@ -114,7 +123,9 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2]);
-  doc.text(storeAddress || 'Main Pharmacy Facility • Healthcare Dispensary', margin, y);
+  if (storeAddress?.trim()) {
+    doc.text(storeAddress.trim(), margin, y);
+  }
 
   const nowStr = new Date().toLocaleString('en-PK', {
     day: '2-digit',
@@ -159,7 +170,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
     {
       label: 'EXPIRING SOON',
       value: String(summary.expiringSoonCount),
-      sub: '< 180 days to expiry',
+      sub: `< ${expiryAlertDays} days to expiry`,
       isCritical: summary.expiringSoonCount > 0,
     },
   ];
@@ -199,8 +210,13 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
 
   y += cardHeight + 4;
 
-  // 3b. Inventory Asset Valuation & Working Capital Box
-  if (summary.totalPurchaseCost !== undefined && summary.totalRetailValue !== undefined && summary.totalRetailValue > 0) {
+  // 3b. Inventory Asset Valuation & Working Capital Box (omit combined monetary sum when mixed currencies)
+  if (
+    !isMixedCurrency &&
+    summary.totalPurchaseCost !== undefined &&
+    summary.totalRetailValue !== undefined &&
+    summary.totalRetailValue > 0
+  ) {
     const valBoxHeight = 11.5;
     doc.setFillColor(241, 245, 249);
     doc.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -220,7 +236,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
     doc.setFontSize(8.5);
     doc.setTextColor(darkColor[0], darkColor[1], darkColor[2]);
     doc.text(
-      `PKR ${(summary.totalPurchaseCost || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      formatCurrency(summary.totalPurchaseCost || 0, { decimals: 2, currency: resolvedCurrency }),
       margin + 4,
       y + 8.8,
     );
@@ -235,7 +251,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
     doc.setFontSize(8.5);
     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
     doc.text(
-      `PKR ${(summary.totalRetailValue || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      formatCurrency(summary.totalRetailValue || 0, { decimals: 2, currency: resolvedCurrency }),
       mrpX,
       y + 8.8,
     );
@@ -254,7 +270,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
       : '0';
     doc.setTextColor(darkColor[0], darkColor[1], darkColor[2]);
     doc.text(
-      `PKR ${profit.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${marginPct}%)`,
+      `${formatCurrency(profit, { decimals: 2, currency: resolvedCurrency })} (${marginPct}%)`,
       marginX,
       y + 8.8,
     );

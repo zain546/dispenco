@@ -86,7 +86,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     // 4. Verify expiration
     if (matchedKey.expiresAt && matchedKey.expiresAt < new Date()) {
       throw new UnauthorizedException(
-        `API key has expired on ${matchedKey.expiresAt.toISOString()}`
+        'API key has expired. Generate a new key in Settings -> Developer API.'
       );
     }
 

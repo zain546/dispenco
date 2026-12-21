@@ -23,6 +23,8 @@ import {
 import type { CustomerItem } from '@/features/customers/services/customers-api';
 import type { CartItem, CartTotals, PaymentMethod, DiscountType } from '../types/pos-types';
 import { getKhataBalanceBadge } from '../utils/pos-helpers';
+import { useCurrency } from '@/context/store-context';
+import { formatCurrency } from '@/lib/format';
 
 interface PosPaymentSidebarProps {
   cart: CartItem[];
@@ -106,6 +108,7 @@ export const PosPaymentSidebar = React.memo(function PosPaymentSidebar({
   isSubmitting,
   onCheckout,
 }: PosPaymentSidebarProps) {
+  const currency = useCurrency();
   const isKhataBlocked = paymentMethod === 'CREDIT' && !selectedCustomer;
   const isBlocked = cart.length === 0 || isSubmitting || isKhataBlocked;
 
@@ -384,7 +387,7 @@ export const PosPaymentSidebar = React.memo(function PosPaymentSidebar({
                       : 'text-muted-foreground hover:text-foreground font-normal'
                   }`}
                 >
-                  Flat PKR
+                  Flat {currency}
                 </button>
                 <button
                   type="button"
@@ -530,13 +533,13 @@ export const PosPaymentSidebar = React.memo(function PosPaymentSidebar({
                             curBal < 0 ? 'text-emerald-500' : curBal > 0 ? 'text-destructive' : 'text-foreground'
                           }`}
                         >
-                          {Math.abs(curBal).toLocaleString()} PKR
+                          {formatCurrency(Math.abs(curBal), { currency })}
                         </span>
                       </div>
                       <div className="flex justify-between font-medium text-foreground">
                         <span>{newBal < 0 ? 'Remaining Advance:' : 'New Total Debt:'}</span>
                         <span className={`font-mono font-semibold ${newBal < 0 ? 'text-emerald-500' : 'text-amber-500'}`}>
-                          {Math.abs(newBal).toLocaleString()} PKR
+                          {formatCurrency(Math.abs(newBal), { currency })}
                         </span>
                       </div>
                     </div>
@@ -614,19 +617,19 @@ export const PosPaymentSidebar = React.memo(function PosPaymentSidebar({
                         <span>Shortage / Remaining:</span>
                       </span>
                       <span className="text-amber-500 font-mono font-semibold">
-                        {(totals.grandTotal - tenderedNum).toFixed(2)} PKR
+                        {(totals.grandTotal - tenderedNum).toFixed(2)} {currency}
                       </span>
                     </>
                   ) : tenderedNum === totals.grandTotal ? (
                     <>
                       <span className="text-emerald-500 text-micro">Exact Cash Tendered:</span>
-                      <span className="text-emerald-500 font-mono font-semibold">0.00 PKR</span>
+                      <span className="text-emerald-500 font-mono font-semibold">0.00 {currency}</span>
                     </>
                   ) : (
                     <>
                       <span className="text-muted-foreground text-micro">Change Due:</span>
                       <span className="text-emerald-500 font-mono text-sm font-semibold tabular-nums">
-                        {changeDue.toFixed(2)} PKR
+                        {changeDue.toFixed(2)} {currency}
                       </span>
                     </>
                   )}
@@ -642,24 +645,24 @@ export const PosPaymentSidebar = React.memo(function PosPaymentSidebar({
           <div className="space-y-1 text-xs">
             <div className="flex justify-between text-muted-foreground text-micro font-normal">
               <span>Subtotal:</span>
-              <span className="font-mono text-foreground">{totals.subtotal.toFixed(2)} PKR</span>
+              <span className="font-mono text-foreground">{totals.subtotal.toFixed(2)} {currency}</span>
             </div>
             {totals.totalDiscount > 0 && (
               <div className="flex justify-between text-emerald-500 text-micro font-normal">
                 <span>Discount:</span>
-                <span className="font-mono font-medium">-{totals.totalDiscount.toFixed(2)} PKR</span>
+                <span className="font-mono font-medium">-{totals.totalDiscount.toFixed(2)} {currency}</span>
               </div>
             )}
             {totals.taxTotal > 0 && (
               <div className="flex justify-between text-muted-foreground text-micro font-normal">
                 <span>Tax:</span>
-                <span className="font-mono text-foreground">+{totals.taxTotal.toFixed(2)} PKR</span>
+                <span className="font-mono text-foreground">+{totals.taxTotal.toFixed(2)} {currency}</span>
               </div>
             )}
 
             <div className="flex justify-between text-sm font-semibold pt-1.5 border-t border-border/70 text-foreground">
               <span>Grand Total:</span>
-              <span className="text-primary font-mono text-base font-bold tabular-nums">{totals.grandTotal.toFixed(2)} PKR</span>
+              <span className="text-primary font-mono text-base font-bold tabular-nums">{totals.grandTotal.toFixed(2)} {currency}</span>
             </div>
           </div>
 

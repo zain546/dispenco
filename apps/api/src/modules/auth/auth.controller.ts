@@ -1,9 +1,10 @@
-import { Controller, Post, Get, Body, Res, Req, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Res, Req, UseGuards } from '@nestjs/common';
 import { Response, Request } from 'express';
 import { Permission } from '@dispenco/types';
 import { AuthService } from './auth.service';
 import { SignupDto } from './dtos/signup.dto';
 import { LoginDto } from './dtos/login.dto';
+import { ChangePasswordDto, UpdateProfileDto } from './dtos/account.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { PermissionsGuard } from './guards/permissions.guard';
 import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard';
@@ -46,6 +47,31 @@ export class AuthController {
       success: true,
       user: profile,
     };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me')
+  updateProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(user, dto);
+  }
+
+  @UseGuards(JwtAuthGuard, AuthRateLimitGuard)
+  @Post('change-password')
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.authService.changePassword(user, dto, res);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('revoke-other-sessions')
+  revokeOtherSessions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.authService.revokeOtherSessions(user, res);
   }
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)

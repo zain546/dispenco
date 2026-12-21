@@ -84,6 +84,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { useStore } from '@/context/store-context';
 import { useAuth } from '@/context/auth-context';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useTaxRates } from '@/features/settings/hooks/use-settings-queries';
 import { toast } from 'sonner';
 
 export type { CartItem };
@@ -111,9 +112,41 @@ function highlightMatch(text: string, query: string) {
 
 export function POSTerminal() {
   const queryClient = useQueryClient();
-  const { activeStoreId, activeStore, isAllStores, stores, isStoreReady } = useStore();
+  const { activeStoreId, activeStore, isAllStores, stores, isStoreReady, currency } = useStore();
   const { user: currentUser } = useAuth();
   const { isOwner, isManager, canManageInventory } = usePermissions();
+  const { data: tenantTaxRates = [] } = useTaxRates();
+
+  const resolveEffectiveTaxRate = useCallback(
+    (taxCode?: string | null) =>
+      resolveTaxRateFromCode(taxCode, {
+        taxRates: tenantTaxRates,
+        storeTaxRate: activeStore?.taxRate,
+      }),
+    [tenantTaxRates, activeStore?.taxRate],
+  );
+
+  const resolveEffectiveTaxRateRef = useRef(resolveEffectiveTaxRate);
+  useEffect(() => {
+    resolveEffectiveTaxRateRef.current = resolveEffectiveTaxRate;
+  }, [resolveEffectiveTaxRate]);
+
+  // Keep cart line tax previews synchronized when tax profiles finish loading or active branch changes
+  useEffect(() => {
+    setCart((prev) => {
+      if (prev.length === 0) return prev;
+      let changed = false;
+      const next = prev.map((item) => {
+        const resolved = resolveEffectiveTaxRate(item.product.taxCode);
+        if (item.taxRatePercent !== resolved) {
+          changed = true;
+          return { ...item, taxRatePercent: resolved };
+        }
+        return item;
+      });
+      return changed ? next : prev;
+    });
+  }, [resolveEffectiveTaxRate]);
 
   // Cart & Search State
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -438,7 +471,7 @@ export function POSTerminal() {
                     const prod = it.product as ProductData;
                     const boxPrice = prod.latestSellPrice ?? 0;
                     const singleUnitPrice = getSingleUnitPrice(prod);
-                    const defaultTaxRate = resolveTaxRateFromCode(prod.taxCode);
+                    const defaultTaxRate = resolveEffectiveTaxRateRef.current(prod.taxCode);
 
                     newCartItems.push({
                       product: prod,
@@ -866,25 +899,6 @@ export function POSTerminal() {
     };
   }, [searchQuery, activeStoreId, isAllStores]);
 
-  const resolveTaxRateFromCode = (taxCode?: string | null): number => {
-    if (!taxCode) return 0;
-    const clean = taxCode.toUpperCase().trim();
-    switch (clean) {
-      case 'EXEMPT':
-      case 'ZERO':
-        return 0;
-      case 'REDUCED_5':
-      case 'REDUCED':
-        return 5;
-      case 'STANDARD':
-      case 'GST_18':
-      case 'DEFAULT':
-        return 18;
-      default:
-        return 0;
-    }
-  };
-
   // Handle adding product to cart (defaults to UNIT when packSize > 1, otherwise full package unit)
   const addToCart = (product: ProductData, initialUnitType?: 'BOX' | 'UNIT') => {
     if (checkDispenseBlocked(product)) return;
@@ -894,7 +908,7 @@ export function POSTerminal() {
     const boxPrice = product.latestSellPrice ?? 0;
     const singleUnitPrice = getSingleUnitPrice(product);
     const defaultPrice = resolvedUnitType === 'UNIT' ? singleUnitPrice : boxPrice;
-    const defaultTaxRate = resolveTaxRateFromCode(product.taxCode);
+    const defaultTaxRate = resolveEffectiveTaxRate(product.taxCode);
 
     const existingIndex = cart.findIndex(
       (item) => item.product.id === product.id && item.unitType === resolvedUnitType
@@ -977,7 +991,7 @@ export function POSTerminal() {
     const boxPrice = product.latestSellPrice ?? 0;
     const singleUnitPrice = getSingleUnitPrice(product);
     const defaultPrice = unitType === 'UNIT' ? singleUnitPrice : boxPrice;
-    const defaultTaxRate = resolveTaxRateFromCode(product.taxCode);
+    const defaultTaxRate = resolveEffectiveTaxRate(product.taxCode);
 
     const existingIndex = cart.findIndex(
       (item) => item.product.id === product.id && item.unitType === unitType
@@ -1071,7 +1085,7 @@ export function POSTerminal() {
     const boxPrice = product.latestSellPrice ?? 0;
     const singleUnitPrice = getSingleUnitPrice(product);
     const defaultPrice = unitType === 'UNIT' ? singleUnitPrice : boxPrice;
-    const defaultTaxRate = resolveTaxRateFromCode(product.taxCode);
+    const defaultTaxRate = resolveEffectiveTaxRate(product.taxCode);
 
     const existingIndex = cart.findIndex(
       (item) => item.product.id === product.id && item.unitType === unitType
@@ -1185,8 +1199,8 @@ export function POSTerminal() {
         toast.info(
           `Switched ${item.product.name} to ${
             targetUnitType === 'UNIT'
-              ? `Single Tablet/Unit (${singleUnitPrice.toFixed(2)} PKR/unit)`
-              : `Full Box (${boxPrice.toFixed(0)} PKR/box)`
+              ? `Single Tablet/Unit (${singleUnitPrice.toFixed(2)} ${currency}/unit)`
+              : `Full Box (${boxPrice.toFixed(0)} ${currency}/box)`
           }`
         );
         return updated;
@@ -1230,7 +1244,7 @@ export function POSTerminal() {
         attributes: updatedAttrs,
       });
       toast.success(
-        `Updated ${item.product.name} to ${newPackSize} units/box (${newSingleUnitPrice.toFixed(2)} PKR/unit)`
+        `Updated ${item.product.name} to ${newPackSize} units/box (${newSingleUnitPrice.toFixed(2)} ${currency}/unit)`
       );
     } catch {
       toast.info(`Updated pack size to ${newPackSize} units/box locally`);
@@ -1612,7 +1626,6 @@ export function POSTerminal() {
         unitPrice: item.unitPrice,
         discount: item.discount > 0 ? item.discount : undefined,
         discountType: item.discountType,
-        taxRatePercent: item.taxRatePercent > 0 ? item.taxRatePercent : undefined,
       })),
       prescriptionAssociation:
         loadedPrescription && prescriptionDispenseItems
@@ -2184,7 +2197,7 @@ export function POSTerminal() {
                                       </span>
                                     ) : packSize > 1 ? (
                                       <span>
-                                        <span className="font-mono">{packSize}</span> units/{(prod.unit || 'box').toLowerCase()} • <span className="font-mono">{singlePrice.toFixed(2)}</span> PKR/unit • Stock:{' '}
+                                        <span className="font-mono">{packSize}</span> units/{(prod.unit || 'box').toLowerCase()} • <span className="font-mono">{singlePrice.toFixed(2)}</span> {currency}/unit • Stock:{' '}
                                         <span className="font-mono">
                                           {formatUnitPlural(prod.unit || 'Box', stock)}
                                           {sellableLoose > 0 ? ` · ${sellableLoose} ${sellableLoose === 1 ? 'unit' : 'units'}` : ''}
@@ -2284,10 +2297,10 @@ export function POSTerminal() {
                                           size="sm"
                                           onClick={() => handleDropdownIncrement(prod, 'UNIT')}
                                           className="h-8 px-2.5 text-xs font-medium gap-1 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
-                                          title={`Add 1 Unit (${singlePrice.toFixed(0)} PKR)`}
+                                          title={`Add 1 Unit (${singlePrice.toFixed(0)} ${currency})`}
                                         >
                                           <Plus className="size-3.5" />
-                                          <span>Unit ({singlePrice.toFixed(0)} PKR)</span>
+                                          <span>Unit ({singlePrice.toFixed(0)} {currency})</span>
                                         </Button>
                                       )
                                     )}
@@ -2357,10 +2370,10 @@ export function POSTerminal() {
                                           size="sm"
                                           onClick={() => handleDropdownIncrement(prod, 'BOX')}
                                           className="h-8 px-2.5 text-xs font-medium gap-1 bg-card hover:bg-muted/50 text-foreground border-border/70 whitespace-nowrap shrink-0 cursor-pointer"
-                                          title={`Add full Box (${boxPrice.toFixed(0)} PKR)`}
+                                          title={`Add full Box (${boxPrice.toFixed(0)} ${currency})`}
                                         >
                                           <Plus className="size-3.5" />
-                                          <span>Box ({boxPrice.toFixed(0)} PKR)</span>
+                                          <span>Box ({boxPrice.toFixed(0)} {currency})</span>
                                         </Button>
                                       )
                                     ) : (
@@ -2418,10 +2431,10 @@ export function POSTerminal() {
                                           size="sm"
                                           onClick={() => handleDropdownIncrement(prod, 'BOX')}
                                           className="h-8 px-2.5 text-xs font-medium gap-1 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
-                                          title={`Add 1 ${prod.unit} (${boxPrice.toFixed(0)} PKR)`}
+                                          title={`Add 1 ${prod.unit} (${boxPrice.toFixed(0)} ${currency})`}
                                         >
                                           <Plus className="size-3.5" />
-                                          <span>{prod.unit} ({boxPrice.toFixed(0)} PKR)</span>
+                                          <span>{prod.unit} ({boxPrice.toFixed(0)} {currency})</span>
                                         </Button>
                                       )
                                     )}
@@ -2476,7 +2489,7 @@ export function POSTerminal() {
                             ) : (
                               prod.latestSellPrice !== null && prod.latestSellPrice !== undefined && (
                                 <span className="text-micro text-muted-foreground font-mono">
-                                  {prod.latestSellPrice.toFixed(0)} PKR
+                                  {prod.latestSellPrice.toFixed(0)} {currency}
                                 </span>
                               )
                             )}

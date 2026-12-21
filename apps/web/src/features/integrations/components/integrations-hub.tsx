@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -8,18 +8,18 @@ import {
   Plus,
   RefreshCw,
   Code2,
-  ShieldCheck,
-  Zap,
-  Activity,
+  Copy,
+  Check,
   Layers,
+  Globe,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { StatCard } from '@/components/ui/stat-card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { CreateApiKeyResult } from '@dispenco/types';
 import { queryKeys } from '@/lib/query-keys';
 import { useIntegrationKeys } from '../hooks/use-integrations-queries';
-import { ApiKeysTable } from './api-keys-table';
+import { getPublicApiBaseUrl } from '../services/integrations-api';
+import { ApiKeysTable, isApiKeyExpired } from './api-keys-table';
 import { CreateKeyModal } from './create-key-modal';
 import { KeyCreatedDialog } from './key-created-dialog';
 import { ApiDocumentationView } from './api-documentation-view';
@@ -30,6 +30,9 @@ export function IntegrationsHub() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createdResult, setCreatedResult] = useState<CreateApiKeyResult | null>(null);
   const [activeTab, setActiveTab] = useState<'keys' | 'docs'>('keys');
+  const [docSubTab, setDocSubTab] = useState<'endpoints' | 'quickstart' | 'sandbox'>('endpoints');
+  const [sessionTestKey, setSessionTestKey] = useState('');
+  const [copiedBaseUrl, setCopiedBaseUrl] = useState(false);
 
   const {
     data: keys = [],
@@ -50,136 +53,193 @@ export function IntegrationsHub() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.integrations.all });
   }, [queryClient]);
 
-  const activeKeysCount = keys.filter((k) => k.isActive).length;
-  const totalScopesAssigned = keys.reduce(
-    (acc, k) => acc + (k.permissions?.length || 0),
-    0
-  );
+  const { activeKeysCount, expiredKeysCount } = useMemo(() => {
+    let active = 0;
+    let expired = 0;
+    for (const key of keys) {
+      if (isApiKeyExpired(key.expiresAt)) {
+        expired += 1;
+      } else if (key.isActive) {
+        active += 1;
+      }
+    }
+    return { activeKeysCount: active, expiredKeysCount: expired };
+  }, [keys]);
+
+  const baseUrl = getPublicApiBaseUrl();
+
+  const handleCopyBaseUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(baseUrl);
+      setCopiedBaseUrl(true);
+      setTimeout(() => setCopiedBaseUrl(false), 2000);
+      toast.success('Base URL copied');
+    } catch {
+      toast.error('Failed to copy base URL');
+    }
+  };
+
+  const handleTestCreatedKey = (rawKey: string) => {
+    setSessionTestKey(rawKey);
+    setCreatedResult(null);
+    setDocSubTab('sandbox');
+    setActiveTab('docs');
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Top Action Header */}
-      <div className="flex items-center justify-between gap-2.5">
+    <div className="space-y-5">
+      {/* Header & Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-foreground">
-            API Credentials &amp; Endpoints
+          <h2 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
+            Developer API &amp; Credentials
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5 hidden sm:block">
-            Connect third-party accounting (QuickBooks, Xero), distributor ERPs, and external scripts.
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Connect your pharmacy data to accounting tools, BI dashboards, or an online store — intended for developers and IT teams.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
+            type="button"
             variant="outline"
             size="sm"
-            onClick={fetchKeys}
+            onClick={() => void fetchKeys()}
             disabled={isFetching}
-            className="h-8.5 px-2.5 sm:px-3 gap-1.5 text-xs font-semibold cursor-pointer shadow-2xs"
-            title="Refresh integration keys"
+            className="h-9 sm:h-8.5 px-3 gap-1.5 text-xs font-medium"
+            title="Refresh API keys"
           >
-            <RefreshCw className={`size-3 text-primary shrink-0 ${isFetching ? 'animate-spin' : ''}`} />
-            <span className="hidden xs:inline">Refresh</span>
+            <RefreshCw className={`size-3.5 text-primary shrink-0 ${isFetching ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </Button>
           <Button
+            type="button"
             size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="h-8.5 px-2.5 sm:px-3 gap-1.5 font-bold text-xs bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer shrink-0"
+            className="h-9 sm:h-8.5 px-3.5 gap-1.5 font-semibold text-xs flex-1 sm:flex-none"
           >
             <Plus className="size-3.5" />
-            <span className="hidden xs:inline">Generate Key</span>
-            <span className="xs:hidden">New Key</span>
+            <span>Generate Key</span>
           </Button>
         </div>
       </div>
 
-      {/* KPI Stat Cards: 2-column on mobile, 4-column on desktop */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <StatCard
-          title="Active Keys"
-          value={activeKeysCount}
-          caption={`${keys.length} total keys`}
-          icon={Key}
-          variant="default"
-        />
-        <StatCard
-          title="Scopes Granted"
-          value={totalScopesAssigned}
-          caption="Active credentials"
-          icon={ShieldCheck}
-          variant="success"
-        />
-        <StatCard
-          title="REST Endpoints"
-          value="7"
-          caption="Inventory, POS, Reports"
-          icon={Layers}
-          variant="default"
-        />
-        <StatCard
-          title="Gateway Status"
-          value="Healthy"
-          caption="Operational • Active"
-          icon={Activity}
-          variant="success"
-        />
+      {/* Minimalist 3-Column Overview Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-border/80 bg-card p-3.5 sm:p-4 shadow-xs flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-muted-foreground">Active Keys</p>
+            <p className="text-xl font-bold tabular-nums text-foreground mt-0.5">
+              {activeKeysCount}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              {keys.length} total{expiredKeysCount > 0 ? ` • ${expiredKeysCount} expired` : ''}
+            </p>
+          </div>
+          <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Key className="size-4" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border/80 bg-card p-3.5 sm:p-4 shadow-xs flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-muted-foreground">REST Endpoints</p>
+            <p className="text-xl font-bold tabular-nums text-foreground mt-0.5">7</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              Inventory, Sales, Ledger, Suppliers
+            </p>
+          </div>
+          <div className="size-9 rounded-xl bg-muted text-muted-foreground flex items-center justify-center shrink-0">
+            <Layers className="size-4" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border/80 bg-card p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+              <Globe className="size-3 text-primary" aria-hidden="true" />
+              <span>Public Base URL</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopyBaseUrl()}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline shrink-0"
+            >
+              {copiedBaseUrl ? (
+                <>
+                  <Check className="size-3 text-success" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="size-3" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
+          <code className="font-mono text-[11px] text-foreground bg-muted/60 px-2.5 py-1.5 rounded-lg border border-border/60 truncate block select-all">
+            {baseUrl}
+          </code>
+        </div>
       </div>
 
       {/* Primary Sub Tabs */}
       <Tabs
         value={activeTab}
-        onValueChange={(val: any) => setActiveTab(val)}
+        onValueChange={(val) => setActiveTab(val as 'keys' | 'docs')}
         className="space-y-4"
       >
-        <div className="border-b border-border/80 pb-2">
-          <TabsList className="grid w-full sm:max-w-sm grid-cols-2 h-9 p-1 bg-muted/60 rounded-xl border border-border/60">
-            <TabsTrigger
-              value="keys"
-              className="gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer"
-            >
-              <Key className="size-3.5" />
-              API Keys ({keys.length})
-            </TabsTrigger>
-            <TabsTrigger
-              value="docs"
-              className="gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer"
-            >
-              <Code2 className="size-3.5" />
-              Docs &amp; Sandbox
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList className="grid w-full sm:max-w-xs grid-cols-2 h-9 p-1 bg-muted/60 rounded-xl border border-border/60">
+          <TabsTrigger
+            value="keys"
+            className="gap-1.5 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+          >
+            <Key className="size-3.5" aria-hidden="true" />
+            <span>API Keys ({keys.length})</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="docs"
+            className="gap-1.5 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+          >
+            <Code2 className="size-3.5" aria-hidden="true" />
+            <span>Docs &amp; Console</span>
+          </TabsTrigger>
+        </TabsList>
 
-        {/* Tab Content: Keys */}
-        <TabsContent value="keys" className="space-y-4">
+        <TabsContent value="keys" className="mt-0">
           <ApiKeysTable
             keys={keys}
             isLoading={isLoading}
-            onRefresh={fetchKeys}
+            onRefresh={() => void fetchKeys()}
             onOpenCreate={() => setIsCreateOpen(true)}
           />
         </TabsContent>
 
-        {/* Tab Content: Docs & Sandbox */}
-        <TabsContent value="docs" className="space-y-4">
-          <ApiDocumentationView apiKeys={keys} />
+        <TabsContent value="docs" className="mt-0">
+          <ApiDocumentationView
+            apiKeys={keys}
+            initialTestKey={sessionTestKey}
+            initialSubTab={docSubTab}
+          />
         </TabsContent>
       </Tabs>
 
-      {/* Modal: Create Key */}
+      {/* Generate Key Modal */}
       <CreateKeyModal
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
         onCreated={(result) => {
-          fetchKeys();
+          void fetchKeys();
           setCreatedResult(result);
         }}
       />
 
-      {/* Modal: Reveal Key Once */}
+      {/* Reveal Key Once Dialog */}
       <KeyCreatedDialog
         result={createdResult}
         onClose={() => setCreatedResult(null)}
+        onTestInConsole={handleTestCreatedKey}
       />
     </div>
   );

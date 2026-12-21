@@ -1,10 +1,12 @@
 import type { jsPDF } from 'jspdf';
 import type { SalesReportResponse, StorePerformanceBreakdown } from '../services/reports-api';
+import { formatCurrency, getActiveCurrency } from '@/lib/format';
 
 export interface SalesReportPdfOptions {
   reportData: SalesReportResponse['data'];
   storeName: string;
   storeAddress?: string | null;
+  currency?: string;
   periodLabel: string;
   startDate: string;
   endDate: string;
@@ -13,11 +15,7 @@ export interface SalesReportPdfOptions {
 }
 
 function fmtMoney(val: number | undefined | null): string {
-  const num = Number(val ?? 0);
-  return `PKR ${num.toLocaleString('en-PK', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatCurrency(val ?? 0, { decimals: 2 });
 }
 
 function fmtDateReadable(dateStr: string): string {
@@ -59,6 +57,10 @@ export async function generateSalesReportPdfDoc(options: SalesReportPdfOptions):
   doc: jsPDF;
   filename: string;
 }> {
+  // Capture currency synchronously before async jsPDF import
+  const capturedCurrency = options.currency || getActiveCurrency();
+  const fmtMoney = (val: number | undefined | null) =>
+    formatCurrency(val ?? 0, { decimals: 2, currency: capturedCurrency });
   const { jsPDF } = await import('jspdf');
   const {
     reportData,
@@ -648,7 +650,13 @@ export async function downloadSalesReportPdf(options: SalesReportPdfOptions): Pr
 export async function shareSalesReportOnWhatsApp(
   options: SalesReportPdfOptions,
 ): Promise<void> {
-  const { doc, filename } = await generateSalesReportPdfDoc(options);
+  const capturedCurrency = options.currency || getActiveCurrency();
+  const fmtMoney = (val: number | undefined | null) =>
+    formatCurrency(val ?? 0, { decimals: 2, currency: capturedCurrency });
+  const { doc, filename } = await generateSalesReportPdfDoc({
+    ...options,
+    currency: capturedCurrency,
+  });
   const summary = options.reportData.summary;
   const totalRevenue = Number(summary.totalRevenue ?? 0);
   const totalCost = Number(summary.totalCost ?? 0);

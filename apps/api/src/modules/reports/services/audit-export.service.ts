@@ -27,7 +27,7 @@ export class AuditExportService implements OnModuleInit {
 
     const whereClause = this.buildWhereClause(tenantId, query);
 
-    const [logs, total] = await Promise.all([
+    const [logs, total, primaryStore] = await Promise.all([
       this.prisma.auditLog.findMany({
         where: whereClause,
         include: {
@@ -49,9 +49,15 @@ export class AuditExportService implements OnModuleInit {
         take: limit,
       }),
       this.prisma.auditLog.count({ where: whereClause }),
+      this.prisma.store?.findFirst?.({
+        where: { tenantId, isActive: true },
+        select: { currency: true },
+        orderBy: { createdAt: 'asc' },
+      }) ?? Promise.resolve(null),
     ]);
 
-    const items: AuditLogItem[] = logs.map((log) => this.formatAuditItem(log));
+    const currency = primaryStore?.currency || 'PKR';
+    const items: AuditLogItem[] = logs.map((log) => this.formatAuditItem(log, currency));
 
     return {
       items,
@@ -71,28 +77,36 @@ export class AuditExportService implements OnModuleInit {
     const whereClause = this.buildWhereClause(tenantId, query);
 
     // Fetch up to 10,000 records for export
-    const logs = await this.prisma.auditLog.findMany({
-      where: whereClause,
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            userRoles: {
-              include: {
-                role: { select: { name: true } },
+    const [logs, primaryStore] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: whereClause,
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              userRoles: {
+                include: {
+                  role: { select: { name: true } },
+                },
               },
             },
           },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 10000,
-    });
+        orderBy: { createdAt: 'desc' },
+        take: 10000,
+      }),
+      this.prisma.store?.findFirst?.({
+        where: { tenantId, isActive: true },
+        select: { currency: true },
+        orderBy: { createdAt: 'asc' },
+      }) ?? Promise.resolve(null),
+    ]);
 
+    const currency = primaryStore?.currency || 'PKR';
     const csvRows = logs.map((log) => {
-      const formatted = this.formatAuditItem(log);
+      const formatted = this.formatAuditItem(log, currency);
       const userRole = log.user?.userRoles[0]?.role?.name || (log.user ? 'Staff' : 'System / Automated');
 
       return {
@@ -275,7 +289,7 @@ export class AuditExportService implements OnModuleInit {
     return where;
   }
 
-  private formatAuditItem(log: any): AuditLogItem {
+  private formatAuditItem(log: any, currency = 'PKR'): AuditLogItem {
     const meta = (log.metadata as Record<string, any>) || {};
     let summaryText = '';
     let severity: 'info' | 'warning' | 'critical' = 'info';
@@ -289,7 +303,7 @@ export class AuditExportService implements OnModuleInit {
 
       case 'SALE_VOIDED':
         severity = 'critical';
-        summaryText = `Voided customer transaction ${meta.saleNumber || meta.saleId || log.entityId.slice(0, 8)}. Reason: ${meta.reason || 'Cashier correction'}. Refunded: PKR ${meta.totalAmount ?? 0}`;
+        summaryText = `Voided customer transaction ${meta.saleNumber || meta.saleId || log.entityId.slice(0, 8)}. Reason: ${meta.reason || 'Cashier correction'}. Refunded: ${currency} ${meta.totalAmount ?? 0}`;
         break;
 
       case 'SALE_RETURNED':
@@ -350,7 +364,7 @@ export class AuditExportService implements OnModuleInit {
 
       case 'CUSTOMER_CREDIT_ADJUSTED':
         severity = 'warning';
-        summaryText = `Updated customer credit balance (${meta.customerName || log.entityId.slice(0, 8)}) by PKR ${meta.amount ?? 0}. Current debt: PKR ${meta.newBalance ?? 0}`;
+        summaryText = `Updated customer credit balance (${meta.customerName || log.entityId.slice(0, 8)}) by ${currency} ${meta.amount ?? 0}. Current debt: ${currency} ${meta.newBalance ?? 0}`;
         break;
 
       case 'PURCHASE_ORDER_RECEIVED':
@@ -372,7 +386,7 @@ export class AuditExportService implements OnModuleInit {
       case 'SALE_CREATE':
       case 'SALE_CREATED':
         severity = 'info';
-        summaryText = `Dispensed counter sales transaction #${meta.receiptNumber || meta.saleNumber || log.entityId.slice(0, 8)}${meta.totalAmount ? ` (PKR ${Number(meta.totalAmount).toLocaleString()})` : ''}.`;
+        summaryText = `Dispensed counter sales transaction #${meta.receiptNumber || meta.saleNumber || log.entityId.slice(0, 8)}${meta.totalAmount ? ` (${currency} ${Number(meta.totalAmount).toLocaleString()})` : ''}.`;
         break;
 
       case 'PRESCRIPTION_VERIFIED':

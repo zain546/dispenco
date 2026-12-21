@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatDate, getInitials } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
 import { StaffUserItem, RoleItem, rolesApi } from '../services/roles-api';
@@ -45,6 +46,8 @@ export function TeamMembersList({
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedUserForEdit, setSelectedUserForEdit] = useState<StaffUserItem | null>(null);
+  const [userPendingDeactivate, setUserPendingDeactivate] = useState<StaffUserItem | null>(null);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
 
   const handleOpenAdd = () => {
     setSelectedUserForEdit(null);
@@ -56,13 +59,14 @@ export function TeamMembersList({
     setModalOpen(true);
   };
 
-  const handleToggleActive = async (user: StaffUserItem) => {
+  const executeToggleActive = async (user: StaffUserItem) => {
     if (user.id === currentUser?.id) {
       toast.error('You cannot deactivate your own account');
       return;
     }
 
     const newActive = !user.isActive;
+    setUpdatingUserId(user.id);
     try {
       await rolesApi.updateUser(user.id, { isActive: newActive });
       toast.success(
@@ -70,12 +74,29 @@ export function TeamMembersList({
           ? `Account for "${user.name}" has been reactivated`
           : `Account for "${user.name}" has been deactivated`
       );
+      setUserPendingDeactivate((prev) => (prev?.id === user.id ? null : prev));
       onRefresh();
     } catch (err: unknown) {
       toast.error('Failed to update user status', {
         description: getErrorMessage(err),
       });
+    } finally {
+      setUpdatingUserId(null);
     }
+  };
+
+  const handleToggleActive = (user: StaffUserItem) => {
+    if (user.id === currentUser?.id) {
+      toast.error('You cannot deactivate your own account');
+      return;
+    }
+
+    if (user.isActive) {
+      setUserPendingDeactivate(user);
+      return;
+    }
+
+    void executeToggleActive(user);
   };
 
   const filteredUsers = users.filter((u) => {
@@ -268,6 +289,7 @@ export function TeamMembersList({
                             <Button
                               variant="ghost"
                               size="sm"
+                              disabled={updatingUserId === u.id}
                               onClick={() => handleToggleActive(u)}
                               className={`h-7 text-xs font-semibold px-2.5 cursor-pointer ${
                                 u.isActive
@@ -393,6 +415,7 @@ export function TeamMembersList({
                                   <Button
                                     variant="ghost"
                                     size="sm"
+                                    disabled={updatingUserId === u.id}
                                     onClick={() => handleToggleActive(u)}
                                     className={`h-7 text-xs px-2 ${
                                       u.isActive
@@ -427,6 +450,40 @@ export function TeamMembersList({
         onSuccess={onRefresh}
         roles={roles}
         userToEdit={selectedUserForEdit}
+      />
+
+      {/* Deactivate Staff Confirmation */}
+      <ConfirmDialog
+        open={Boolean(userPendingDeactivate)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setUserPendingDeactivate(null);
+        }}
+        title={
+          userPendingDeactivate
+            ? `Deactivate ${userPendingDeactivate.name}?`
+            : 'Deactivate team member?'
+        }
+        description={
+          userPendingDeactivate ? (
+            <>
+              <span className="font-medium text-foreground">{userPendingDeactivate.name}</span> (
+              {userPendingDeactivate.email}) will immediately lose access to this pharmacy workspace
+              until reactivated. All past sales and audit records will remain preserved.
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Deactivate Account"
+        variant="destructive"
+        isLoading={Boolean(
+          userPendingDeactivate && updatingUserId === userPendingDeactivate.id
+        )}
+        onConfirm={() => {
+          if (userPendingDeactivate) {
+            void executeToggleActive(userPendingDeactivate);
+          }
+        }}
       />
     </div>
   );

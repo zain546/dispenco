@@ -44,7 +44,7 @@ export class ProductsController {
     @CurrentUser('tenantId') tenantId: string,
     @Body() dto: ConfirmCsvImportDto,
   ) {
-    return this.productsService.confirmCsvImport(tenantId, dto.products);
+    return this.productsService.confirmCsvImport(tenantId, dto.products, dto.storeId);
   }
 
   @Post()

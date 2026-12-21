@@ -1,5 +1,7 @@
 import type { ProductData } from '@/features/inventory/services/products-api';
+import type { TaxRateData } from '@/features/settings/services/tax-rates-api';
 import type { CartItem, UnitType, ExpiryBadgeInfo } from '../types/pos-types';
+import { formatCurrency } from '@/lib/format';
 
 export const getPackSize = (product: ProductData): number => {
   const attrs = (product.attributes || {}) as Record<string, unknown>;
@@ -238,44 +240,74 @@ export const getMaxAllowedQuantity = (
   return { maxAllowed, totalAvailableUnits, committedUnits, remainingUnits };
 };
 
-export const getKhataBalanceBadge = (creditBalance: number) => {
+export const getKhataBalanceBadge = (creditBalance: number, currency?: string) => {
   const num = Number(creditBalance) || 0;
+  const fmt = (val: number) => formatCurrency(val, currency ? { currency } : undefined);
   if (num > 0) {
     return {
-      label: `Debt: ${num.toLocaleString('en-PK')} PKR`,
+      label: `Debt: ${fmt(num)}`,
       variant: 'destructive' as const,
       className: 'bg-destructive/15 text-destructive border-destructive/30 font-semibold',
     };
   }
   if (num < 0) {
     return {
-      label: `Advance: ${Math.abs(num).toLocaleString('en-PK')} PKR`,
+      label: `Advance: ${fmt(Math.abs(num))}`,
       variant: 'secondary' as const,
       className: 'bg-success/15 text-success border-success/30 font-semibold',
     };
   }
   return {
-    label: 'Settled: 0 PKR',
+    label: `Settled: ${fmt(0)}`,
     variant: 'secondary' as const,
     className: 'bg-muted text-muted-foreground font-medium',
   };
 };
 
-export const resolveTaxRateFromCode = (taxCode?: string | null): number => {
-  if (!taxCode) return 0;
-  const clean = taxCode.toUpperCase().trim();
-  switch (clean) {
-    case 'EXEMPT':
-    case 'ZERO':
-      return 0;
-    case 'REDUCED_5':
-    case 'REDUCED':
-      return 5;
-    case 'STANDARD':
-    case 'GST_18':
-    case 'DEFAULT':
-      return 18;
-    default:
-      return 0;
+export interface ResolveTaxRateOptions {
+  taxRates?: TaxRateData[];
+  storeTaxRate?: number | null;
+}
+
+export const resolveTaxRateFromCode = (
+  taxCode?: string | null,
+  options?: ResolveTaxRateOptions,
+): number => {
+  const taxRates = options?.taxRates ?? [];
+  const storeTaxRate = Number(options?.storeTaxRate ?? 0);
+
+  if (taxCode && taxCode.trim()) {
+    const clean = taxCode.toUpperCase().trim();
+    const matched = taxRates.find((tr) => tr.code.toUpperCase().trim() === clean);
+    if (matched) {
+      return Number(matched.ratePercent ?? 0);
+    }
+
+    switch (clean) {
+      case 'EXEMPT':
+      case 'ZERO':
+        return 0;
+      case 'REDUCED_5':
+      case 'REDUCED':
+        return 5;
+      case 'STANDARD':
+      case 'GST_18':
+      case 'GST18':
+      case 'DEFAULT':
+        return 18;
+      default:
+        return 0;
+    }
   }
+
+  if (Number.isFinite(storeTaxRate) && storeTaxRate > 0) {
+    return storeTaxRate;
+  }
+
+  const tenantDefault = taxRates.find((tr) => tr.isDefault);
+  if (tenantDefault) {
+    return Number(tenantDefault.ratePercent ?? 0);
+  }
+
+  return 0;
 };

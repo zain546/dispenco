@@ -803,14 +803,33 @@ export class InventoryService {
   ) {
     const effectiveStoreId = query.storeId && query.storeId !== 'all' ? query.storeId : undefined;
     const rawExpiryInput: unknown = query.expiryAlertDays;
-    const rawExpiryDays =
-      rawExpiryInput !== undefined && rawExpiryInput !== ''
-        ? Number(rawExpiryInput)
-        : 180;
-    if (!Number.isFinite(rawExpiryDays) || rawExpiryDays < 0) {
-      throw new BadRequestException('expiryAlertDays must be a non-negative finite number');
+    const hasExplicitExpiryDays = rawExpiryInput !== undefined && rawExpiryInput !== '';
+    let expiryWindowDays = 180;
+
+    if (hasExplicitExpiryDays) {
+      const rawExpiryDays = Number(rawExpiryInput);
+      if (!Number.isFinite(rawExpiryDays) || rawExpiryDays < 0) {
+        throw new BadRequestException('expiryAlertDays must be a non-negative finite number');
+      }
+      expiryWindowDays = Math.floor(rawExpiryDays);
+    } else {
+      const targetStore = effectiveStoreId
+        ? await this.prisma.store?.findFirst?.({
+            where: { id: effectiveStoreId, tenantId, isActive: true },
+            select: { id: true, expiryAlertDays: true },
+          })
+        : await this.prisma.store?.findFirst?.({
+            where: { tenantId, isActive: true },
+            select: { id: true, expiryAlertDays: true },
+            orderBy: { createdAt: 'asc' },
+          });
+      if (effectiveStoreId && !targetStore) {
+        throw new NotFoundException(`Active store with ID "${effectiveStoreId}" not found for this tenant`);
+      }
+      if (targetStore?.expiryAlertDays && targetStore.expiryAlertDays > 0) {
+        expiryWindowDays = targetStore.expiryAlertDays;
+      }
     }
-    const expiryWindowDays = Math.floor(rawExpiryDays);
 
     const rawLowInput: unknown = query.lowStockThreshold;
     const rawLowThreshold =
@@ -823,7 +842,7 @@ export class InventoryService {
     const defaultLowThreshold = Math.floor(rawLowThreshold);
 
     const compute = async () => {
-      if (effectiveStoreId) {
+      if (effectiveStoreId && hasExplicitExpiryDays) {
         const store = await this.prisma.store.findFirst({
           where: { id: effectiveStoreId, tenantId, isActive: true },
         });
