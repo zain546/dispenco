@@ -49,11 +49,11 @@ export class AuditExportService implements OnModuleInit {
         take: limit,
       }),
       this.prisma.auditLog.count({ where: whereClause }),
-      this.prisma.store.findFirst({
+      this.prisma.store?.findFirst?.({
         where: { tenantId, isActive: true },
         select: { currency: true },
         orderBy: { createdAt: 'asc' },
-      }),
+      }) ?? Promise.resolve(null),
     ]);
 
     const currency = primaryStore?.currency || 'PKR';
@@ -97,11 +97,11 @@ export class AuditExportService implements OnModuleInit {
         orderBy: { createdAt: 'desc' },
         take: 10000,
       }),
-      this.prisma.store.findFirst({
+      this.prisma.store?.findFirst?.({
         where: { tenantId, isActive: true },
         select: { currency: true },
         orderBy: { createdAt: 'asc' },
-      }),
+      }) ?? Promise.resolve(null),
     ]);
 
     const currency = primaryStore?.currency || 'PKR';

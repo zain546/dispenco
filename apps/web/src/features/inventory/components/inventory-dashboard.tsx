@@ -138,6 +138,7 @@ export function InventoryDashboard() {
   } = useInventoryAggregation(
     {
       storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+      expiryAlertDays: activeStore?.expiryAlertDays ?? 90,
       inStockOnly: activeTab === 'in-stock' ? true : undefined,
       lowStockOnly: activeTab === 'low-stock' ? true : undefined,
       expiringSoonOnly: activeTab === 'expiring-soon' ? true : undefined,
@@ -162,16 +163,19 @@ export function InventoryDashboard() {
       let exportProducts = data.products;
       let exportSummary = data.summary;
 
+      const exportExpiryAlertDays = activeStore?.expiryAlertDays ?? 90;
       // When downloading 'all', fetch complete store catalog regardless of UI tab/search
       if (scope === 'all') {
         const fullRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
         });
         exportProducts = fullRes.products;
         exportSummary = fullRes.summary;
       } else if (scope === 'in-stock') {
         const inStockRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
           inStockOnly: true,
         });
         exportProducts = inStockRes.products;
@@ -179,6 +183,7 @@ export function InventoryDashboard() {
       } else if (scope === 'low-stock') {
         const lowStockRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
           lowStockOnly: true,
         });
         exportProducts = lowStockRes.products;
@@ -186,6 +191,7 @@ export function InventoryDashboard() {
       } else if (scope === 'expiring') {
         const expRes = await productsApi.getInventoryAggregation({
           storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
+          expiryAlertDays: exportExpiryAlertDays,
           expiringSoonOnly: true,
         });
         exportProducts = expRes.products;

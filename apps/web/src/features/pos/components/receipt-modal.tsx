@@ -14,10 +14,15 @@ import { Badge } from '@/components/ui/badge';
 import { SaleResponse, salesApi } from '@/features/sales/services/sales-api';
 import { formatCurrency } from '@/lib/format';
 import { useAuth } from '@/context/auth-context';
+import { useStore } from '@/context/store-context';
 import { getErrorMessage } from '@/lib/errors';
 import { getPosPreferences } from '@/lib/pos-preferences';
-import { downloadThermalReceiptPdf,
-  shareThermalReceiptOnWhatsApp, printThermalReceipt } from '../utils/pos-receipt-pdf';
+import {
+  downloadA4TaxInvoicePdf,
+  downloadThermalReceiptPdf,
+  shareThermalReceiptOnWhatsApp,
+  printThermalReceipt,
+} from '../utils/pos-receipt-pdf';
 import { toast } from 'sonner';
 
 export interface ReceiptModalProps {
@@ -49,6 +54,7 @@ export function ReceiptModal({
   onNextSale,
 }: ReceiptModalProps) {
   const { user: currentUser } = useAuth();
+  const { activeStore } = useStore();
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const lastAutoPrintedSaleIdRef = useRef<string | null>(null);
 
@@ -102,10 +108,20 @@ export function ReceiptModal({
     user: sale.user || (currentUser ? { id: currentUser.id, name: currentUser.name, email: currentUser.email } : undefined),
   };
 
+  const posPrefs = getPosPreferences();
+
   const handleDownload = async () => {
     setIsDownloadingPdf(true);
     try {
-      await downloadThermalReceiptPdf(effectiveSale, storeName);
+      if (posPrefs.defaultPrintFormat === 'a4') {
+        await downloadA4TaxInvoicePdf(effectiveSale, {
+          storeName: storeName || activeStore?.name,
+          address: activeStore?.address || undefined,
+          receiptFooter: activeStore?.receiptFooter || undefined,
+        });
+      } else {
+        await downloadThermalReceiptPdf(effectiveSale, storeName);
+      }
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -120,10 +136,18 @@ export function ReceiptModal({
     }
   };
 
-  const handlePrintThermal = () => {
-    const printed = printThermalReceipt(effectiveSale, { storeName });
+  const handlePrintDefault = () => {
+    const prefs = getPosPreferences();
+    if (prefs.defaultPrintFormat === 'a4') {
+      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const printed = printThermalReceipt(effectiveSale, {
+      storeName,
+      paperWidth: prefs.paperWidth,
+    });
     if (!printed) {
-      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank');
+      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -241,12 +265,16 @@ export function ReceiptModal({
             <Button
               type="button"
               variant="outline"
-              onClick={handlePrintThermal}
+              onClick={handlePrintDefault}
               className="w-full h-10.5 text-xs sm:text-sm font-bold gap-1.5 cursor-pointer border-primary/40 text-primary hover:bg-primary/5 active:scale-98"
-              title="Print 80mm thermal receipt directly"
+              title={
+                posPrefs.defaultPrintFormat === 'a4'
+                  ? 'Print A4 tax invoice'
+                  : `Print ${posPrefs.paperWidth} thermal receipt directly`
+              }
             >
               <Printer className="size-4 shrink-0" />
-              <span>Print Slip</span>
+              <span>{posPrefs.defaultPrintFormat === 'a4' ? 'Print A4' : 'Print Slip'}</span>
             </Button>
             <Button
               type="button"

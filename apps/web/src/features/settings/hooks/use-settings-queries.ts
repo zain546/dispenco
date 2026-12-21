@@ -65,13 +65,20 @@ export function useDeleteTaxRate() {
 export function useUpdateStore() {
   const queryClient = useQueryClient();
   const { refreshStores } = useStore();
+  const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateStorePayload }) =>
       storesApi.updateStore(id, payload),
     onSuccess: async () => {
       toast.success('Store settings saved');
-      await queryClient.invalidateQueries({ queryKey: queryKeys.stores.all });
-      await refreshStores();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: ['reports'] }),
+        refreshStores(),
+        refreshSession(),
+      ]);
     },
     onError: (err) => {
       toast.error(getErrorMessage(err, 'Failed to update store settings'));
@@ -82,12 +89,19 @@ export function useUpdateStore() {
 export function useDeleteStore() {
   const queryClient = useQueryClient();
   const { refreshStores } = useStore();
+  const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: (id: string) => storesApi.deleteStore(id),
     onSuccess: async () => {
       toast.success('Store branch archived');
-      await queryClient.invalidateQueries({ queryKey: queryKeys.stores.all });
-      await refreshStores();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: ['reports'] }),
+        refreshStores(),
+        refreshSession(),
+      ]);
     },
     onError: (err) => {
       toast.error(getErrorMessage(err, 'Failed to archive store branch'));
@@ -96,6 +110,7 @@ export function useDeleteStore() {
 }
 
 export function useUpdateProfile() {
+  const queryClient = useQueryClient();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: async (payload: { name?: string; phone?: string }) => {
@@ -104,7 +119,10 @@ export function useUpdateProfile() {
     },
     onSuccess: async () => {
       toast.success('Profile updated');
-      await refreshSession();
+      await Promise.all([
+        refreshSession(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.roles.users }),
+      ]);
     },
     onError: (err) => {
       toast.error(getErrorMessage(err, 'Failed to update profile'));

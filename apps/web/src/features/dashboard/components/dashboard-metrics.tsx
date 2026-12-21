@@ -18,8 +18,9 @@ import { useStore } from '@/context/store-context';
 import { formatCurrency, formatNumber } from '@/lib/format';
 
 export function DashboardMetrics() {
-  const { activeStoreId, isAllStores, isStoreReady } = useStore();
+  const { activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
   const storeIdParam = !isAllStores && activeStoreId ? activeStoreId : undefined;
+  const expiryAlertDays = activeStore?.expiryAlertDays ?? 90;
 
   const todayStr = useMemo(() => {
     const now = new Date();
@@ -27,7 +28,10 @@ export function DashboardMetrics() {
   }, []);
 
   const { data: aggData, isLoading: isAggLoading } = useInventoryAggregation(
-    storeIdParam ? { storeId: storeIdParam } : undefined,
+    {
+      ...(storeIdParam ? { storeId: storeIdParam } : {}),
+      expiryAlertDays,
+    },
     { enabled: isStoreReady }
   );
 
@@ -137,7 +141,7 @@ export function DashboardMetrics() {
         <StatCard
           label="Near Expiry"
           value={formatNumber(metrics.expiringSoonCount)}
-          caption={metrics.expiringSoonCount === 0 ? 'Within safe window' : 'Expiring within 180d'}
+          caption={metrics.expiringSoonCount === 0 ? 'Within safe window' : `Expiring within ${expiryAlertDays}d`}
           icon={Clock}
           variant={metrics.expiringSoonCount > 0 ? 'destructive' : 'default'}
           isLoading={isLoading}

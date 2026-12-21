@@ -314,7 +314,7 @@ export class CustomersService {
 
     if (Number(customer.creditBalance) !== 0) {
       const bal = Number(customer.creditBalance);
-      const primaryStore = await this.prisma.store.findFirst({
+      const primaryStore = await this.prisma.store?.findFirst?.({
         where: { tenantId, isActive: true },
         select: { currency: true },
         orderBy: { createdAt: 'asc' },
@@ -609,7 +609,7 @@ export class CustomersService {
         },
       });
 
-      const primaryStore = await tx.store.findFirst({
+      const primaryStore = await tx.store?.findFirst?.({
         where: { tenantId, isActive: true },
         select: { currency: true },
         orderBy: { createdAt: 'asc' },

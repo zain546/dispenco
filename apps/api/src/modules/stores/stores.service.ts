@@ -45,6 +45,8 @@ export class StoresService {
     await Promise.all([
       this.cache.invalidateTenantConfig(tenantId, 'stores'),
       this.cache.del(`chain:overview:${tenantId}`),
+      this.cache.invalidateStoreInventory(tenantId),
+      this.cache.invalidateTenantReports(tenantId),
     ]);
   }
 

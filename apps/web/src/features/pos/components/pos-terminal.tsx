@@ -84,6 +84,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { useStore } from '@/context/store-context';
 import { useAuth } from '@/context/auth-context';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useTaxRates } from '@/features/settings/hooks/use-settings-queries';
 import { toast } from 'sonner';
 
 export type { CartItem };
@@ -114,6 +115,16 @@ export function POSTerminal() {
   const { activeStoreId, activeStore, isAllStores, stores, isStoreReady, currency } = useStore();
   const { user: currentUser } = useAuth();
   const { isOwner, isManager, canManageInventory } = usePermissions();
+  const { data: tenantTaxRates = [] } = useTaxRates();
+
+  const resolveEffectiveTaxRate = useCallback(
+    (taxCode?: string | null) =>
+      resolveTaxRateFromCode(taxCode, {
+        taxRates: tenantTaxRates,
+        storeTaxRate: activeStore?.taxRate,
+      }),
+    [tenantTaxRates, activeStore?.taxRate],
+  );
 
   // Cart & Search State
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -438,7 +449,7 @@ export function POSTerminal() {
                     const prod = it.product as ProductData;
                     const boxPrice = prod.latestSellPrice ?? 0;
                     const singleUnitPrice = getSingleUnitPrice(prod);
-                    const defaultTaxRate = resolveTaxRateFromCode(prod.taxCode);
+                    const defaultTaxRate = resolveEffectiveTaxRate(prod.taxCode);
 
                     newCartItems.push({
                       product: prod,
@@ -866,25 +877,6 @@ export function POSTerminal() {
     };
   }, [searchQuery, activeStoreId, isAllStores]);
 
-  const resolveTaxRateFromCode = (taxCode?: string | null): number => {
-    if (!taxCode) return 0;
-    const clean = taxCode.toUpperCase().trim();
-    switch (clean) {
-      case 'EXEMPT':
-      case 'ZERO':
-        return 0;
-      case 'REDUCED_5':
-      case 'REDUCED':
-        return 5;
-      case 'STANDARD':
-      case 'GST_18':
-      case 'DEFAULT':
-        return 18;
-      default:
-        return 0;
-    }
-  };
-
   // Handle adding product to cart (defaults to UNIT when packSize > 1, otherwise full package unit)
   const addToCart = (product: ProductData, initialUnitType?: 'BOX' | 'UNIT') => {
     if (checkDispenseBlocked(product)) return;
@@ -894,7 +886,7 @@ export function POSTerminal() {
     const boxPrice = product.latestSellPrice ?? 0;
     const singleUnitPrice = getSingleUnitPrice(product);
     const defaultPrice = resolvedUnitType === 'UNIT' ? singleUnitPrice : boxPrice;
-    const defaultTaxRate = resolveTaxRateFromCode(product.taxCode);
+    const defaultTaxRate = resolveEffectiveTaxRate(product.taxCode);
 
     const existingIndex = cart.findIndex(
       (item) => item.product.id === product.id && item.unitType === resolvedUnitType
@@ -977,7 +969,7 @@ export function POSTerminal() {
     const boxPrice = product.latestSellPrice ?? 0;
     const singleUnitPrice = getSingleUnitPrice(product);
     const defaultPrice = unitType === 'UNIT' ? singleUnitPrice : boxPrice;
-    const defaultTaxRate = resolveTaxRateFromCode(product.taxCode);
+    const defaultTaxRate = resolveEffectiveTaxRate(product.taxCode);
 
     const existingIndex = cart.findIndex(
       (item) => item.product.id === product.id && item.unitType === unitType
@@ -1071,7 +1063,7 @@ export function POSTerminal() {
     const boxPrice = product.latestSellPrice ?? 0;
     const singleUnitPrice = getSingleUnitPrice(product);
     const defaultPrice = unitType === 'UNIT' ? singleUnitPrice : boxPrice;
-    const defaultTaxRate = resolveTaxRateFromCode(product.taxCode);
+    const defaultTaxRate = resolveEffectiveTaxRate(product.taxCode);
 
     const existingIndex = cart.findIndex(
       (item) => item.product.id === product.id && item.unitType === unitType
@@ -1612,7 +1604,7 @@ export function POSTerminal() {
         unitPrice: item.unitPrice,
         discount: item.discount > 0 ? item.discount : undefined,
         discountType: item.discountType,
-        taxRatePercent: item.taxRatePercent > 0 ? item.taxRatePercent : undefined,
+        taxRatePercent: item.taxRatePercent,
       })),
       prescriptionAssociation:
         loadedPrescription && prescriptionDispenseItems
