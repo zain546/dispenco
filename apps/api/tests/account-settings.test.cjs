@@ -54,9 +54,28 @@ function makeAuthHarness(initialHash) {
   const clearedPatterns = [];
   const cookiesSet = [];
 
+  const matchesWhere = (where) => {
+    if (where.id !== undefined && where.id !== userRecord.id) return false;
+    if (where.tenantId !== undefined && where.tenantId !== userRecord.tenantId) return false;
+    if (where.isActive !== undefined && where.isActive !== userRecord.isActive) return false;
+    if (where.tokenVersion !== undefined && where.tokenVersion !== userRecord.tokenVersion) return false;
+    if (where.passwordHash !== undefined && where.passwordHash !== userRecord.passwordHash) return false;
+    return true;
+  };
+
   const prisma = {
     user: {
-      findUnique: async ({ where }) => (where.id === userRecord.id ? { ...userRecord } : null),
+      findUnique: async ({ where }) => (matchesWhere(where) ? { ...userRecord } : null),
+      findFirst: async ({ where }) => (matchesWhere(where) ? { ...userRecord } : null),
+      updateMany: async ({ where, data }) => {
+        if (!matchesWhere(where)) return { count: 0 };
+        if (data.name !== undefined) userRecord.name = data.name;
+        if (data.phone !== undefined) userRecord.phone = data.phone;
+        if (data.passwordHash !== undefined) userRecord.passwordHash = data.passwordHash;
+        if (data.refreshTokenHash !== undefined) userRecord.refreshTokenHash = data.refreshTokenHash;
+        if (data.tokenVersion?.increment) userRecord.tokenVersion += data.tokenVersion.increment;
+        return { count: 1 };
+      },
       update: async ({ where, data }) => {
         assert.equal(where.id, userRecord.id);
         if (data.name !== undefined) userRecord.name = data.name;
@@ -127,7 +146,7 @@ test('AuthService.changePassword validates current password, bumps tokenVersion,
         { currentPassword: 'WrongPassword', newPassword: 'NewPassword456' },
         res,
       ),
-    UnauthorizedException,
+    BadRequestException,
   );
 
   await assert.rejects(
@@ -171,4 +190,25 @@ test('AuthService.revokeOtherSessions bumps tokenVersion and re-issues current s
 
   const decoded = jwtService.verify(result.accessToken, { secret: accessSecret });
   assert.equal(decoded.tokenVersion, 4);
+});
+
+test('AuthService rejects stale tokenVersion on revokeOtherSessions and changePassword (TOCTOU protection)', async () => {
+  const hash = await bcrypt.hash('OldPassword123', 4);
+  const { service, userRecord, cookiesSet, res, actor } = makeAuthHarness(hash);
+
+  const staleActor = { ...actor, tokenVersion: userRecord.tokenVersion - 1 };
+
+  await assert.rejects(() => service.revokeOtherSessions(staleActor, res), UnauthorizedException);
+  await assert.rejects(
+    () =>
+      service.changePassword(
+        staleActor,
+        { currentPassword: 'OldPassword123', newPassword: 'NewPassword456' },
+        res,
+      ),
+    UnauthorizedException,
+  );
+
+  assert.equal(userRecord.tokenVersion, 3);
+  assert.equal(cookiesSet.length, 0);
 });

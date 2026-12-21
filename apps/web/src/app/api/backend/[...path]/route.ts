@@ -38,9 +38,12 @@ async function forward(request: NextRequest, context: Context) {
     refresh: request.cookies.get(REFRESH_COOKIE)?.value,
   };
   const logout = endpoint === 'auth/logout' && request.method === 'POST';
+  let didRefreshSession = false;
   try {
-    if (!publicAuth && !tokens.access && tokens.refresh)
+    if (!publicAuth && !tokens.access && tokens.refresh) {
       tokens = (await refreshSession(tokens.refresh)) || {};
+      didRefreshSession = Boolean(tokens.access);
+    }
     if (!publicAuth && !tokens.access)
       return writeSession(
         NextResponse.json({ message: 'Please sign in again' }, { status: logout ? 200 : 401 }),
@@ -67,6 +70,7 @@ async function forward(request: NextRequest, context: Context) {
     let upstream = await send();
     if (!publicAuth && !isPublicApiConsoleTest && upstream.status === 401 && tokens.refresh) {
       tokens = (await refreshSession(tokens.refresh)) || {};
+      didRefreshSession = Boolean(tokens.access);
       if (tokens.access) upstream = await send();
     }
     if (logout) {
@@ -101,7 +105,13 @@ async function forward(request: NextRequest, context: Context) {
     }
     const shouldClearSession =
       upstream.status === 401 && !publicAuth && !isPublicApiConsoleTest;
-    return writeSession(response, shouldClearSession ? null : tokens);
+    if (shouldClearSession) {
+      return writeSession(response, null);
+    }
+    if (didRefreshSession) {
+      return writeSession(response, tokens);
+    }
+    return response;
   } catch {
     return NextResponse.json(
       { message: 'The service is temporarily unavailable. Please try again.' },

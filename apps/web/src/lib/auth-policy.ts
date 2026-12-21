@@ -78,7 +78,6 @@ export function canAccessPage(
     suppliers: ['suppliers:manage', 'settings:manage'],
     reports: ['reports:read'],
     chain: ['settings:manage'],
-    settings: ['settings:manage', 'billing:manage', 'staff:manage', 'roles:manage'],
     prescriptions: ['sales:read'],
     customers: ['customers:read'],
     returns: ['sales:read'],

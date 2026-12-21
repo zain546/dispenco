@@ -52,7 +52,7 @@ import {
 import { toast } from 'sonner';
 import { importApi, CsvParseResult, CsvPreviewRow } from '../services/import-api';
 import { getErrorMessage } from '@/lib/errors';
-import { useCurrency } from '@/context/store-context';
+import { useCurrency, useStore } from '@/context/store-context';
 
 interface ImportProductsModalProps {
   isOpen: boolean;
@@ -93,6 +93,7 @@ export function ImportProductsModal({
 }: ImportProductsModalProps) {
   const queryClient = useQueryClient();
   const currency = useCurrency();
+  const { activeStoreId, isAllStores } = useStore();
   const targetFields = React.useMemo(() => getTargetFields(currency), [currency]);
   const [step, setStep] = useState<1 | 2>(1);
   const [inputMode, setInputMode] = useState<'file' | 'raw'>('file');
@@ -257,7 +258,8 @@ export function ImportProductsModal({
 
     try {
       setIsConfirming(true);
-      const res = await importApi.confirmImport(validItems);
+      const targetStoreId = !isAllStores && activeStoreId ? activeStoreId : undefined;
+      const res = await importApi.confirmImport(validItems, targetStoreId);
       toast.success(res.message || `Successfully imported ${res.importedCount} medicine catalog items!`);
       await queryClient.invalidateQueries({ queryKey: ['inventory'] });
       await queryClient.invalidateQueries({ queryKey: ['reports'] });

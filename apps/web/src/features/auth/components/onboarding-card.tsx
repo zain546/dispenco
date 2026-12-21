@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
@@ -33,12 +33,14 @@ export function OnboardingCard() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const hasManuallySelectedCurrencyRef = useRef(false);
+
   const {
     register,
     handleSubmit,
     watch,
     setValue,
-    formState: { errors, dirtyFields },
+    formState: { errors },
   } = useForm<OnboardingFormData>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
@@ -49,12 +51,12 @@ export function OnboardingCard() {
   });
 
   useEffect(() => {
-    if (dirtyFields.currency) return;
+    if (hasManuallySelectedCurrencyRef.current) return;
     const detected = detectDefaultCurrency();
     if (detected !== DEFAULT_STORE_CURRENCY) {
       setValue('currency', detected, { shouldDirty: false });
     }
-  }, [dirtyFields.currency, setValue]);
+  }, [setValue]);
 
   const selectedCurrency = normalizeCurrencyCode(watch('currency'));
 
@@ -138,9 +140,10 @@ export function OnboardingCard() {
               <CurrencySelect
                 id="currency"
                 value={selectedCurrency}
-                onValueChange={(val) =>
-                  setValue('currency', val, { shouldDirty: true })
-                }
+                onValueChange={(val) => {
+                  hasManuallySelectedCurrencyRef.current = true;
+                  setValue('currency', val, { shouldDirty: true });
+                }}
                 triggerClassName="h-10 text-sm"
                 leadingIcon={
                   <Coins className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />

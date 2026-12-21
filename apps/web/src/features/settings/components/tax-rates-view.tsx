@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Percent, Plus, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -43,7 +43,7 @@ const STANDARD_PHARMACY_PRESETS: TaxRateData[] = [
 ];
 
 export function TaxRatesView() {
-  const { activeStore } = useStore();
+  const { activeStore, isStoreReady } = useStore();
   const { data: taxRates = [], isLoading, isError, refetch, isFetching } = useTaxRates();
   const createMutation = useCreateTaxRate();
   const updateMutation = useUpdateTaxRate();
@@ -62,28 +62,21 @@ export function TaxRatesView() {
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const branchTaxRate = Number(activeStore?.taxRate ?? 0);
 
-  useEffect(() => {
-    if (!modalOpen) return;
-    if (editing) {
-      setCode(editing.code);
-      setName(editing.name);
-      setRatePercent(String(Number(editing.ratePercent ?? 0)));
-      setIsDefault(Boolean(editing.isDefault));
-    } else {
-      setCode('');
-      setName('');
-      setRatePercent('0');
-      setIsDefault(taxRates.length === 0);
-    }
-  }, [modalOpen, editing, taxRates.length]);
-
   const handleOpenCreate = () => {
     setEditing(null);
+    setCode('');
+    setName('');
+    setRatePercent('0');
+    setIsDefault(taxRates.length === 0);
     setModalOpen(true);
   };
 
   const handleOpenEdit = (rate: TaxRateData) => {
     setEditing(rate);
+    setCode(rate.code);
+    setName(rate.name);
+    setRatePercent(String(Number(rate.ratePercent ?? 0)));
+    setIsDefault(Boolean(rate.isDefault));
     setModalOpen(true);
   };
 
@@ -166,6 +159,7 @@ export function TaxRatesView() {
           <Button
             size="sm"
             className="h-9 sm:h-8.5 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
+            disabled={!isStoreReady}
             onClick={handleOpenCreate}
           >
             <Plus className="size-3.5" />
@@ -191,13 +185,13 @@ export function TaxRatesView() {
                     size="sm"
                     variant="outline"
                     className="h-8 text-xs gap-1.5"
-                    disabled={isAddingPresets}
+                    disabled={!isStoreReady || isAddingPresets}
                     onClick={handleAddPresets}
                   >
                     <Sparkles className="size-3.5 text-primary" />
                     {isAddingPresets ? 'Adding Presets...' : 'Quick-Add Pharmacy Presets (0% & 18%)'}
                   </Button>
-                  <Button size="sm" className="h-8 text-xs gap-1.5" onClick={handleOpenCreate}>
+                  <Button size="sm" className="h-8 text-xs gap-1.5" disabled={!isStoreReady} onClick={handleOpenCreate}>
                     <Plus className="size-3.5" />
                     Add Tax Rate
                   </Button>
@@ -436,7 +430,7 @@ export function TaxRatesView() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSaving || !code.trim() || !name.trim()}>
+              <Button type="submit" disabled={!isStoreReady || isSaving || !code.trim() || !name.trim()}>
                 {isSaving ? 'Saving...' : editing?.id ? 'Save Changes' : 'Save Tax Rate'}
               </Button>
             </DialogFooter>

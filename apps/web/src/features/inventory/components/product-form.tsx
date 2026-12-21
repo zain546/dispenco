@@ -1263,6 +1263,19 @@ export function ProductForm({
               {(() => {
                 const currentTaxCode = watch('taxCode') || '';
                 const storeRate = Number(activeStore?.taxRate ?? 0);
+                const tenantDefaultProfile = taxRates.find((tr) => tr.isDefault);
+                const effectiveDefaultRate =
+                  storeRate > 0
+                    ? storeRate
+                    : tenantDefaultProfile
+                      ? Number(tenantDefaultProfile.ratePercent ?? 0)
+                      : 0;
+                const defaultLabel =
+                  storeRate > 0
+                    ? `Store Default (${effectiveDefaultRate}%)`
+                    : tenantDefaultProfile
+                      ? `Default — ${tenantDefaultProfile.code} (${effectiveDefaultRate}%)`
+                      : 'Store Default (0%)';
                 const selectedProfile = taxRates.find(
                   (tr) => tr.code.toUpperCase() === currentTaxCode.toUpperCase(),
                 );
@@ -1270,7 +1283,7 @@ export function ProductForm({
                   ? `${selectedProfile.code} — ${selectedProfile.name} (${Number(selectedProfile.ratePercent)}%)`
                   : currentTaxCode
                     ? currentTaxCode
-                    : `Store Default (${storeRate}%)`;
+                    : defaultLabel;
                 return (
                   <Select
                     value={currentTaxCode || '__STORE_DEFAULT__'}
@@ -1281,13 +1294,13 @@ export function ProductForm({
                     }
                   >
                     <SelectTrigger id="taxCode" className="w-full h-10 text-xs sm:text-sm">
-                      <SelectValue placeholder={`Store Default (${storeRate}%)`}>
+                      <SelectValue placeholder={defaultLabel}>
                         {displayLabel}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__STORE_DEFAULT__">
-                        Store Default ({storeRate}%)
+                        {defaultLabel}
                       </SelectItem>
                       {taxRates.map((tr) => (
                         <SelectItem key={tr.id || tr.code} value={tr.code}>

@@ -65,9 +65,13 @@ export class StoresController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('includeArchived') includeArchived?: string,
   ) {
+    const wantsArchived = includeArchived === 'true' || includeArchived === '1';
+    const canManageSettings = Boolean(
+      user.permissions?.includes(Permission.SETTINGS_MANAGE),
+    );
     return this.storesService.findAllStores(
       user.tenantId,
-      includeArchived === 'true' || includeArchived === '1',
+      wantsArchived && canManageSettings,
     );
   }
 

@@ -15,11 +15,14 @@ export const DEFAULT_POS_PREFERENCES: PosPreferences = {
   autoPrintAfterSale: false,
 };
 
+// Session in-memory fallback when browser storage is restricted (e.g. strict private browsing)
+let inMemoryFallback: PosPreferences | null = null;
+
 export function getPosPreferences(): PosPreferences {
   if (typeof window === 'undefined') return DEFAULT_POS_PREFERENCES;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_POS_PREFERENCES;
+    if (!raw) return inMemoryFallback ?? DEFAULT_POS_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<PosPreferences>;
     return {
       paperWidth: parsed.paperWidth === '58mm' ? '58mm' : '80mm',
@@ -27,7 +30,7 @@ export function getPosPreferences(): PosPreferences {
       autoPrintAfterSale: Boolean(parsed.autoPrintAfterSale),
     };
   } catch {
-    return DEFAULT_POS_PREFERENCES;
+    return inMemoryFallback ?? DEFAULT_POS_PREFERENCES;
   }
 }
 
@@ -36,11 +39,12 @@ export function savePosPreferences(next: Partial<PosPreferences>): PosPreference
     ...getPosPreferences(),
     ...next,
   };
+  inMemoryFallback = merged;
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
     } catch {
-      /* Storage may be restricted in private browsing */
+      /* In-memory session fallback remains active when storage writes are blocked */
     }
   }
   return merged;

@@ -1144,6 +1144,7 @@ export class ProductsService {
       prescriptionRequired?: boolean;
       isPriority?: boolean;
     }>,
+    targetStoreId?: string,
   ) {
     if (!productsToImport || productsToImport.length === 0) {
       throw new BadRequestException('No items provided for import confirmation');
@@ -1201,10 +1202,19 @@ export class ProductsService {
         const chunkResults = await this.prisma.$transaction(
           async (tx) => {
             if (chunkHasStock && !resolvedActiveStoreId) {
-              let store = await tx.store.findFirst({
-                where: { tenantId, isActive: true },
-                orderBy: { createdAt: 'asc' },
-              });
+              let store = targetStoreId
+                ? await tx.store.findFirst({
+                    where: { id: targetStoreId, tenantId, isActive: true },
+                  })
+                : await tx.store.findFirst({
+                    where: { tenantId, isActive: true },
+                    orderBy: { createdAt: 'asc' },
+                  });
+              if (targetStoreId && !store) {
+                throw new BadRequestException(
+                  `Active store with ID "${targetStoreId}" not found for this workspace`,
+                );
+              }
               if (!store) {
                 store = await tx.store.create({
                   data: { tenantId, name: 'Main Pharmacy Store' },

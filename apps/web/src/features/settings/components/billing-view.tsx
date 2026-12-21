@@ -691,7 +691,7 @@ export function BillingView() {
                               inv,
                               subscription.plan.name || STARTER_PLAN.name,
                               storeName || user?.storeName || 'Dispenco Pharmacy',
-                              user?.email || '',
+                              user?.role?.toLowerCase() === 'owner' ? (user?.email || '') : '',
                             );
                             if (!ok) {
                               toast.error('Unable to open print dialog in this browser');

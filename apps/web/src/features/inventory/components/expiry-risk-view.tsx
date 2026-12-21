@@ -57,11 +57,13 @@ interface ExpiryRiskViewProps {
 export function ExpiryRiskView({ onNavigateToCatalog }: ExpiryRiskViewProps) {
   const { activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
 
-  // Default to the store's configured FEFO expiry alert window (30/60/90/180d)
+  // Default to the store's configured FEFO expiry alert window clamped to the API's supported velocity range (7-180d)
   const storeDefaultWindow = activeStore?.expiryAlertDays ?? 180;
+  const clampedDefaultTimeframe = Math.max(7, Math.min(180, storeDefaultWindow));
   const [timeframeOverride, setTimeframeOverride] = useState<number | null>(null);
-  const timeframeDays = timeframeOverride ?? storeDefaultWindow;
-  const setTimeframeDays = (days: number) => setTimeframeOverride(days);
+  const timeframeDays = timeframeOverride ?? clampedDefaultTimeframe;
+  const setTimeframeDays = (days: number) =>
+    setTimeframeOverride(Math.max(7, Math.min(180, days)));
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
   const debouncedSearch = useDebouncedValue(search, 250);

@@ -126,6 +126,28 @@ export function POSTerminal() {
     [tenantTaxRates, activeStore?.taxRate],
   );
 
+  const resolveEffectiveTaxRateRef = useRef(resolveEffectiveTaxRate);
+  useEffect(() => {
+    resolveEffectiveTaxRateRef.current = resolveEffectiveTaxRate;
+  }, [resolveEffectiveTaxRate]);
+
+  // Keep cart line tax previews synchronized when tax profiles finish loading or active branch changes
+  useEffect(() => {
+    setCart((prev) => {
+      if (prev.length === 0) return prev;
+      let changed = false;
+      const next = prev.map((item) => {
+        const resolved = resolveEffectiveTaxRate(item.product.taxCode);
+        if (item.taxRatePercent !== resolved) {
+          changed = true;
+          return { ...item, taxRatePercent: resolved };
+        }
+        return item;
+      });
+      return changed ? next : prev;
+    });
+  }, [resolveEffectiveTaxRate]);
+
   // Cart & Search State
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -449,7 +471,7 @@ export function POSTerminal() {
                     const prod = it.product as ProductData;
                     const boxPrice = prod.latestSellPrice ?? 0;
                     const singleUnitPrice = getSingleUnitPrice(prod);
-                    const defaultTaxRate = resolveEffectiveTaxRate(prod.taxCode);
+                    const defaultTaxRate = resolveEffectiveTaxRateRef.current(prod.taxCode);
 
                     newCartItems.push({
                       product: prod,
@@ -1604,7 +1626,6 @@ export function POSTerminal() {
         unitPrice: item.unitPrice,
         discount: item.discount > 0 ? item.discount : undefined,
         discountType: item.discountType,
-        taxRatePercent: item.taxRatePercent,
       })),
       prescriptionAssociation:
         loadedPrescription && prescriptionDispenseItems

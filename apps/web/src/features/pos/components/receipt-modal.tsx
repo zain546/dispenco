@@ -172,18 +172,30 @@ export function ReceiptModal({
           : undefined),
     };
 
+    const isOfflineLocalSale = sale.id.startsWith('local-');
+    const capturedCurrency = activeStore?.currency;
+
     if (prefs.defaultPrintFormat === 'a4') {
-      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
+      if (isOfflineLocalSale) {
+        void downloadA4TaxInvoicePdf(saleForPrint, {
+          storeName: storeName || activeStore?.name,
+          address: activeStore?.address || undefined,
+          receiptFooter: activeStore?.receiptFooter || undefined,
+          currency: capturedCurrency,
+        });
+      } else {
+        window.open(`/pos/receipt/${sale.id}?print=1&format=a4`, '_blank', 'noopener,noreferrer');
+      }
     } else {
       const printed = printThermalReceipt(saleForPrint, {
         storeName,
         paperWidth: prefs.paperWidth,
       });
-      if (!printed) {
+      if (!printed && !isOfflineLocalSale) {
         window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
       }
     }
-  }, [open, sale, storeName, currentUser]);
+  }, [open, sale, storeName, currentUser, activeStore]);
 
   if (!sale) return null;
 
@@ -200,18 +212,24 @@ export function ReceiptModal({
   };
 
   const posPrefs = getPosPreferences();
+  const isOfflineLocalSale = sale.id.startsWith('local-');
 
   const handleDownload = async () => {
+    const capturedCurrency = activeStore?.currency;
+    const capturedStoreName = storeName || activeStore?.name;
+    const capturedAddress = activeStore?.address || undefined;
+    const capturedFooter = activeStore?.receiptFooter || undefined;
     setIsDownloadingPdf(true);
     try {
       if (posPrefs.defaultPrintFormat === 'a4') {
         await downloadA4TaxInvoicePdf(effectiveSale, {
-          storeName: storeName || activeStore?.name,
-          address: activeStore?.address || undefined,
-          receiptFooter: activeStore?.receiptFooter || undefined,
+          storeName: capturedStoreName,
+          address: capturedAddress,
+          receiptFooter: capturedFooter,
+          currency: capturedCurrency,
         });
       } else {
-        await downloadThermalReceiptPdf(effectiveSale, storeName);
+        await downloadThermalReceiptPdf(effectiveSale, capturedStoreName, capturedCurrency);
       }
     } finally {
       setIsDownloadingPdf(false);
@@ -220,6 +238,7 @@ export function ReceiptModal({
 
   const handleSendWhatsApp = async () => {
     await shareThermalReceiptOnWhatsApp(effectiveSale, storeName);
+    if (isOfflineLocalSale) return;
     const rawPhone = sale.customer?.phone || '';
     const cleanPhone = rawPhone.replace(/\D/g, '');
     if (cleanPhone) {
@@ -230,14 +249,23 @@ export function ReceiptModal({
   const handlePrintDefault = () => {
     const prefs = getPosPreferences();
     if (prefs.defaultPrintFormat === 'a4') {
-      window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
+      if (isOfflineLocalSale) {
+        void downloadA4TaxInvoicePdf(effectiveSale, {
+          storeName: storeName || activeStore?.name,
+          address: activeStore?.address || undefined,
+          receiptFooter: activeStore?.receiptFooter || undefined,
+          currency: activeStore?.currency,
+        });
+        return;
+      }
+      window.open(`/pos/receipt/${sale.id}?print=1&format=a4`, '_blank', 'noopener,noreferrer');
       return;
     }
     const printed = printThermalReceipt(effectiveSale, {
       storeName,
       paperWidth: prefs.paperWidth,
     });
-    if (!printed) {
+    if (!printed && !isOfflineLocalSale) {
       window.open(`/pos/receipt/${sale.id}?print=1`, '_blank', 'noopener,noreferrer');
     }
   };

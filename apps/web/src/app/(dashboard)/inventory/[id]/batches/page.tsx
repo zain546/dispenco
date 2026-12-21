@@ -30,12 +30,12 @@ import {
   Edit3,
 } from 'lucide-react';
 import { extractIdFromSlugParam } from '@/features/inventory/utils/seo-utils';
-import { useCurrency } from '@/context/store-context';
+import { useStore } from '@/context/store-context';
 
 export default function ProductBatchesPage() {
   const params = useParams();
   const router = useRouter();
-  const currency = useCurrency();
+  const { activeStoreId, isAllStores, currency } = useStore();
   const rawParam = params?.id as string;
   const productId = extractIdFromSlugParam(rawParam);
 
@@ -52,8 +52,9 @@ export default function ProductBatchesPage() {
   const fetchBatches = () => {
     if (productId) {
       setLoading(true);
+      const storeScope = !isAllStores && activeStoreId ? activeStoreId : undefined;
       productsApi
-        .getProductBatches(productId)
+        .getProductBatches(productId, storeScope)
         .then((res) => {
           setProductInfo(res.product);
           setBatches(res.batches || []);
@@ -70,7 +71,7 @@ export default function ProductBatchesPage() {
 
   useEffect(() => {
     fetchBatches();
-  }, [productId]);
+  }, [productId, activeStoreId, isAllStores]);
 
   const iconConfig = productInfo
     ? getMedicineIconConfig(productInfo.category, productInfo.name, productInfo.unit)

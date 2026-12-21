@@ -53,7 +53,7 @@ import { productsApi, ProductData } from '@/features/inventory/services/products
 import { suppliersApi, SupplierData } from '@/features/suppliers/services/suppliers-api';
 import { formatCurrency } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
-import { useCurrency } from '@/context/store-context';
+import { useStore } from '@/context/store-context';
 
 interface OcrInvoiceModalProps {
   open: boolean;
@@ -96,7 +96,7 @@ export function OcrInvoiceModal({
   onConfirmPo,
   onDirectCreatePo,
 }: OcrInvoiceModalProps) {
-  const currency = useCurrency();
+  const { stores, currency: activeCurrency } = useStore();
   const [step, setStep] = useState<'upload' | 'review'>('upload');
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<string>('');
@@ -115,6 +115,8 @@ export function OcrInvoiceModal({
   const [ocrResult, setOcrResult] = useState<InvoiceOcrResponse | null>(null);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>('');
   const [selectedStoreId, setSelectedStoreId] = useState<string>(defaultStoreId);
+  const currency =
+    stores.find((s) => s.id === selectedStoreId)?.currency || activeCurrency;
   const [invoiceNumber, setInvoiceNumber] = useState<string>('');
   const [invoiceDate, setInvoiceDate] = useState<string>('');
   const [editableItems, setEditableItems] = useState<

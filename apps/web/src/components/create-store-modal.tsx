@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -44,7 +44,7 @@ interface CreateStoreModalProps {
 }
 
 export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreModalProps) {
-  const { createStore, currency: activeCurrency } = useStore();
+  const { createStore, currency: activeCurrency, isStoreReady } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -53,7 +53,7 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
     reset,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<CreateStoreFormValues>({
     resolver: zodResolver(createStoreSchema) as any,
     defaultValues: {
@@ -65,6 +65,13 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
       receiptFooter: 'Thank you for choosing our pharmacy!',
     },
   });
+
+  useEffect(() => {
+    if (!open || !isStoreReady || dirtyFields.currency) return;
+    if (activeCurrency) {
+      setValue('currency', activeCurrency, { shouldDirty: false });
+    }
+  }, [open, isStoreReady, activeCurrency, dirtyFields.currency, setValue]);
 
   const selectedCurrency = normalizeCurrencyCode(watch('currency') || activeCurrency);
 

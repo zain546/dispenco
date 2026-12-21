@@ -752,7 +752,11 @@ return (
                       Dispensed at POS Counter (Receipt #{selectedRx.sale.receiptNumber})
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Billed Amount: {formatCurrency(Number(selectedRx.sale.totalAmount))} • Dispensing Audit Verified
+                      Billed Amount:{' '}
+                      {formatCurrency(Number(selectedRx.sale.totalAmount), {
+                        currency: stores.find((s) => s.id === selectedRx.storeId)?.currency,
+                      })}{' '}
+                      • Dispensing Audit Verified
                     </p>
                   </div>
                 </div>

@@ -983,7 +983,9 @@ export function PurchasesManager() {
                     <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-3 py-1 text-micro font-semibold uppercase tracking-wider text-muted-foreground">
                       <div className="col-span-5">Product</div>
                       <div className="col-span-2 text-center">Expected Qty</div>
-                      <div className="col-span-2 text-right">Unit Cost ({currency})</div>
+                      <div className="col-span-2 text-right">
+                        Unit Cost ({stores.find((s) => s.id === poStoreId)?.currency || currency})
+                      </div>
                       <div className="col-span-2 text-right">Subtotal</div>
                       <div className="col-span-1 text-center">Action</div>
                     </div>
@@ -1217,7 +1219,9 @@ export function PurchasesManager() {
                     </div>
 
                     <div>
-                      <Label className="text-micro text-muted-foreground">Selling Price ({currency})</Label>
+                      <Label className="text-micro text-muted-foreground">
+                        Selling Price ({stores.find((s) => s.id === selectedOrder?.storeId)?.currency || currency})
+                      </Label>
                       <Input
                         type="number"
                         step="0.01"

@@ -119,9 +119,10 @@ function ReceiptBarcode({ value }: { value: string }) {
 interface ReceiptViewProps {
   saleId: string;
   autoPrint?: boolean;
+  initialViewMode?: 'a4' | 'thermal';
 }
 
-export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
+export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'thermal' }: ReceiptViewProps) {
   const router = useRouter();
   const { canVoidSales } = usePermissions();
   const [loading, setLoading] = useState(true);
@@ -134,7 +135,7 @@ export function ReceiptView({ saleId, autoPrint = false }: ReceiptViewProps) {
   const [isVoiding, setIsVoiding] = useState(false);
 
   // View mode: 'a4' for Formal Tax Invoice, 'thermal' for 80mm POS Slip
-  const [viewMode, setViewMode] = useState<'a4' | 'thermal'>('thermal');
+  const [viewMode, setViewMode] = useState<'a4' | 'thermal'>(initialViewMode);
 
   // Return modal state
   const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);

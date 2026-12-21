@@ -194,7 +194,10 @@ interface VarianceMetricsDisplay {
   extraNote?: string;
 }
 
-function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
+function formatVarianceMetrics(
+  flag: AnomalyFlagItem,
+  flagCurrency?: string,
+): VarianceMetricsDisplay {
   const meta = (flag.metadata as Record<string, any>) || {};
 
   switch (flag.type) {
@@ -206,16 +209,16 @@ function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
 
       return {
         observedLabel: 'Sale Price',
-        observedValue: unitPrice !== null ? formatCurrency(unitPrice, { decimals: 2 }) : '--',
+        observedValue: unitPrice !== null ? formatCurrency(unitPrice, { decimals: 2, currency: flagCurrency }) : '--',
         baselineLabel: 'Batch Cost',
-        baselineValue: costPrice !== null ? formatCurrency(costPrice, { decimals: 2 }) : '--',
+        baselineValue: costPrice !== null ? formatCurrency(costPrice, { decimals: 2, currency: flagCurrency }) : '--',
         scoreBadge: score
           ? {
               label: `${score}x below cost`,
               className: 'bg-destructive/10 text-destructive border-destructive/25',
             }
           : undefined,
-        extraNote: deficit && deficit > 0 ? `Margin Deficit: -${formatCurrency(deficit, { decimals: 2 })}/unit` : undefined,
+        extraNote: deficit && deficit > 0 ? `Margin Deficit: -${formatCurrency(deficit, { decimals: 2, currency: flagCurrency })}/unit` : undefined,
       };
     }
 
@@ -319,7 +322,7 @@ function formatVarianceMetrics(flag: AnomalyFlagItem): VarianceMetricsDisplay {
 }
 
 export function AnomaliesReviewView() {
-  const { activeStore, activeStoreId, isAllStores } = useStore();
+  const { stores, activeStore, activeStoreId, isAllStores } = useStore();
 
   const [statusFilter, setStatusFilter] = useState<AnomalyStatus | 'ALL'>('ALL');
   const [typeFilter, setTypeFilter] = useState<AnomalyType | 'ALL'>('ALL');
@@ -855,7 +858,8 @@ export function AnomaliesReviewView() {
 
                       {/* Mobile Metric Summary */}
                       {(() => {
-                        const vm = formatVarianceMetrics(flag);
+                        const flagCurrency = stores.find((s) => s.id === flag.storeId)?.currency;
+                        const vm = formatVarianceMetrics(flag, flagCurrency);
                         return (
                           <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50 text-xs space-y-1">
                             <div className="flex items-center justify-between gap-2">
@@ -972,7 +976,8 @@ export function AnomaliesReviewView() {
 
                           <TableCell className="text-xs">
                             {(() => {
-                              const vm = formatVarianceMetrics(flag);
+                              const flagCurrency = stores.find((s) => s.id === flag.storeId)?.currency;
+                              const vm = formatVarianceMetrics(flag, flagCurrency);
                               return (
                                 <div className="space-y-1 text-xs">
                                   <div className="flex items-center gap-1.5 text-foreground font-semibold">

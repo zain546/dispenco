@@ -13,6 +13,7 @@ export interface PharmacyBrandingOptions {
   dslNumber?: string;
   receiptFooter?: string;
   logoUrl?: string;
+  currency?: string;
 }
 
 /**
@@ -24,6 +25,9 @@ export async function downloadA4TaxInvoicePdf(
   branding?: PharmacyBrandingOptions,
 ) {
   try {
+    // Capture currency synchronously before async jsPDF import so branch switches mid-load cannot mutate denomination
+    const currency =
+      branding?.currency || (sale as any).store?.currency || getActiveCurrency();
     const { jsPDF } = await import('jspdf');
 
     const pdf = new jsPDF({
@@ -51,7 +55,6 @@ export async function downloadA4TaxInvoicePdf(
       null;
     const ntnNo = branding?.ntn || (sale as any).store?.ntn || null;
     const phoneNo = branding?.phone || (sale as any).store?.phone || null;
-    const currency = (sale as any).store?.currency || getActiveCurrency();
     const isVoided = sale.status === 'VOIDED';
 
     let currentY = 18;
@@ -421,15 +424,16 @@ export async function downloadA4TaxInvoicePdf(
 export async function generateThermalReceiptPdf(
   sale: SaleResponse | SaleDetailResponse,
   storeName?: string,
+  currencyOverride?: string,
 ) {
+  const rawSale = sale as any;
+  const currency = currencyOverride || rawSale.store?.currency || getActiveCurrency();
   const { jsPDF } = await import('jspdf');
 
   const items = sale.items || [];
   const displayName = storeName || (sale as any).store?.name || 'Pharmacy Store';
   const storeAddress = (sale as any).store?.address || '';
   const isVoided = sale.status === 'VOIDED';
-  const rawSale = sale as any;
-  const currency = rawSale.store?.currency || getActiveCurrency();
   const custName = rawSale.customer?.name || rawSale.customerName;
   const discount = Number(sale.discountAmount || 0);
   const taxAmount = Number((sale as any).taxAmount || 0);
@@ -680,9 +684,11 @@ export async function generateThermalReceiptPdf(
 export async function downloadThermalReceiptPdf(
   sale: SaleResponse | SaleDetailResponse,
   storeName?: string,
+  currencyOverride?: string,
 ) {
+  const capturedCurrency = currencyOverride || (sale as any).store?.currency || getActiveCurrency();
   try {
-    const pdf = await generateThermalReceiptPdf(sale, storeName);
+    const pdf = await generateThermalReceiptPdf(sale, storeName, capturedCurrency);
     pdf.save(`Receipt-${sale.receiptNumber}.pdf`);
     toast.success('Thermal Receipt PDF downloaded successfully!');
   } catch (err) {

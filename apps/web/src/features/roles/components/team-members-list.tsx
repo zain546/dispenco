@@ -74,7 +74,7 @@ export function TeamMembersList({
           ? `Account for "${user.name}" has been reactivated`
           : `Account for "${user.name}" has been deactivated`
       );
-      setUserPendingDeactivate(null);
+      setUserPendingDeactivate((prev) => (prev?.id === user.id ? null : prev));
       onRefresh();
     } catch (err: unknown) {
       toast.error('Failed to update user status', {

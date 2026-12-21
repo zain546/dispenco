@@ -65,7 +65,7 @@ import {
 } from '../hooks/use-settings-queries';
 
 export function StorePosSettingsView() {
-  const { stores, activeStore, setActiveStoreId } = useStore();
+  const { stores, activeStore, isStoreReady, setActiveStoreId } = useStore();
   const { user } = useAuth();
   const [selectedStoreId, setSelectedStoreId] = useState<string>('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -643,8 +643,10 @@ export function StorePosSettingsView() {
                               type="button"
                               size="sm"
                               variant="ghost"
+                              disabled={!isStoreReady || !stores.some((st) => st.id === s.id)}
                               className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                               onClick={() => {
+                                if (!isStoreReady || !stores.some((st) => st.id === s.id)) return;
                                 setActiveStoreId(s.id);
                                 setSelectedStoreId(s.id);
                                 toast.success(`Switched active branch to ${s.name}`);
@@ -779,8 +781,10 @@ export function StorePosSettingsView() {
                                   type="button"
                                   size="sm"
                                   variant="ghost"
+                                  disabled={!isStoreReady || !stores.some((st) => st.id === s.id)}
                                   className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                                   onClick={() => {
+                                    if (!isStoreReady || !stores.some((st) => st.id === s.id)) return;
                                     setActiveStoreId(s.id);
                                     setSelectedStoreId(s.id);
                                     toast.success(`Switched active branch to ${s.name}`);

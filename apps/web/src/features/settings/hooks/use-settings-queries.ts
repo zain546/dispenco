@@ -169,17 +169,31 @@ export function usePermanentDeleteStore() {
 
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
-  const { refreshSession } = useAuth();
+  const { user, storeName, login, refreshSession } = useAuth();
   return useMutation({
     mutationFn: async (payload: { name?: string; phone?: string }) => {
-      const { data } = await apiClient.patch('/auth/me', payload);
+      const { data } = await apiClient.patch<{
+        success: boolean;
+        user?: { name?: string; phone?: string | null };
+      }>('/auth/me', payload);
       return data;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       toast.success('Profile updated');
+      // Apply the returned profile immediately so even if Redis session cache lags, UI reflects saved values
+      if (user && data?.user) {
+        login(
+          {
+            ...user,
+            name: data.user.name ?? user.name,
+            phone: data.user.phone !== undefined ? data.user.phone : user.phone,
+          },
+          storeName || user.storeName || undefined,
+        );
+      }
       await Promise.all([
-        refreshSession(),
         queryClient.invalidateQueries({ queryKey: queryKeys.roles.users }),
+        refreshSession(),
       ]);
     },
     onError: (err) => {

@@ -40,7 +40,7 @@ import { formatCurrency } from '@/lib/format';
 import { toast } from 'sonner';
 
 export function ChainManagementView() {
-  const { stores, isMultiStore, setActiveStoreId, refreshStores, currency } = useStore();
+  const { stores, activeStoreId, isAllStores, isMultiStore, setActiveStoreId, refreshStores, currency } = useStore();
   const [data, setData] = useState<ChainOverviewData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -100,7 +100,11 @@ export function ChainManagementView() {
     const timer = setTimeout(async () => {
       setIsSearchingProduct(true);
       try {
-        const res = await productsApi.getProducts({ search: productSearchQuery.trim(), limit: 8 });
+        const res = await productsApi.getProducts({
+          search: productSearchQuery.trim(),
+          limit: 8,
+          storeId: !isAllStores && activeStoreId ? activeStoreId : undefined,
+        });
         setProductSearchResults(res?.data || []);
       } catch (err) {
         console.error('Product search error:', err);
@@ -110,7 +114,7 @@ export function ChainManagementView() {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [productSearchQuery]);
+  }, [productSearchQuery, activeStoreId, isAllStores]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -126,17 +130,40 @@ export function ChainManagementView() {
 
   const handleSelectAllStores = () => {
     if (data?.stores) {
-      if (selectedTargetStores.length === data.stores.length) {
+      const eligibleStores =
+        adjustmentType === 'FIXED'
+          ? data.stores.filter((s) => (s.currency || 'PKR').toUpperCase() === currency.toUpperCase())
+          : data.stores;
+      if (selectedTargetStores.length === eligibleStores.length) {
         setSelectedTargetStores([]);
       } else {
-        setSelectedTargetStores(data.stores.map((s) => s.id));
+        setSelectedTargetStores(eligibleStores.map((s) => s.id));
       }
     }
   };
 
   const handleExecutePricePush = async () => {
-    if (selectedTargetStores.length === 0) {
-      toast.error('Please select at least one branch store to push prices to.');
+    const eligibleTargets =
+      adjustmentType === 'FIXED' && data?.stores
+        ? selectedTargetStores.filter((id) => {
+            const st = data.stores.find((s) => s.id === id);
+            return !st || (st.currency || 'PKR').toUpperCase() === currency.toUpperCase();
+          })
+        : selectedTargetStores;
+
+    if (eligibleTargets.length === 0) {
+      toast.error(
+        adjustmentType === 'FIXED'
+          ? `Select at least one ${currency} branch for a fixed-price push.`
+          : 'Please select at least one branch store to push prices to.',
+      );
+      return;
+    }
+
+    if (adjustmentType === 'FIXED' && eligibleTargets.length !== selectedTargetStores.length) {
+      toast.error(
+        `Fixed-price pushes in ${currency} can only target ${currency} branches. Deselect other-currency branches or use Percentage Adjustment.`,
+      );
       return;
     }
 
@@ -334,7 +361,23 @@ export function ChainManagementView() {
               </div>
             </div>
             <div className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mt-2">
-              {formatCurrency(consolidated?.totalSalesToday ?? 0)}
+              {(() => {
+                const branchList = data?.stores ?? [];
+                const byCurrency = new Map<string, number>();
+                for (const b of branchList) {
+                  const code = (b.currency || currency).toUpperCase();
+                  byCurrency.set(code, (byCurrency.get(code) ?? 0) + (b.salesToday ?? 0));
+                }
+                if (byCurrency.size > 1) {
+                  return Array.from(byCurrency.entries())
+                    .map(([code, total]) => formatCurrency(total, { currency: code }))
+                    .join(' · ');
+                }
+                const singleCode = Array.from(byCurrency.keys())[0];
+                return formatCurrency(consolidated?.totalSalesToday ?? 0, {
+                  currency: singleCode || currency,
+                });
+              })()}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
               Across {data?.totalStoresCount ?? stores.length} active branches
@@ -351,7 +394,23 @@ export function ChainManagementView() {
               </div>
             </div>
             <div className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mt-2">
-              {formatCurrency(consolidated?.totalSalesMonth ?? 0)}
+              {(() => {
+                const branchList = data?.stores ?? [];
+                const byCurrency = new Map<string, number>();
+                for (const b of branchList) {
+                  const code = (b.currency || currency).toUpperCase();
+                  byCurrency.set(code, (byCurrency.get(code) ?? 0) + (b.salesMonth ?? 0));
+                }
+                if (byCurrency.size > 1) {
+                  return Array.from(byCurrency.entries())
+                    .map(([code, total]) => formatCurrency(total, { currency: code }))
+                    .join(' · ');
+                }
+                const singleCode = Array.from(byCurrency.keys())[0];
+                return formatCurrency(consolidated?.totalSalesMonth ?? 0, {
+                  currency: singleCode || currency,
+                });
+              })()}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">MTD consolidated revenue</p>
           </CardContent>
@@ -366,10 +425,36 @@ export function ChainManagementView() {
               </div>
             </div>
             <div className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mt-2">
-              {formatCurrency(consolidated?.totalInventoryCostValue ?? 0)}
+              {(() => {
+                const branchList = data?.stores ?? [];
+                const byCurrency = new Map<string, number>();
+                for (const b of branchList) {
+                  const code = (b.currency || currency).toUpperCase();
+                  byCurrency.set(code, (byCurrency.get(code) ?? 0) + (b.inventoryCostValue ?? 0));
+                }
+                if (byCurrency.size > 1) {
+                  return Array.from(byCurrency.entries())
+                    .map(([code, total]) => formatCurrency(total, { currency: code }))
+                    .join(' · ');
+                }
+                const singleCode = Array.from(byCurrency.keys())[0];
+                return formatCurrency(consolidated?.totalInventoryCostValue ?? 0, {
+                  currency: singleCode || currency,
+                });
+              })()}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Retail: {formatCurrency(consolidated?.totalRetailValue ?? 0)}
+              {(() => {
+                const branchList = data?.stores ?? [];
+                const distinctCurrencies = new Set(
+                  branchList.map((b) => (b.currency || currency).toUpperCase()),
+                );
+                if (distinctCurrencies.size > 1) {
+                  return 'Grouped by branch currency';
+                }
+                const singleCode = Array.from(distinctCurrencies)[0];
+                return `Retail: ${formatCurrency(consolidated?.totalRetailValue ?? 0, { currency: singleCode || currency })}`;
+              })()}
             </p>
           </CardContent>
         </Card>
@@ -445,15 +530,15 @@ export function ChainManagementView() {
                       )}
                     </td>
                     <td className="py-3 px-3 font-medium">
-                      <div className="text-foreground font-semibold">{formatCurrency(branch.salesToday)}</div>
+                      <div className="text-foreground font-semibold">{formatCurrency(branch.salesToday, { currency: branch.currency })}</div>
                       <div className="text-micro text-muted-foreground">{branch.salesCountToday} orders</div>
                     </td>
                     <td className="py-3 px-3 font-medium">
-                      <div className="text-foreground font-semibold">{formatCurrency(branch.salesMonth)}</div>
+                      <div className="text-foreground font-semibold">{formatCurrency(branch.salesMonth, { currency: branch.currency })}</div>
                       <div className="text-micro text-muted-foreground">{branch.salesCountMonth} orders</div>
                     </td>
                     <td className="py-3 px-3">
-                      <div className="font-semibold text-foreground">{formatCurrency(branch.inventoryCostValue)}</div>
+                      <div className="font-semibold text-foreground">{formatCurrency(branch.inventoryCostValue, { currency: branch.currency })}</div>
                       <div className="text-micro text-muted-foreground">
                         {branch.totalUnitsInStock} units ({branch.activeBatchesCount} batches)
                       </div>
@@ -685,24 +770,39 @@ export function ChainManagementView() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
                   {data?.stores.map((s) => {
-                    const isChecked = selectedTargetStores.includes(s.id);
+                    const branchCurr = (s.currency || 'PKR').toUpperCase();
+                    const isCurrencyMismatch =
+                      adjustmentType === 'FIXED' && branchCurr !== currency.toUpperCase();
+                    const isChecked = !isCurrencyMismatch && selectedTargetStores.includes(s.id);
                     return (
                       <label
                         key={s.id}
-                        onClick={() => handleToggleStoreSelection(s.id)}
-                        className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-all ${
-                          isChecked
-                            ? 'bg-primary/10 border-primary/40 text-foreground font-semibold'
-                            : 'bg-card border-border/80 text-muted-foreground hover:bg-muted/40'
+                        title={
+                          isCurrencyMismatch
+                            ? `Uses ${branchCurr}; switch to Percentage Adjustment or a ${branchCurr} branch`
+                            : undefined
+                        }
+                        className={`flex items-center gap-2 p-2 rounded-lg border text-xs transition-all ${
+                          isCurrencyMismatch
+                            ? 'bg-muted/30 border-border/50 text-muted-foreground/60 cursor-not-allowed'
+                            : isChecked
+                              ? 'bg-primary/10 border-primary/40 text-foreground font-semibold cursor-pointer'
+                              : 'bg-card border-border/80 text-muted-foreground hover:bg-muted/40 cursor-pointer'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          onChange={() => {}}
+                          disabled={isCurrencyMismatch}
+                          onChange={() => {
+                            if (!isCurrencyMismatch) handleToggleStoreSelection(s.id);
+                          }}
                           className="accent-primary size-3.5"
                         />
-                        <span className="truncate">{s.name}</span>
+                        <span className="truncate flex-1">{s.name}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                          {branchCurr}
+                        </span>
                       </label>
                     );
                   })}

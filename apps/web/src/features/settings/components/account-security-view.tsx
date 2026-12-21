@@ -133,6 +133,7 @@ export function AccountSecurityView() {
                   placeholder="Your full name"
                   minLength={2}
                   maxLength={80}
+                  disabled={updateProfile.isPending}
                   required
                   className="h-9 text-xs"
                 />
@@ -148,6 +149,7 @@ export function AccountSecurityView() {
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="e.g. 03001234567"
                   maxLength={30}
+                  disabled={updateProfile.isPending}
                   className="h-9 text-xs"
                 />
               </div>
@@ -320,7 +322,7 @@ export function AccountSecurityView() {
               type="submit"
               size="sm"
               className="h-9 sm:h-8.5 text-xs gap-1.5 w-full sm:w-auto"
-              disabled={!canSubmitPassword || changePassword.isPending}
+              disabled={!canSubmitPassword || changePassword.isPending || revokeOtherSessions.isPending}
             >
               <ShieldCheck className="size-3.5" />
               {changePassword.isPending ? 'Updating Password...' : 'Update Password'}
@@ -350,7 +352,7 @@ export function AccountSecurityView() {
             size="sm"
             className="h-9 sm:h-8.5 text-xs border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0 w-full sm:w-auto"
             onClick={() => setRevokeConfirmOpen(true)}
-            disabled={revokeOtherSessions.isPending}
+            disabled={revokeOtherSessions.isPending || changePassword.isPending}
           >
             Sign Out All Other Devices
           </Button>
@@ -364,7 +366,7 @@ export function AccountSecurityView() {
         description="Every other browser, phone, or POS counter signed into your account will be logged out immediately. This browser will remain signed in."
         confirmLabel="Sign Out Other Devices"
         variant="destructive"
-        isLoading={revokeOtherSessions.isPending}
+        isLoading={revokeOtherSessions.isPending || changePassword.isPending}
         onConfirm={handleRevokeOthers}
       />
     </div>

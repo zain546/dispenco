@@ -486,6 +486,7 @@ export function ReportsView() {
         ? 'All Pharmacy Branches'
         : activeStore?.name || 'Dispenco Pharmacy',
       storeAddress: isAllStores ? 'Organization-Wide Consolidated Report' : activeStore?.address,
+      currency: activeStore?.currency || currency,
       periodLabel: getPresetLabel(preset),
       startDate: range.startStr,
       endDate: range.endStr,
@@ -1004,10 +1005,10 @@ export function ReportsView() {
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right font-bold text-foreground tabular-nums">
-                              <SensitiveValue>{formatCurrency(s.totalRevenue)}</SensitiveValue>
+                              <SensitiveValue>{formatCurrency(s.totalRevenue, { currency: s.currency })}</SensitiveValue>
                             </td>
                             <td className="px-4 py-3 text-right font-bold text-success tabular-nums">
-                              <SensitiveValue>{formatCurrency(sProfit)}</SensitiveValue>
+                              <SensitiveValue>{formatCurrency(sProfit, { currency: s.currency })}</SensitiveValue>
                             </td>
                             <td className="px-4 py-3 text-right font-semibold text-muted-foreground tabular-nums">
                               <SensitiveValue>{sMargin.toFixed(1)}%</SensitiveValue>

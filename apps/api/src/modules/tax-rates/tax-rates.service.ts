@@ -28,6 +28,7 @@ export class TaxRatesService {
 
     const created = await this.prisma.$transaction(async (tx) => {
       if (dto.isDefault) {
+        await tx.$queryRawUnsafe(`SELECT id FROM "Tenant" WHERE id = $1 FOR UPDATE`, tenantId);
         await tx.taxRate.updateMany({
           where: { tenantId },
           data: { isDefault: false },
@@ -90,34 +91,56 @@ export class TaxRatesService {
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (dto.isDefault) {
+        await tx.$queryRawUnsafe(`SELECT id FROM "Tenant" WHERE id = $1 FOR UPDATE`, tenantId);
         await tx.taxRate.updateMany({
           where: { tenantId, id: { not: id } },
           data: { isDefault: false },
         });
       }
 
-      return tx.taxRate.update({
+      const saved = await tx.taxRate.update({
         where: { id },
         data: {
           ...(normalizedCode ? { code: normalizedCode } : {}),
-          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          ...(dto.name ? { name: dto.name.trim() } : {}),
           ...(dto.ratePercent !== undefined ? { ratePercent: dto.ratePercent } : {}),
           ...(dto.isDefault !== undefined ? { isDefault: dto.isDefault } : {}),
         },
       });
+
+      if (normalizedCode && normalizedCode !== current.code) {
+        await tx.product.updateMany({
+          where: { tenantId, taxCode: current.code },
+          data: { taxCode: normalizedCode },
+        });
+      }
+
+      return saved;
     });
 
     await this.cache.invalidateTenantConfig(tenantId, 'tax-rates');
+    if (normalizedCode && normalizedCode !== current.code) {
+      await this.cache.invalidateStoreInventory(tenantId);
+    }
     return updated;
   }
 
   async remove(tenantId: string, id: string) {
-    await this.findOne(tenantId, id);
-    const deleted = await this.prisma.taxRate.delete({
-      where: { id },
+    const current = await this.findOne(tenantId, id);
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      // Clear product references atomically so products fall back to the store/tenant default rate
+      await tx.product.updateMany({
+        where: { tenantId, taxCode: current.code },
+        data: { taxCode: null },
+      });
+
+      return tx.taxRate.delete({
+        where: { id },
+      });
     });
 
     await this.cache.invalidateTenantConfig(tenantId, 'tax-rates');
+    await this.cache.invalidateStoreInventory(tenantId);
     return deleted;
   }
 

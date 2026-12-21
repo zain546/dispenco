@@ -50,7 +50,7 @@ export function OfflineSyncModal({
   isOnline: externalIsOnline,
 }: OfflineSyncModalProps) {
   const queryClient = useQueryClient();
-  const { activeStoreId, isAllStores, currency } = useStore();
+  const { stores, activeStoreId, isAllStores, currency } = useStore();
   const [records, setRecords] = useState<OfflineSaleRecord[]>([]);
   const [status, setStatus] = useState<LocalSyncStatus | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -351,7 +351,10 @@ export function OfflineSyncModal({
                       >
                         {rec.status === 'pending_sync' ? 'Pending Sync' : rec.status === 'conflict' ? 'Stock Conflict' : 'Synced'}
                       </Badge>
-                      <span className="text-xs font-semibold font-mono tabular-nums text-foreground">{rec.totals.grandTotal.toFixed(2)} {currency}</span>
+                      <span className="text-xs font-semibold font-mono tabular-nums text-foreground">
+                        {rec.totals.grandTotal.toFixed(2)}{' '}
+                        {stores.find((s) => s.id === rec.payload.storeId)?.currency || currency}
+                      </span>
                     </div>
 
                     <p className="text-micro text-muted-foreground">
