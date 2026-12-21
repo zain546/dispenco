@@ -50,21 +50,11 @@ export class TaxRatesService {
   }
 
   async findAll(tenantId: string) {
-    return this.cache.wrap(`cfg:${tenantId}:tax-rates:all`, 900, async () => {
-      const taxRates = await this.prisma.taxRate.findMany({
+    return this.cache.wrap(`cfg:${tenantId}:tax-rates:v2`, 900, async () => {
+      return this.prisma.taxRate.findMany({
         where: { tenantId },
         orderBy: { code: 'asc' },
       });
-
-      if (taxRates.length === 0) {
-        return [
-          { code: 'EXEMPT', name: 'Exempt / Zero Tax (0%)', ratePercent: 0, isDefault: false },
-          { code: 'REDUCED_5', name: 'Reduced Tax (5%)', ratePercent: 5, isDefault: false },
-          { code: 'STANDARD', name: 'Standard GST (18%)', ratePercent: 18, isDefault: true },
-        ];
-      }
-
-      return taxRates;
     });
   }
 

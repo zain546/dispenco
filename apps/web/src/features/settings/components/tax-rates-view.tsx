@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Info, Percent, Plus, Pencil, Sparkles, Star, Trash2 } from 'lucide-react';
+import { Percent, Plus, Pencil, Sparkles, Star, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
+import { useStore } from '@/context/store-context';
 import type { TaxRateData } from '../services/tax-rates-api';
 import {
   useCreateTaxRate,
@@ -36,12 +37,13 @@ import {
   useUpdateTaxRate,
 } from '../hooks/use-settings-queries';
 
-const PAKISTAN_PRESETS: TaxRateData[] = [
-  { code: 'EXEMPT', name: 'Exempt Medicines (DRAP)', ratePercent: 0, isDefault: true },
-  { code: 'GST18', name: 'Standard GST (Cosmetics / OTC)', ratePercent: 18, isDefault: false },
+const STANDARD_PHARMACY_PRESETS: TaxRateData[] = [
+  { code: 'EXEMPT', name: 'Exempt Medicines (0%)', ratePercent: 0, isDefault: true },
+  { code: 'GST18', name: 'Standard GST / VAT (Cosmetics & OTC)', ratePercent: 18, isDefault: false },
 ];
 
 export function TaxRatesView() {
+  const { activeStore } = useStore();
   const { data: taxRates = [], isLoading, isError, refetch, isFetching } = useTaxRates();
   const createMutation = useCreateTaxRate();
   const updateMutation = useUpdateTaxRate();
@@ -58,8 +60,7 @@ export function TaxRatesView() {
   const [isDefault, setIsDefault] = useState(false);
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const hasPersistedRates = taxRates.some((r) => Boolean(r.id));
-  const isShowingBuiltInFallbacks = taxRates.length > 0 && !hasPersistedRates;
+  const branchTaxRate = Number(activeStore?.taxRate ?? 0);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -72,9 +73,9 @@ export function TaxRatesView() {
       setCode('');
       setName('');
       setRatePercent('0');
-      setIsDefault(!hasPersistedRates);
+      setIsDefault(taxRates.length === 0);
     }
-  }, [modalOpen, editing, hasPersistedRates]);
+  }, [modalOpen, editing, taxRates.length]);
 
   const handleOpenCreate = () => {
     setEditing(null);
@@ -115,11 +116,11 @@ export function TaxRatesView() {
   const handleAddPresets = async () => {
     setIsAddingPresets(true);
     try {
-      for (const preset of PAKISTAN_PRESETS) {
-        const alreadyPersisted = taxRates.some(
-          (t) => Boolean(t.id) && t.code.toUpperCase() === preset.code,
+      for (const preset of STANDARD_PHARMACY_PRESETS) {
+        const alreadyExists = taxRates.some(
+          (t) => t.code.toUpperCase() === preset.code,
         );
-        if (!alreadyPersisted) {
+        if (!alreadyExists) {
           await createMutation.mutateAsync(preset);
         }
       }
@@ -131,17 +132,9 @@ export function TaxRatesView() {
   };
 
   const handleSetDefault = async (rate: TaxRateData) => {
+    if (!rate.id) return;
     try {
-      if (rate.id) {
-        await updateMutation.mutateAsync({ id: rate.id, payload: { isDefault: true } });
-      } else {
-        await createMutation.mutateAsync({
-          code: rate.code,
-          name: rate.name,
-          ratePercent: Number(rate.ratePercent ?? 0),
-          isDefault: true,
-        });
-      }
+      await updateMutation.mutateAsync({ id: rate.id, payload: { isDefault: true } });
     } catch {
       /* Error feedback is displayed by mutation onError */
     }
@@ -159,30 +152,6 @@ export function TaxRatesView() {
 
   return (
     <div className="space-y-6">
-      {isShowingBuiltInFallbacks && (
-        <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs">
-            <Info className="size-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <p className="font-semibold text-foreground">Using Built-In Default Tax Profiles</p>
-              <p className="text-muted-foreground mt-0.5">
-                Save standard pharmacy presets (0% Exempt + 18% GST) or add a custom rate to manage your own tax codes.
-              </p>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-9 sm:h-8 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
-            disabled={isAddingPresets}
-            onClick={handleAddPresets}
-          >
-            <Sparkles className="size-3.5 text-primary" />
-            {isAddingPresets ? 'Saving Presets...' : 'Save Standard Presets'}
-          </Button>
-        </div>
-      )}
-
       <Card className="rounded-2xl border-border/80 shadow-xs overflow-hidden">
         <CardHeader className="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -214,8 +183,8 @@ export function TaxRatesView() {
           ) : taxRates.length === 0 ? (
             <EmptyState
               icon={Percent}
-              title="No Tax Rates Configured Yet"
-              description="Add tax profiles for exempt medicines (0%) and taxable OTC/cosmetic products (e.g. 18% GST)."
+              title="No Tax Profiles Added Yet"
+              description={`Your store currently uses the branch's Default Tax Rate (${branchTaxRate}%). Add tax profiles only if you sell mixed-tax items (for example, 0% exempt medicines and 18% GST on cosmetics/OTC).`}
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <Button
@@ -226,11 +195,11 @@ export function TaxRatesView() {
                     onClick={handleAddPresets}
                   >
                     <Sparkles className="size-3.5 text-primary" />
-                    {isAddingPresets ? 'Adding...' : 'Add Pakistan Pharmacy Presets (0% & 18%)'}
+                    {isAddingPresets ? 'Adding Presets...' : 'Quick-Add Pharmacy Presets (0% & 18%)'}
                   </Button>
                   <Button size="sm" className="h-8 text-xs gap-1.5" onClick={handleOpenCreate}>
                     <Plus className="size-3.5" />
-                    Create Custom Rate
+                    Add Tax Rate
                   </Button>
                 </div>
               }
@@ -240,7 +209,6 @@ export function TaxRatesView() {
               {/* Mobile Stacked Tax Cards */}
               <div className="divide-y divide-border/60 sm:hidden">
                 {taxRates.map((rate) => {
-                  const isPersisted = Boolean(rate.id);
                   const rateLabel = `${Number(rate.ratePercent).toFixed(2).replace(/\.00$/, '')}%`;
                   return (
                     <div key={rate.id || rate.code} className="p-4 space-y-2.5">
@@ -250,11 +218,6 @@ export function TaxRatesView() {
                             <span className="font-mono text-xs font-semibold text-foreground">
                               {rate.code}
                             </span>
-                            {!isPersisted && (
-                              <Badge variant="outline" className="text-[10px] font-sans font-normal">
-                                Built-in
-                              </Badge>
-                            )}
                             {rate.isDefault && (
                               <Badge variant="secondary" className="text-[10px] gap-1">
                                 <Star className="size-2.5 fill-current" />
@@ -290,19 +253,17 @@ export function TaxRatesView() {
                             onClick={() => handleOpenEdit(rate)}
                           >
                             <Pencil className="size-3" />
-                            {isPersisted ? 'Edit' : 'Customize'}
+                            Edit
                           </Button>
-                          {isPersisted && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                              aria-label={`Delete ${rate.name}`}
-                              onClick={() => setDeleteTarget(rate)}
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
-                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                            aria-label={`Delete ${rate.name}`}
+                            onClick={() => setDeleteTarget(rate)}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -323,69 +284,57 @@ export function TaxRatesView() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {taxRates.map((rate) => {
-                      const isPersisted = Boolean(rate.id);
-                      return (
-                        <TableRow key={rate.id || rate.code}>
-                          <TableCell className="pl-6 font-mono text-xs font-semibold">
-                            <div className="flex items-center gap-1.5">
-                              <span>{rate.code}</span>
-                              {!isPersisted && (
-                                <Badge variant="outline" className="text-[10px] font-sans font-normal">
-                                  Built-in
-                                </Badge>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-xs font-medium">{rate.name}</TableCell>
-                          <TableCell className="text-xs font-semibold tabular-nums">
-                            {Number(rate.ratePercent).toFixed(2).replace(/\.00$/, '')}%
-                          </TableCell>
-                          <TableCell>
-                            {rate.isDefault ? (
-                              <Badge variant="secondary" className="text-[10px] gap-1">
-                                <Star className="size-2.5 fill-current" />
-                                Default
-                              </Badge>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-                                disabled={isSaving}
-                                onClick={() => void handleSetDefault(rate)}
-                              >
-                                Set Default
-                              </Button>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right pr-6">
-                            <div className="flex items-center justify-end gap-1">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 px-2 text-xs gap-1"
-                                onClick={() => handleOpenEdit(rate)}
-                              >
-                                <Pencil className="size-3" />
-                                {isPersisted ? 'Edit' : 'Customize'}
-                              </Button>
-                              {isPersisted && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                                  aria-label={`Delete ${rate.name}`}
-                                  onClick={() => setDeleteTarget(rate)}
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
+                    {taxRates.map((rate) => (
+                      <TableRow key={rate.id || rate.code}>
+                        <TableCell className="pl-6 font-mono text-xs font-semibold">
+                          {rate.code}
+                        </TableCell>
+                        <TableCell className="text-xs font-medium">{rate.name}</TableCell>
+                        <TableCell className="text-xs font-semibold tabular-nums">
+                          {Number(rate.ratePercent).toFixed(2).replace(/\.00$/, '')}%
+                        </TableCell>
+                        <TableCell>
+                          {rate.isDefault ? (
+                            <Badge variant="secondary" className="text-[10px] gap-1">
+                              <Star className="size-2.5 fill-current" />
+                              Default
+                            </Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                              disabled={isSaving}
+                              onClick={() => void handleSetDefault(rate)}
+                            >
+                              Set Default
+                            </Button>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs gap-1"
+                              onClick={() => handleOpenEdit(rate)}
+                            >
+                              <Pencil className="size-3" />
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                              aria-label={`Delete ${rate.name}`}
+                              onClick={() => setDeleteTarget(rate)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
                   </TableBody>
                 </Table>
               </div>
@@ -404,9 +353,7 @@ export function TaxRatesView() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              {editing?.id ? 'Edit Tax Rate' : editing ? 'Customize Built-In Tax Rate' : 'Add Tax Rate'}
-            </DialogTitle>
+            <DialogTitle>{editing?.id ? 'Edit Tax Rate' : 'Add Tax Rate'}</DialogTitle>
             <DialogDescription>
               Tax codes can be assigned to individual products in Inventory and used automatically during POS billing.
             </DialogDescription>
