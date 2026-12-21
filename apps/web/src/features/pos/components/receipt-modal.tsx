@@ -192,6 +192,42 @@ export function ReceiptModal({
                 {sale.paymentMethod}
               </Badge>
             </div>
+            {(Number(sale.taxAmount ?? 0) > 0 || Number(sale.discountAmount ?? 0) > 0) && (
+              <div className="pt-1.5 border-t border-border/60 space-y-1.5">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Subtotal:</span>
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatCurrency(
+                      Number(
+                        sale.subtotal ??
+                          Math.max(
+                            0,
+                            Number(sale.totalAmount ?? 0) -
+                              Number(sale.taxAmount ?? 0) +
+                              Number(sale.discountAmount ?? 0),
+                          ),
+                      ),
+                    )}
+                  </span>
+                </div>
+                {Number(sale.discountAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Discount:</span>
+                    <span className="font-medium text-success tabular-nums">
+                      -{formatCurrency(Number(sale.discountAmount))}
+                    </span>
+                  </div>
+                )}
+                {Number(sale.taxAmount ?? 0) > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Tax:</span>
+                    <span className="font-medium text-foreground tabular-nums">
+                      +{formatCurrency(Number(sale.taxAmount))}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="flex justify-between text-muted-foreground pt-1.5 border-t border-border/60">
               <span className="font-medium">Total Amount Paid:</span>
               <span className="font-extrabold text-sm text-primary tabular-nums">
@@ -211,7 +247,11 @@ export function ReceiptModal({
                   <div className="min-w-0 pr-2">
                     <p className="font-semibold text-foreground leading-tight truncate">{item.productName}</p>
                     <p className="text-micro text-muted-foreground">
-                      {item.quantity} {item.unit} x {formatCurrency(item.unitPrice)} {item.batchNumber ? `(Batch ${item.batchNumber})` : ''}
+                      {item.quantity} {item.unit} x {formatCurrency(item.unitPrice)}
+                      {item.batchNumber ? ` (Batch ${item.batchNumber})` : ''}
+                      {Number(item.taxApplied ?? 0) > 0
+                        ? ` • Tax ${formatCurrency(Number(item.taxApplied))}`
+                        : ''}
                     </p>
                   </div>
                   <span className="font-bold tabular-nums text-foreground shrink-0">{formatCurrency(item.lineTotal)}</span>
