@@ -437,7 +437,7 @@ export function BillingView() {
                   'AI Automated Invoice & Slip Extraction',
                   'WhatsApp & Thermal Receipt Printing',
                   'Multi-Store & Role-Based Permissions',
-                  'Secure Developer API & Webhooks',
+                  'Secure Developer REST API',
                   'Automated Daily Business Backups',
                   'Real-time Low Stock & Expiry Alerts',
                 ].map((feat, idx) => (

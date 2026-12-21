@@ -28,7 +28,7 @@ interface SettingsNavItem {
   shortLabel: string;
   description: string;
   icon: React.ElementType;
-  group: 'Pharmacy' | 'Organization' | 'Personal';
+  group: 'Pharmacy' | 'Organization' | 'Personal' | 'Advanced';
   visible: boolean;
 }
 
@@ -87,7 +87,7 @@ export function SettingsHub() {
           shortLabel: 'API',
           description: 'API keys and REST documentation',
           icon: Key,
-          group: 'Organization' as const,
+          group: 'Advanced' as const,
           visible: canManageSettings,
         },
         {
@@ -126,10 +126,11 @@ export function SettingsHub() {
     router.replace(`/settings?${params.toString()}`);
   };
 
-  const groups: Array<'Pharmacy' | 'Organization' | 'Personal'> = [
+  const groups: Array<'Pharmacy' | 'Organization' | 'Personal' | 'Advanced'> = [
     'Pharmacy',
     'Organization',
     'Personal',
+    'Advanced',
   ];
 
   return (

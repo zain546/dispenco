@@ -62,10 +62,10 @@ export function IntegrationsHub() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-foreground">
-            API Credentials &amp; Endpoints
+            Developer API &amp; Credentials
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Connect third-party accounting (QuickBooks, Xero), distributor ERPs, and external scripts.
+            Connect your pharmacy data to accounting tools, BI dashboards, or an online store — intended for developers and IT teams.
           </p>
         </div>
 
