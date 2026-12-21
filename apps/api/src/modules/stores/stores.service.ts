@@ -28,7 +28,7 @@ export class StoresService {
         currency: dto.currency || 'PKR',
         taxRate: dto.taxRate ?? 0,
         receiptFooter: dto.receiptFooter,
-        expiryAlertDays: dto.expiryAlertDays,
+        expiryAlertDays: dto.expiryAlertDays ?? 180,
       },
     });
 
@@ -425,7 +425,7 @@ export class StoresService {
           currency: store.currency,
           taxRate: Number(store.taxRate),
           receiptFooter: store.receiptFooter,
-          expiryAlertDays: store.expiryAlertDays || 60,
+          expiryAlertDays: store.expiryAlertDays || 180,
           salesToday: todaySales.total,
           salesCountToday: todaySales.count,
           salesMonth: monthSales.total,

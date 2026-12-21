@@ -138,7 +138,7 @@ export function InventoryDashboard() {
   } = useInventoryAggregation(
     {
       storeId: (!isAllStores && activeStoreId) ? activeStoreId : undefined,
-      expiryAlertDays: activeStore?.expiryAlertDays ?? 90,
+      expiryAlertDays: activeStore?.expiryAlertDays ?? 180,
       inStockOnly: activeTab === 'in-stock' ? true : undefined,
       lowStockOnly: activeTab === 'low-stock' ? true : undefined,
       expiringSoonOnly: activeTab === 'expiring-soon' ? true : undefined,
@@ -163,7 +163,7 @@ export function InventoryDashboard() {
       let exportProducts = data.products;
       let exportSummary = data.summary;
 
-      const exportExpiryAlertDays = activeStore?.expiryAlertDays ?? 90;
+      const exportExpiryAlertDays = activeStore?.expiryAlertDays ?? 180;
       // When downloading 'all', fetch complete store catalog regardless of UI tab/search
       if (scope === 'all') {
         const fullRes = await productsApi.getInventoryAggregation({

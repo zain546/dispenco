@@ -20,7 +20,7 @@ import { formatCurrency, formatNumber } from '@/lib/format';
 export function DashboardMetrics() {
   const { activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
   const storeIdParam = !isAllStores && activeStoreId ? activeStoreId : undefined;
-  const expiryAlertDays = activeStore?.expiryAlertDays ?? 90;
+  const expiryAlertDays = activeStore?.expiryAlertDays ?? 180;
 
   const todayStr = useMemo(() => {
     const now = new Date();

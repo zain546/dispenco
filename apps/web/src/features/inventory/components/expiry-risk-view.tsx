@@ -57,8 +57,8 @@ interface ExpiryRiskViewProps {
 export function ExpiryRiskView({ onNavigateToCatalog }: ExpiryRiskViewProps) {
   const { activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
 
-  // Default to the store's configured FEFO expiry alert window (30/60/90d)
-  const storeDefaultWindow = activeStore?.expiryAlertDays ?? 90;
+  // Default to the store's configured FEFO expiry alert window (30/60/90/180d)
+  const storeDefaultWindow = activeStore?.expiryAlertDays ?? 180;
   const [timeframeOverride, setTimeframeOverride] = useState<number | null>(null);
   const timeframeDays = timeframeOverride ?? storeDefaultWindow;
   const setTimeframeDays = (days: number) => setTimeframeOverride(days);
@@ -114,7 +114,7 @@ export function ExpiryRiskView({ onNavigateToCatalog }: ExpiryRiskViewProps) {
       quantityRemaining: item.quantityRemaining,
       daysUntilExpiry: item.daysUntilExpiry,
       isExpired: item.isExpired,
-      isNearExpiry: item.daysUntilExpiry <= 180,
+      isNearExpiry: item.daysUntilExpiry <= storeDefaultWindow,
       createdAt: new Date().toISOString(),
     };
     setSelectedBatchForEdit(batchData);
@@ -238,7 +238,7 @@ export function ExpiryRiskView({ onNavigateToCatalog }: ExpiryRiskViewProps) {
             {/* Timeframe selector */}
             <div className="flex items-center bg-secondary/50 p-1 rounded-lg border border-border/60">
               <span className="text-micro font-medium text-muted-foreground px-2">Velocity:</span>
-              {[14, 30, 60, 90].map((days) => (
+              {[14, 30, 60, 90, 180].map((days) => (
                 <button
                   key={days}
                   onClick={() => setTimeframeDays(days)}

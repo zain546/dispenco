@@ -31,7 +31,7 @@ const createStoreSchema = z.object({
   expiryAlertDays: z
     .string()
     .optional()
-    .transform((val) => (val ? Number(val) : 90)),
+    .transform((val) => (val ? Number(val) : 180)),
   receiptFooter: z.string().optional(),
 });
 
@@ -61,7 +61,7 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
       address: '',
       currency: activeCurrency || DEFAULT_STORE_CURRENCY,
       taxRate: '0' as any,
-      expiryAlertDays: '90' as any,
+      expiryAlertDays: '180' as any,
       receiptFooter: 'Thank you for choosing our pharmacy!',
     },
   });
@@ -76,7 +76,7 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
         address: data.address?.trim() || undefined,
         currency: data.currency || DEFAULT_STORE_CURRENCY,
         taxRate: Number(data.taxRate) || 0,
-        expiryAlertDays: Number(data.expiryAlertDays) || 90,
+        expiryAlertDays: Number(data.expiryAlertDays) || 180,
         receiptFooter: data.receiptFooter?.trim() || undefined,
       });
       reset();
@@ -179,7 +179,7 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
                 type="number"
                 min="7"
                 max="365"
-                placeholder="90"
+                placeholder="180"
                 {...register('expiryAlertDays')}
               />
             </div>

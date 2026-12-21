@@ -37,7 +37,7 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
   const [address, setAddress] = useState('');
   const [currency, setCurrency] = useState<string>(DEFAULT_STORE_CURRENCY);
   const [taxRate, setTaxRate] = useState('0');
-  const [expiryAlertDays, setExpiryAlertDays] = useState('90');
+  const [expiryAlertDays, setExpiryAlertDays] = useState('180');
   const [receiptFooter, setReceiptFooter] = useState('');
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
     setAddress(store.address ?? '');
     setCurrency(normalizeCurrencyCode(store.currency));
     setTaxRate(String(Number(store.taxRate ?? 0)));
-    setExpiryAlertDays(String(store.expiryAlertDays ?? 90));
+    setExpiryAlertDays(String(store.expiryAlertDays ?? 180));
     setReceiptFooter(store.receiptFooter ?? '');
   }, [open, store]);
 
@@ -59,7 +59,7 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
       taxRate.trim() === '' ||
       Number(taxRate) !== Number(store.taxRate ?? 0) ||
       expiryAlertDays.trim() === '' ||
-      Number(expiryAlertDays) !== Number(store.expiryAlertDays ?? 90) ||
+      Number(expiryAlertDays) !== Number(store.expiryAlertDays ?? 180) ||
       receiptFooter.trim() !== (store.receiptFooter ?? '').trim()
     );
   }, [store, name, address, currency, taxRate, expiryAlertDays, receiptFooter]);
@@ -182,7 +182,7 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
             </Label>
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/35 p-0.5">
-                {[30, 60, 90].map((preset) => {
+                {[30, 60, 90, 180].map((preset) => {
                   const isSelected = expiryAlertDays === String(preset);
                   return (
                     <button

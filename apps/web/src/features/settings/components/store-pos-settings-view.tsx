@@ -89,7 +89,7 @@ export function StorePosSettingsView() {
   );
   const [taxRate, setTaxRate] = useState(() => String(Number(selectedStore?.taxRate ?? 0)));
   const [expiryAlertDays, setExpiryAlertDays] = useState(() =>
-    String(selectedStore?.expiryAlertDays ?? 90),
+    String(selectedStore?.expiryAlertDays ?? 180),
   );
   const [receiptFooter, setReceiptFooter] = useState(() => selectedStore?.receiptFooter ?? '');
 
@@ -116,7 +116,7 @@ export function StorePosSettingsView() {
     setAddress(store.address ?? '');
     setCurrency(normalizeCurrencyCode(store.currency));
     setTaxRate(String(Number(store.taxRate ?? 0)));
-    setExpiryAlertDays(String(store.expiryAlertDays ?? 90));
+    setExpiryAlertDays(String(store.expiryAlertDays ?? 180));
     setReceiptFooter(store.receiptFooter ?? '');
   }, []);
 
@@ -134,7 +134,7 @@ export function StorePosSettingsView() {
       taxRate.trim() === '' ||
       Number(taxRate) !== Number(selectedStore.taxRate ?? 0) ||
       expiryAlertDays.trim() === '' ||
-      Number(expiryAlertDays) !== Number(selectedStore.expiryAlertDays ?? 90) ||
+      Number(expiryAlertDays) !== Number(selectedStore.expiryAlertDays ?? 180) ||
       receiptFooter.trim() !== (selectedStore.receiptFooter ?? '').trim()
     );
   }, [selectedStore, name, address, currency, taxRate, expiryAlertDays, receiptFooter]);
@@ -344,7 +344,7 @@ export function StorePosSettingsView() {
               </Label>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/35 p-0.5">
-                  {[30, 60, 90].map((preset) => {
+                  {[30, 60, 90, 180].map((preset) => {
                     const isSelected = expiryAlertDays === String(preset);
                     return (
                       <button
@@ -633,7 +633,7 @@ export function StorePosSettingsView() {
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <span className="text-[11px] text-muted-foreground tabular-nums">
                       {normalizeCurrencyCode(s.currency)} • {Number(s.taxRate ?? 0)}% tax •{' '}
-                      {s.expiryAlertDays ?? 90}d alert
+                      {s.expiryAlertDays ?? 180}d alert
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {s.isActive ? (
@@ -762,7 +762,7 @@ export function StorePosSettingsView() {
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
                         {normalizeCurrencyCode(s.currency)} • {Number(s.taxRate ?? 0)}% tax •{' '}
-                        {s.expiryAlertDays ?? 90}d expiry alert
+                        {s.expiryAlertDays ?? 180}d expiry alert
                       </TableCell>
                       <TableCell>
                         <StatusBadge

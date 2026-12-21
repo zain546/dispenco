@@ -804,7 +804,7 @@ export class InventoryService {
     const effectiveStoreId = query.storeId && query.storeId !== 'all' ? query.storeId : undefined;
     const rawExpiryInput: unknown = query.expiryAlertDays;
     const hasExplicitExpiryDays = rawExpiryInput !== undefined && rawExpiryInput !== '';
-    let expiryWindowDays = 90;
+    let expiryWindowDays = 180;
 
     if (hasExplicitExpiryDays) {
       const rawExpiryDays = Number(rawExpiryInput);
