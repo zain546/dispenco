@@ -59,36 +59,35 @@ export function IntegrationsHub() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Top Action Header */}
-      <div className="flex items-center justify-between gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-foreground">
             API Credentials &amp; Endpoints
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5 hidden sm:block">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Connect third-party accounting (QuickBooks, Xero), distributor ERPs, and external scripts.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             variant="outline"
             size="sm"
             onClick={fetchKeys}
             disabled={isFetching}
-            className="h-8.5 px-2.5 sm:px-3 gap-1.5 text-xs font-semibold cursor-pointer shadow-2xs"
+            className="h-9 sm:h-8.5 px-3 gap-1.5 text-xs font-semibold cursor-pointer shadow-2xs"
             title="Refresh integration keys"
           >
             <RefreshCw className={`size-3 text-primary shrink-0 ${isFetching ? 'animate-spin' : ''}`} />
-            <span className="hidden xs:inline">Refresh</span>
+            <span>Refresh</span>
           </Button>
           <Button
             size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="h-8.5 px-2.5 sm:px-3 gap-1.5 font-bold text-xs bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer shrink-0"
+            className="h-9 sm:h-8.5 px-3 gap-1.5 font-semibold text-xs bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer shrink-0 flex-1 sm:flex-none"
           >
             <Plus className="size-3.5" />
-            <span className="hidden xs:inline">Generate Key</span>
-            <span className="xs:hidden">New Key</span>
+            <span>Generate Key</span>
           </Button>
         </div>
       </div>
@@ -131,24 +130,22 @@ export function IntegrationsHub() {
         onValueChange={(val: any) => setActiveTab(val)}
         className="space-y-4"
       >
-        <div className="border-b border-border/80 pb-2">
-          <TabsList className="grid w-full sm:max-w-sm grid-cols-2 h-9 p-1 bg-muted/60 rounded-xl border border-border/60">
-            <TabsTrigger
-              value="keys"
-              className="gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer"
-            >
-              <Key className="size-3.5" />
-              API Keys ({keys.length})
-            </TabsTrigger>
-            <TabsTrigger
-              value="docs"
-              className="gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer"
-            >
-              <Code2 className="size-3.5" />
-              Docs &amp; Sandbox
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList className="grid w-full sm:max-w-sm grid-cols-2 h-9 p-1 bg-muted/60 rounded-xl border border-border/60">
+          <TabsTrigger
+            value="keys"
+            className="gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <Key className="size-3.5" />
+            API Keys ({keys.length})
+          </TabsTrigger>
+          <TabsTrigger
+            value="docs"
+            className="gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer"
+          >
+            <Code2 className="size-3.5" />
+            Docs &amp; Sandbox
+          </TabsTrigger>
+        </TabsList>
 
         {/* Tab Content: Keys */}
         <TabsContent value="keys" className="space-y-4">

@@ -162,23 +162,23 @@ export function TaxRatesView() {
       {isShowingBuiltInFallbacks && (
         <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 text-xs">
-            <Info className="size-4 text-primary shrink-0 mt-0.5" />
+            <Info className="size-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold text-foreground">Using Built-In Default Tax Profiles</p>
               <p className="text-muted-foreground mt-0.5">
-                Save Pakistan pharmacy presets (0% Exempt + 18% GST) or add a custom rate to manage your own persisted tax codes.
+                Save standard pharmacy presets (0% Exempt + 18% GST) or add a custom rate to manage your own tax codes.
               </p>
             </div>
           </div>
           <Button
             size="sm"
             variant="outline"
-            className="h-8 text-xs gap-1.5 shrink-0"
+            className="h-9 sm:h-8 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
             disabled={isAddingPresets}
             onClick={handleAddPresets}
           >
             <Sparkles className="size-3.5 text-primary" />
-            {isAddingPresets ? 'Saving Presets...' : 'Save Pakistan Presets'}
+            {isAddingPresets ? 'Saving Presets...' : 'Save Standard Presets'}
           </Button>
         </div>
       )}
@@ -191,10 +191,14 @@ export function TaxRatesView() {
               Tax Rates &amp; GST Profiles
             </CardTitle>
             <CardDescription className="text-xs mt-0.5">
-              Define reusable tax codes (e.g. 0% Exempt Prescription Medicines and 18% GST for Cosmetics/OTC) applied across products and POS checkout.
+              Define reusable tax codes (e.g. 0% Exempt Medicines and Standard GST/VAT for OTC items) applied across products and POS checkout.
             </CardDescription>
           </div>
-          <Button size="sm" className="h-8.5 text-xs gap-1.5 shrink-0" onClick={handleOpenCreate}>
+          <Button
+            size="sm"
+            className="h-9 sm:h-8.5 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
+            onClick={handleOpenCreate}
+          >
             <Plus className="size-3.5" />
             Add Tax Rate
           </Button>
@@ -232,84 +236,160 @@ export function TaxRatesView() {
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tax Code</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Rate</TableHead>
-                    <TableHead>Default</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {taxRates.map((rate) => {
-                    const isPersisted = Boolean(rate.id);
-                    return (
-                      <TableRow key={rate.id || rate.code}>
-                        <TableCell className="font-mono text-xs font-semibold">
-                          <div className="flex items-center gap-1.5">
-                            <span>{rate.code}</span>
+            <>
+              {/* Mobile Stacked Tax Cards */}
+              <div className="divide-y divide-border/60 sm:hidden">
+                {taxRates.map((rate) => {
+                  const isPersisted = Boolean(rate.id);
+                  const rateLabel = `${Number(rate.ratePercent).toFixed(2).replace(/\.00$/, '')}%`;
+                  return (
+                    <div key={rate.id || rate.code} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-xs font-semibold text-foreground">
+                              {rate.code}
+                            </span>
                             {!isPersisted && (
                               <Badge variant="outline" className="text-[10px] font-sans font-normal">
                                 Built-in
                               </Badge>
                             )}
+                            {rate.isDefault && (
+                              <Badge variant="secondary" className="text-[10px] gap-1">
+                                <Star className="size-2.5 fill-current" />
+                                Default
+                              </Badge>
+                            )}
                           </div>
-                        </TableCell>
-                        <TableCell className="text-xs font-medium">{rate.name}</TableCell>
-                        <TableCell className="text-xs font-semibold tabular-nums">
-                          {Number(rate.ratePercent).toFixed(2).replace(/\.00$/, '')}%
-                        </TableCell>
-                        <TableCell>
-                          {rate.isDefault ? (
-                            <Badge variant="secondary" className="text-[10px] gap-1">
-                              <Star className="size-2.5 fill-current" />
-                              Default
-                            </Badge>
-                          ) : (
+                          <p className="text-xs text-muted-foreground mt-0.5">{rate.name}</p>
+                        </div>
+                        <span className="text-sm font-bold tabular-nums text-foreground shrink-0">
+                          {rateLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <div>
+                          {!rate.isDefault && (
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                               disabled={isSaving}
                               onClick={() => void handleSetDefault(rate)}
                             >
                               Set Default
                             </Button>
                           )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs gap-1"
+                            onClick={() => handleOpenEdit(rate)}
+                          >
+                            <Pencil className="size-3" />
+                            {isPersisted ? 'Edit' : 'Customize'}
+                          </Button>
+                          {isPersisted && (
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-7 px-2 text-xs gap-1"
-                              onClick={() => handleOpenEdit(rate)}
+                              className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                              aria-label={`Delete ${rate.name}`}
+                              onClick={() => setDeleteTarget(rate)}
                             >
-                              <Pencil className="size-3" />
-                              {isPersisted ? 'Edit' : 'Customize'}
+                              <Trash2 className="size-3.5" />
                             </Button>
-                            {isPersisted && (
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden sm:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pl-6">Tax Code</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Rate</TableHead>
+                      <TableHead>Default</TableHead>
+                      <TableHead className="text-right pr-6">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {taxRates.map((rate) => {
+                      const isPersisted = Boolean(rate.id);
+                      return (
+                        <TableRow key={rate.id || rate.code}>
+                          <TableCell className="pl-6 font-mono text-xs font-semibold">
+                            <div className="flex items-center gap-1.5">
+                              <span>{rate.code}</span>
+                              {!isPersisted && (
+                                <Badge variant="outline" className="text-[10px] font-sans font-normal">
+                                  Built-in
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-medium">{rate.name}</TableCell>
+                          <TableCell className="text-xs font-semibold tabular-nums">
+                            {Number(rate.ratePercent).toFixed(2).replace(/\.00$/, '')}%
+                          </TableCell>
+                          <TableCell>
+                            {rate.isDefault ? (
+                              <Badge variant="secondary" className="text-[10px] gap-1">
+                                <Star className="size-2.5 fill-current" />
+                                Default
+                              </Badge>
+                            ) : (
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                                aria-label={`Delete ${rate.name}`}
-                                onClick={() => setDeleteTarget(rate)}
+                                className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                                disabled={isSaving}
+                                onClick={() => void handleSetDefault(rate)}
                               >
-                                <Trash2 className="size-3.5" />
+                                Set Default
                               </Button>
                             )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                          </TableCell>
+                          <TableCell className="text-right pr-6">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs gap-1"
+                                onClick={() => handleOpenEdit(rate)}
+                              >
+                                <Pencil className="size-3" />
+                                {isPersisted ? 'Edit' : 'Customize'}
+                              </Button>
+                              {isPersisted && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  aria-label={`Delete ${rate.name}`}
+                                  onClick={() => setDeleteTarget(rate)}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

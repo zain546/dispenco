@@ -117,7 +117,7 @@ export function ApiKeysTable({
 
   if (!isLoading && keys.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-8 bg-card">
+      <div className="rounded-2xl border border-dashed border-border/80 px-6 py-4 bg-card/60">
         <EmptyState
           icon={Key}
           title="No Integration API Keys"

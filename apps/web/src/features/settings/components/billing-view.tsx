@@ -35,7 +35,7 @@ import { marketingConfig } from '@/components/marketing/config';
 // --- Skeleton Loading State ---
 function BillingSkeleton() {
   return (
-    <div className="space-y-6 pb-28 sm:pb-12">
+    <div className="space-y-6 pb-8">
       {/* Top Banner Skeleton */}
       <div className="rounded-2xl bg-card border border-border/80 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -229,7 +229,7 @@ export function BillingView() {
   };
 
   return (
-    <div className="space-y-6 pb-28 sm:pb-12">
+    <div className="space-y-6 pb-8">
       {/* Status Alert Banner */}
       {isExpired ? (
         <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 sm:p-5 shadow-xs">
@@ -364,39 +364,19 @@ export function BillingView() {
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {/* Cycle Details - clean responsive metadata box */}
-            <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/60 divide-y sm:divide-y-0 sm:grid sm:grid-cols-3 gap-3 divide-border/40 text-xs">
+            {/* Cycle Details - clean responsive 2-column metadata box */}
+            <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/60 divide-y sm:divide-y-0 sm:grid sm:grid-cols-2 gap-4 divide-border/40 text-xs">
               <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start pb-2.5 sm:pb-0">
                 <span className="text-muted-foreground text-[11px]">Billing Cycle</span>
                 <span className="font-semibold text-foreground sm:mt-0.5">Monthly (30 Days)</span>
               </div>
-              <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start py-2.5 sm:py-0">
+              <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start pt-2.5 sm:pt-0">
                 <span className="text-muted-foreground text-[11px]">
                   {isTrial ? 'Trial Concludes' : 'Next Renewal'}
                 </span>
                 <span className="font-semibold text-foreground sm:mt-0.5">
                   {formatDate(effectiveDate)}
                 </span>
-              </div>
-              <div className="flex flex-col justify-start items-start pt-2.5 sm:pt-0">
-                <span className="text-muted-foreground text-[11px] mb-1.5">Supported Channels</span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span title="Easypaisa Mobile Wallet" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/easypaisa.png" alt="Easypaisa" className="h-3.5 w-auto object-contain" />
-                  </span>
-                  <span title="JazzCash Mobile Wallet" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/jazzcash.png" alt="JazzCash" className="h-4.5 w-auto object-contain" />
-                  </span>
-                  <span title="Visa Debit & Credit" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/visa.svg" alt="Visa" className="h-2.5 w-auto object-contain" />
-                  </span>
-                  <span title="Mastercard Debit & Credit" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/mastercard.svg" alt="Mastercard" className="h-3.5 w-auto object-contain" />
-                  </span>
-                  <span title="PayPak 1Link Domestic Cards" className="h-6 w-9 rounded-md bg-white p-0.5 flex items-center justify-center shadow-xs border border-white/20 transition-transform hover:scale-105 cursor-pointer">
-                    <img src="/images/payments/paypak.svg" alt="PayPak" className="h-3 w-auto object-contain" />
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -425,33 +405,47 @@ export function BillingView() {
             </div>
           </CardContent>
 
-          <CardFooter className="pt-3 border-t border-border/60 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5">
-            <div className="text-[11px] text-muted-foreground text-center xl:text-left">
-              Need custom multi-branch enterprise terms? <a href="mailto:support@dispenco.com" className="text-primary hover:underline font-medium">Contact Dispenco Sales</a>
-            </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 w-full xl:w-auto shrink-0">
-              {process.env.NODE_ENV !== 'production' && (<Button
-                variant="outline"
-                size="sm"
-                onClick={handleRenew}
-                disabled={isRenewing || isCheckingOut || !canManageBilling}
-                className="w-full sm:w-auto text-xs h-9 px-3 gap-1.5 text-muted-foreground hover:text-foreground border-border/80 rounded-xl whitespace-nowrap"
-                title="Simulate renewal instantly for testing without leaving page"
+          <CardFooter className="pt-4 border-t border-border/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <p className="text-[11px] text-muted-foreground text-center sm:text-left">
+              Need multi-branch enterprise terms?{' '}
+              <a
+                href={`mailto:${marketingConfig.email}`}
+                className="text-primary hover:underline font-medium whitespace-nowrap"
               >
-                {isRenewing ? <RefreshCw className="size-3.5 animate-spin" /> : <Zap className="size-3.5 text-amber-500" />}
-                <span>Simulate Renewal (Dev)</span>
-              </Button>)}
+                Contact Dispenco Sales
+              </a>
+            </p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+              {process.env.NODE_ENV !== 'production' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRenew}
+                  disabled={isRenewing || isCheckingOut || !canManageBilling}
+                  className="w-full sm:w-auto text-xs h-9 px-3 gap-1.5 text-muted-foreground hover:text-foreground border-border/80 rounded-xl whitespace-nowrap"
+                  title="Simulate renewal instantly for testing without leaving page"
+                >
+                  {isRenewing ? (
+                    <RefreshCw className="size-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="size-3.5 text-amber-500" />
+                  )}
+                  <span>Simulate (Dev)</span>
+                </Button>
+              )}
               <Button
                 onClick={handleCheckout}
                 disabled={isCheckingOut || isRenewing || !canManageBilling}
-                className="w-full sm:w-auto font-semibold text-xs sm:text-sm h-11 sm:h-9 px-4 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs rounded-xl whitespace-nowrap"
+                className="w-full sm:w-auto font-semibold text-xs h-10 sm:h-9 px-4 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs rounded-xl whitespace-nowrap"
               >
                 {isCheckingOut ? (
-                  <RefreshCw className="size-4 animate-spin" />
+                  <RefreshCw className="size-3.5 animate-spin" />
                 ) : (
-                  <CreditCard className="size-4" />
+                  <CreditCard className="size-3.5" />
                 )}
-                {isTrial ? `Subscribe via Safepay (PKR ${pricePkr})` : `Renew via Safepay (PKR ${pricePkr})`}
+                {isTrial
+                  ? `Subscribe via Safepay (PKR ${pricePkr})`
+                  : `Renew via Safepay (PKR ${pricePkr})`}
               </Button>
             </div>
           </CardFooter>

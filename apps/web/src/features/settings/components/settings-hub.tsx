@@ -133,22 +133,22 @@ export function SettingsHub() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-6xl mx-auto space-y-6 pb-8">
       {/* Header */}
-      <div className="border-b border-border/80 pb-4">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-          <Settings className="size-5 sm:size-6 text-primary" />
-          Settings &amp; Organization
+      <div className="border-b border-border/70 pb-4">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+          <Settings className="size-5 sm:size-6 text-primary shrink-0" aria-hidden="true" />
+          <span>Settings &amp; Organization</span>
         </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-          Configure pharmacy branches, thermal receipts, tax rates, team permissions, billing, and your account security.
+        <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-2xl">
+          Manage branches, receipts, tax profiles, team access, billing, and account security.
         </p>
       </div>
 
-      {/* Mobile / Tablet Horizontal Scrollable Tabs */}
+      {/* Mobile / Tablet Horizontal Scrollable Section Pills */}
       <nav
         aria-label="Settings sections"
-        className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+        className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -157,31 +157,35 @@ export function SettingsHub() {
             <button
               key={item.id}
               type="button"
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => handleTabChange(item.id)}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 border transition-colors cursor-pointer',
+                'inline-flex items-center gap-1.5 min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium shrink-0 border transition-colors cursor-pointer',
                 isActive
-                  ? 'bg-primary/15 text-primary border-primary/25 shadow-2xs dark:bg-white/[0.08] dark:text-white dark:border-white/10'
-                  : 'bg-card text-muted-foreground border-border/70 hover:text-foreground hover:bg-muted/40',
+                  ? 'bg-primary/12 text-primary border-primary/25 font-semibold dark:bg-white/[0.08] dark:text-white dark:border-white/15'
+                  : 'bg-card/60 text-muted-foreground border-border/70 hover:text-foreground hover:bg-muted/40',
               )}
             >
-              <Icon className="size-3.5 shrink-0" />
+              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{item.shortLabel}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* Desktop 2-Column Vertical Navigation + Content */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <aside className="hidden lg:block w-60 shrink-0 sticky top-4 space-y-5">
+      {/* Desktop 2-Column Minimalist Navigation + Content */}
+      <div className="flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
+        <aside
+          aria-label="Settings sections"
+          className="hidden lg:block w-56 shrink-0 sticky top-4 space-y-5"
+        >
           {groups.map((groupName) => {
             const groupItems = navItems.filter((item) => item.group === groupName);
             if (groupItems.length === 0) return null;
 
             return (
-              <div key={groupName} className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 px-3 select-none">
+              <div key={groupName} className="space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/65 px-3 pb-1 select-none">
                   {groupName}
                 </div>
                 <div className="flex flex-col gap-0.5">
@@ -192,23 +196,23 @@ export function SettingsHub() {
                       <button
                         key={item.id}
                         type="button"
+                        aria-current={isActive ? 'page' : undefined}
                         onClick={() => handleTabChange(item.id)}
                         className={cn(
-                          'w-full text-left flex items-start gap-2.5 px-3 py-2 rounded-xl transition-all cursor-pointer border',
+                          'w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl transition-colors cursor-pointer border text-xs',
                           isActive
-                            ? 'bg-primary/12 text-primary border-primary/25 shadow-2xs dark:bg-white/[0.07] dark:text-white dark:border-white/10'
-                            : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 border-transparent',
+                            ? 'bg-primary/10 text-primary font-semibold border-primary/20 dark:bg-white/[0.07] dark:text-white dark:border-white/12'
+                            : 'text-muted-foreground font-medium hover:text-foreground hover:bg-muted/50 border-transparent',
                         )}
                       >
-                        <Icon className="size-4 shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold leading-tight truncate">
-                            {item.label}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground/80 leading-snug truncate mt-0.5">
-                            {item.description}
-                          </div>
-                        </div>
+                        <Icon
+                          className={cn(
+                            'size-4 shrink-0',
+                            isActive ? 'text-primary dark:text-white' : 'text-muted-foreground/80',
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{item.label}</span>
                       </button>
                     );
                   })}

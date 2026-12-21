@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, KeyRound, Laptop, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { Check, Eye, EyeOff, KeyRound, Laptop, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,6 +23,9 @@ export function AccountSecurityView() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
 
   const updateProfile = useUpdateProfile();
@@ -44,6 +47,11 @@ export function AccountSecurityView() {
     newPassword.length >= 8 &&
     newPassword === confirmPassword &&
     newPassword !== currentPassword;
+
+  const handleResetProfile = () => {
+    setName(user?.name ?? '');
+    setPhone(user?.phone ?? '');
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,16 +169,33 @@ export function AccountSecurityView() {
             </div>
           </CardContent>
 
-          <CardFooter className="border-t border-border/60 pt-4 flex justify-end">
-            <Button
-              type="submit"
-              size="sm"
-              className="h-8.5 text-xs gap-1.5"
-              disabled={!isProfileDirty || name.trim().length < 2 || updateProfile.isPending}
-            >
-              <Check className="size-3.5" />
-              {updateProfile.isPending ? 'Saving...' : 'Save Profile'}
-            </Button>
+          <CardFooter className="border-t border-border/60 pt-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+            <span className="text-xs text-muted-foreground text-center sm:text-left">
+              {isProfileDirty ? 'You have unsaved profile changes.' : 'All changes saved.'}
+            </span>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              {isProfileDirty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 sm:h-8.5 text-xs flex-1 sm:flex-none"
+                  disabled={updateProfile.isPending}
+                  onClick={handleResetProfile}
+                >
+                  Discard
+                </Button>
+              )}
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 sm:h-8.5 text-xs gap-1.5 flex-1 sm:flex-none"
+                disabled={!isProfileDirty || name.trim().length < 2 || updateProfile.isPending}
+              >
+                <Check className="size-3.5" />
+                {updateProfile.isPending ? 'Saving...' : 'Save Profile'}
+              </Button>
+            </div>
           </CardFooter>
         </form>
       </Card>
@@ -187,68 +212,106 @@ export function AccountSecurityView() {
           </CardDescription>
         </CardHeader>
 
-        <form onSubmit={handleChangePassword}>
+        <form onSubmit={handleChangePassword} noValidate>
           <CardContent className="space-y-4">
-            <div className="space-y-1.5 max-w-md">
-              <Label htmlFor="current-password" className="text-xs">
-                Current Password
-              </Label>
-              <Input
-                id="current-password"
-                type="password"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                className="h-9 text-xs"
-              />
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="current-password" className="text-xs">
+                  Current Password
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="current-password"
+                    type={showCurrentPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="Enter current password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                    className="h-9 text-xs pr-9"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword((v) => !v)}
+                    aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    {showCurrentPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  </button>
+                </div>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
               <div className="space-y-1.5">
                 <Label htmlFor="new-password" className="text-xs">
                   New Password
                 </Label>
-                <Input
-                  id="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  minLength={8}
-                  maxLength={128}
-                  required
-                  className="h-9 text-xs"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Minimum 8 characters. Avoid reusing old or shared counter passwords.
-                </p>
+                <div className="relative">
+                  <Input
+                    id="new-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Minimum 8 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    minLength={8}
+                    maxLength={128}
+                    required
+                    className="h-9 text-xs pr-9"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    {showNewPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="confirm-password" className="text-xs">
                   Confirm New Password
                 </Label>
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  minLength={8}
-                  maxLength={128}
-                  required
-                  className="h-9 text-xs"
-                />
-                {passwordMismatch && (
-                  <p className="text-[11px] text-destructive">Passwords do not match.</p>
-                )}
-                {newPassword.length > 0 && newPassword === currentPassword && (
-                  <p className="text-[11px] text-destructive">
-                    New password must differ from your current password.
-                  </p>
-                )}
+                <div className="relative">
+                  <Input
+                    id="confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    minLength={8}
+                    maxLength={128}
+                    required
+                    className="h-9 text-xs pr-9"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    {showConfirmPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  </button>
+                </div>
               </div>
+            </div>
+
+            <div className="space-y-1">
+              {passwordMismatch && (
+                <p className="text-[11px] text-destructive">Passwords do not match.</p>
+              )}
+              {newPassword.length > 0 && newPassword === currentPassword && (
+                <p className="text-[11px] text-destructive">
+                  New password must differ from your current password.
+                </p>
+              )}
+              {!passwordMismatch && !(newPassword.length > 0 && newPassword === currentPassword) && (
+                <p className="text-[11px] text-muted-foreground">
+                  Use at least 8 characters and avoid reusing shared counter passwords.
+                </p>
+              )}
             </div>
           </CardContent>
 
@@ -256,7 +319,7 @@ export function AccountSecurityView() {
             <Button
               type="submit"
               size="sm"
-              className="h-8.5 text-xs gap-1.5"
+              className="h-9 sm:h-8.5 text-xs gap-1.5 w-full sm:w-auto"
               disabled={!canSubmitPassword || changePassword.isPending}
             >
               <ShieldCheck className="size-3.5" />
@@ -285,7 +348,7 @@ export function AccountSecurityView() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-8.5 text-xs border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0"
+            className="h-9 sm:h-8.5 text-xs border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0 w-full sm:w-auto"
             onClick={() => setRevokeConfirmOpen(true)}
             disabled={revokeOtherSessions.isPending}
           >

@@ -39,7 +39,11 @@ import { CurrencySelect } from '@/components/currency-select';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useStore } from '@/context/store-context';
 import { useAuth } from '@/context/auth-context';
-import { DEFAULT_STORE_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
+import {
+  DEFAULT_STORE_CURRENCY,
+  getAddressPlaceholderForCurrency,
+  normalizeCurrencyCode,
+} from '@/lib/currency';
 import type { StoreData } from '@/lib/stores-api';
 import {
   DEFAULT_POS_PREFERENCES,
@@ -196,9 +200,9 @@ export function StorePosSettingsView() {
         <CardHeader className="pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Store className="size-4 text-primary" />
-                Pharmacy Branch Profile &amp; Receipt Identity
+              <CardTitle className="text-sm sm:text-base flex items-center gap-2 whitespace-nowrap">
+                <Store className="size-4 text-primary shrink-0" aria-hidden="true" />
+                <span>Branch Profile &amp; Receipts</span>
               </CardTitle>
               <CardDescription className="text-xs mt-0.5">
                 Configure your pharmacy name, address, FEFO expiry warning threshold, and custom thermal receipt footer.
@@ -210,8 +214,10 @@ export function StorePosSettingsView() {
                 value={selectedStore.id}
                 onValueChange={(val) => setSelectedStoreId(val)}
               >
-                <SelectTrigger className="w-full sm:w-56 h-8.5 text-xs">
-                  <SelectValue placeholder="Select branch to edit" />
+                <SelectTrigger className="w-full sm:w-56 h-9 text-xs">
+                  <SelectValue placeholder="Select branch to edit">
+                    {selectedStore.name}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {stores.map((s) => (
@@ -250,13 +256,13 @@ export function StorePosSettingsView() {
                   id="store-address"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="e.g. Shop 14, Main Market, Gulberg II, Lahore"
+                  placeholder={getAddressPlaceholderForCurrency(currency)}
                   className="h-9 text-xs"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="store-currency" className="text-xs">
                   Currency
@@ -283,27 +289,36 @@ export function StorePosSettingsView() {
                   className="h-9 text-xs"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Keep 0% for exempt medicines; set product-specific GST under Tax Rates.
+                  Keep 0% for exempt medicines; set product-specific rates under Tax Rates.
                 </p>
               </div>
+            </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="store-expiry-days" className="text-xs">
-                  FEFO Expiry Alert Window (Days)
-                </Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="store-expiry-days" className="text-xs">
+                FEFO Expiry Alert Window (Days)
+              </Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/35 p-0.5">
+                  {[30, 60, 90].map((preset) => {
+                    const isSelected = expiryAlertDays === String(preset);
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setExpiryAlertDays(String(preset))}
+                        className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-primary text-primary-foreground shadow-2xs'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {preset}d
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="flex items-center gap-1.5">
-                  {[30, 60, 90].map((preset) => (
-                    <Button
-                      key={preset}
-                      type="button"
-                      size="sm"
-                      variant={expiryAlertDays === String(preset) ? 'default' : 'outline'}
-                      className="h-9 px-2.5 text-xs"
-                      onClick={() => setExpiryAlertDays(String(preset))}
-                    >
-                      {preset}d
-                    </Button>
-                  ))}
                   <Input
                     id="store-expiry-days"
                     type="number"
@@ -311,8 +326,9 @@ export function StorePosSettingsView() {
                     max={365}
                     value={expiryAlertDays}
                     onChange={(e) => setExpiryAlertDays(e.target.value)}
-                    className="h-9 text-xs flex-1 min-w-[64px]"
+                    className="h-9 text-xs w-24 tabular-nums"
                   />
+                  <span className="text-xs text-muted-foreground">days before expiry</span>
                 </div>
               </div>
             </div>
@@ -357,17 +373,17 @@ export function StorePosSettingsView() {
             </div>
           </CardContent>
 
-          <CardFooter className="border-t border-border/60 pt-4 flex items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground">
+          <CardFooter className="border-t border-border/60 pt-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+            <span className="text-xs text-muted-foreground text-center sm:text-left">
               {isStoreDirty ? 'You have unsaved branch changes.' : 'All changes saved.'}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               {isStoreDirty && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-8.5 text-xs"
+                  className="h-9 sm:h-8.5 text-xs flex-1 sm:flex-none"
                   disabled={updateStore.isPending}
                   onClick={handleResetStoreForm}
                 >
@@ -377,7 +393,7 @@ export function StorePosSettingsView() {
               <Button
                 type="submit"
                 size="sm"
-                className="h-8.5 text-xs gap-1.5"
+                className="h-9 sm:h-8.5 text-xs gap-1.5 flex-1 sm:flex-none"
                 disabled={
                   !selectedStore || !isStoreDirty || name.trim().length < 2 || updateStore.isPending
                 }
@@ -395,9 +411,9 @@ export function StorePosSettingsView() {
         <CardHeader className="pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Printer className="size-4 text-primary" />
-                Counter Thermal Printer &amp; POS Preferences
+              <CardTitle className="text-sm sm:text-base flex items-center gap-2 whitespace-nowrap">
+                <Printer className="size-4 text-primary shrink-0" aria-hidden="true" />
+                <span>Thermal Printer &amp; POS</span>
               </CardTitle>
               <CardDescription className="text-xs mt-0.5">
                 Saved locally for this browser/counter so different counters can use 80mm or 58mm printers independently.
@@ -407,7 +423,7 @@ export function StorePosSettingsView() {
               type="button"
               size="sm"
               variant="outline"
-              className="h-8 text-xs gap-1.5 shrink-0"
+              className="h-9 sm:h-8 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
               onClick={handlePrintTestReceipt}
             >
               <Printer className="size-3.5" />
@@ -471,7 +487,7 @@ export function StorePosSettingsView() {
 
           <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/25 p-3.5">
             <div className="space-y-0.5 pr-4">
-              <Label htmlFor="auto-print-sale" className="text-xs font-medium cursor-pointer">
+              <Label htmlFor="auto-print-sale" className="text-xs font-medium leading-snug cursor-pointer">
                 Auto-open print dialog after completing a POS sale
               </Label>
               <p className="text-[11px] text-muted-foreground">
@@ -489,11 +505,11 @@ export function StorePosSettingsView() {
 
       {/* Branches Directory */}
       <Card className="rounded-2xl border-border/80 shadow-xs overflow-hidden">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between gap-3">
+        <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Building2 className="size-4 text-primary" />
-              Pharmacy Branches ({stores.length})
+            <CardTitle className="text-sm sm:text-base flex items-center gap-2 whitespace-nowrap">
+              <Building2 className="size-4 text-primary shrink-0" aria-hidden="true" />
+              <span>Pharmacy Branches ({stores.length})</span>
             </CardTitle>
             <CardDescription className="text-xs mt-0.5">
               Add additional pharmacy branches to unlock inter-store transfers and Chain Operations.
@@ -502,7 +518,7 @@ export function StorePosSettingsView() {
           <Button
             type="button"
             size="sm"
-            className="h-8 text-xs gap-1.5 shrink-0"
+            className="h-9 sm:h-8 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
             onClick={() => setCreateModalOpen(true)}
           >
             <Plus className="size-3.5" />
@@ -511,14 +527,77 @@ export function StorePosSettingsView() {
         </CardHeader>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Mobile Stacked Branch Cards */}
+          <div className="divide-y divide-border/60 sm:hidden">
+            {stores.map((s) => {
+              const isCurrent = activeStore?.id === s.id;
+              return (
+                <div key={s.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium text-xs text-foreground flex items-center gap-2 flex-wrap">
+                        <span className="truncate">{s.name}</span>
+                        {isCurrent && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            Active Branch
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                        {s.address || 'No address configured'}
+                      </div>
+                    </div>
+                    <StatusBadge
+                      variant={s.isActive ? 'success' : 'neutral'}
+                      label={s.isActive ? 'Active' : 'Archived'}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      {normalizeCurrencyCode(s.currency)} • {Number(s.taxRate ?? 0)}% tax •{' '}
+                      {s.expiryAlertDays ?? 90}d alert
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => {
+                          setSelectedStoreId(s.id);
+                          setActiveStoreId(s.id);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      {activeStoreCount > 1 && s.isActive && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                          aria-label={`Archive ${s.name}`}
+                          onClick={() => setArchiveTarget(s)}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden sm:block overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Branch</TableHead>
-                  <TableHead>Tax &amp; Expiry</TableHead>
+                  <TableHead className="pl-6">Branch</TableHead>
+                  <TableHead>Currency &amp; Policy</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-right pr-6">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -526,7 +605,7 @@ export function StorePosSettingsView() {
                   const isCurrent = activeStore?.id === s.id;
                   return (
                     <TableRow key={s.id}>
-                      <TableCell>
+                      <TableCell className="pl-6">
                         <div className="font-medium text-xs text-foreground flex items-center gap-2">
                           <span>{s.name}</span>
                           {isCurrent && (
@@ -540,7 +619,8 @@ export function StorePosSettingsView() {
                         </div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
-                        {Number(s.taxRate ?? 0)}% tax • {s.expiryAlertDays ?? 90}d expiry alert
+                        {normalizeCurrencyCode(s.currency)} • {Number(s.taxRate ?? 0)}% tax •{' '}
+                        {s.expiryAlertDays ?? 90}d expiry alert
                       </TableCell>
                       <TableCell>
                         <StatusBadge
@@ -548,7 +628,7 @@ export function StorePosSettingsView() {
                           label={s.isActive ? 'Active' : 'Archived'}
                         />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             type="button"
