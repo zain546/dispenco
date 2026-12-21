@@ -6,6 +6,7 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Permission } from '@dispenco/types';
@@ -60,8 +61,14 @@ export class StoresController {
 
   @Get()
   @RequirePermissions(Permission.INVENTORY_READ)
-  async findAll(@CurrentUser() user: AuthenticatedUser) {
-    return this.storesService.findAllStores(user.tenantId);
+  async findAll(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('includeArchived') includeArchived?: string,
+  ) {
+    return this.storesService.findAllStores(
+      user.tenantId,
+      includeArchived === 'true' || includeArchived === '1',
+    );
   }
 
   @Get(':id')
@@ -87,8 +94,12 @@ export class StoresController {
   @RequirePermissions(Permission.SETTINGS_MANAGE)
   async remove(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string
+    @Param('id') id: string,
+    @Query('permanent') permanent?: string,
   ) {
+    if (permanent === 'true' || permanent === '1') {
+      return this.storesService.permanentDeleteStore(user.tenantId, id);
+    }
     return this.storesService.softDeleteStore(user.tenantId, id);
   }
 }

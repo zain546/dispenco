@@ -50,20 +50,65 @@ export class StoresService {
     ]);
   }
 
-  async findAllStores(tenantId: string) {
-    return this.cache.wrap(`cfg:${tenantId}:stores:all`, 900, async () => {
+  async findAllStores(tenantId: string, includeArchived = false) {
+    const cacheKey = includeArchived
+      ? `cfg:${tenantId}:stores:all-with-archived`
+      : `cfg:${tenantId}:stores:all`;
+
+    return this.cache.wrap(cacheKey, 900, async () => {
+      if (!includeArchived) {
+        const stores = await this.prisma.store.findMany({
+          where: {
+            tenantId,
+            isActive: true,
+          },
+          orderBy: { createdAt: 'asc' },
+        });
+
+        return {
+          success: true,
+          data: stores,
+          total: stores.length,
+        };
+      }
+
       const stores = await this.prisma.store.findMany({
-        where: {
-          tenantId,
-          isActive: true,
+        where: { tenantId },
+        include: {
+          _count: {
+            select: {
+              sales: true,
+              batches: true,
+              purchaseOrders: true,
+              outgoingTransfers: true,
+              incomingTransfers: true,
+              prescriptions: true,
+            },
+          },
         },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+      });
+
+      const enriched = stores.map((store) => {
+        const counts = store._count;
+        const hasHistory =
+          counts.sales > 0 ||
+          counts.batches > 0 ||
+          counts.purchaseOrders > 0 ||
+          counts.outgoingTransfers > 0 ||
+          counts.incomingTransfers > 0 ||
+          counts.prescriptions > 0;
+
+        return {
+          ...store,
+          canPermanentlyDelete: !hasHistory,
+        };
       });
 
       return {
         success: true,
-        data: stores,
-        total: stores.length,
+        data: enriched,
+        total: enriched.length,
       };
     });
   }
@@ -84,7 +129,18 @@ export class StoresService {
   }
 
   async updateStore(tenantId: string, storeId: string, dto: UpdateStoreDto) {
-    await this.findOneStore(tenantId, storeId); // Verify store existence & tenant scoping
+    const { data: existingStore } = await this.findOneStore(tenantId, storeId);
+
+    if (dto.isActive === false && existingStore.isActive) {
+      const activeCount = await this.prisma.store.count({
+        where: { tenantId, isActive: true },
+      });
+      if (activeCount <= 1) {
+        throw new BadRequestException(
+          'Cannot archive your only active pharmacy branch. Create or restore another branch first.',
+        );
+      }
+    }
 
     const dataToUpdate: Prisma.StoreUpdateInput = {};
 
@@ -106,12 +162,26 @@ export class StoresService {
     return {
       success: true,
       data: updatedStore,
-      message: 'Store updated successfully',
+      message:
+        dto.isActive === true && !existingStore.isActive
+          ? 'Store branch restored successfully'
+          : 'Store updated successfully',
     };
   }
 
   async softDeleteStore(tenantId: string, storeId: string) {
-    await this.findOneStore(tenantId, storeId);
+    const { data: store } = await this.findOneStore(tenantId, storeId);
+
+    if (store.isActive) {
+      const activeCount = await this.prisma.store.count({
+        where: { tenantId, isActive: true },
+      });
+      if (activeCount <= 1) {
+        throw new BadRequestException(
+          'Cannot archive your only active pharmacy branch. Create or restore another branch first.',
+        );
+      }
+    }
 
     const softDeleted = await this.prisma.store.update({
       where: { id: storeId },
@@ -123,7 +193,67 @@ export class StoresService {
     return {
       success: true,
       data: softDeleted,
-      message: 'Store deactivated successfully',
+      message: 'Store branch archived successfully',
+    };
+  }
+
+  async permanentDeleteStore(tenantId: string, storeId: string) {
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      include: {
+        _count: {
+          select: {
+            sales: true,
+            batches: true,
+            purchaseOrders: true,
+            outgoingTransfers: true,
+            incomingTransfers: true,
+            prescriptions: true,
+          },
+        },
+      },
+    });
+
+    if (!store || store.tenantId !== tenantId) {
+      throw new NotFoundException(`Store with ID ${storeId} not found`);
+    }
+
+    if (store.isActive) {
+      const activeCount = await this.prisma.store.count({
+        where: { tenantId, isActive: true },
+      });
+      if (activeCount <= 1) {
+        throw new BadRequestException(
+          'Cannot delete your only active pharmacy branch.',
+        );
+      }
+    }
+
+    const counts = store._count;
+    const blockers: string[] = [];
+    if (counts.sales > 0) blockers.push(`${counts.sales} sale(s)`);
+    if (counts.batches > 0) blockers.push(`${counts.batches} stock batch(es)`);
+    if (counts.purchaseOrders > 0) blockers.push(`${counts.purchaseOrders} purchase order(s)`);
+    if (counts.outgoingTransfers + counts.incomingTransfers > 0) {
+      blockers.push(`${counts.outgoingTransfers + counts.incomingTransfers} stock transfer(s)`);
+    }
+    if (counts.prescriptions > 0) blockers.push(`${counts.prescriptions} prescription(s)`);
+
+    if (blockers.length > 0) {
+      throw new BadRequestException(
+        `Cannot permanently delete "${store.name}" because it has ${blockers.join(', ')}. Archive it instead to preserve historical records.`,
+      );
+    }
+
+    await this.prisma.store.delete({
+      where: { id: storeId },
+    });
+
+    await this.invalidateStoreCaches(tenantId);
+
+    return {
+      success: true,
+      message: `Branch "${store.name}" permanently deleted`,
     };
   }
 

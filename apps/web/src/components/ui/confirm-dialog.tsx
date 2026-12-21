@@ -61,16 +61,13 @@ export function ConfirmDialog({
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
+            variant={variant === 'destructive' ? 'destructive' : 'default'}
             onClick={(e) => {
               e.preventDefault();
               onConfirm();
             }}
             disabled={isLoading}
-            className={`text-xs h-9 font-semibold gap-1.5 ${
-              variant === 'destructive'
-                ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                : 'bg-primary text-primary-foreground hover:bg-primary/90'
-            }`}
+            className="text-xs h-9 font-semibold gap-1.5"
           >
             {isLoading && <Loader2 className="size-3.5 animate-spin" />}
             <span>{confirmLabel}</span>

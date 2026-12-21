@@ -2,11 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Archive,
   Building2,
   Check,
   Plus,
   Printer,
   ReceiptText,
+  RotateCcw,
   Store,
   Trash2,
 } from 'lucide-react';
@@ -54,7 +56,13 @@ import {
 } from '@/lib/pos-preferences';
 import { printThermalReceipt } from '@/features/sales/utils/thermal-print';
 import { buildSampleTestSale } from '../utils/test-receipt';
-import { useDeleteStore, useUpdateStore } from '../hooks/use-settings-queries';
+import {
+  useAllStoresWithArchived,
+  useDeleteStore,
+  usePermanentDeleteStore,
+  useRestoreStore,
+  useUpdateStore,
+} from '../hooks/use-settings-queries';
 
 export function StorePosSettingsView() {
   const { stores, activeStore, setActiveStoreId } = useStore();
@@ -63,6 +71,8 @@ export function StorePosSettingsView() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<StoreData | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<StoreData | null>(null);
+  const [permanentDeleteTarget, setPermanentDeleteTarget] = useState<StoreData | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   const selectedStore = useMemo<StoreData | null>(() => {
     if (selectedStoreId) {
@@ -88,6 +98,14 @@ export function StorePosSettingsView() {
 
   const updateStore = useUpdateStore();
   const deleteStore = useDeleteStore();
+  const restoreStore = useRestoreStore();
+  const permanentDeleteStore = usePermanentDeleteStore();
+  const { data: allStoresData } = useAllStoresWithArchived();
+
+  const allStores = allStoresData ?? stores;
+  const activeBranches = useMemo(() => allStores.filter((s) => s.isActive), [allStores]);
+  const archivedBranches = useMemo(() => allStores.filter((s) => !s.isActive), [allStores]);
+  const displayedBranches = showArchived ? allStores : activeBranches;
 
   useEffect(() => {
     setPosPrefs(getPosPreferences());
@@ -187,13 +205,37 @@ export function StorePosSettingsView() {
     if (!archiveTarget) return;
     try {
       await deleteStore.mutateAsync(archiveTarget.id);
+      if (selectedStoreId === archiveTarget.id) {
+        setSelectedStoreId('');
+      }
       setArchiveTarget(null);
     } catch {
       /* Error feedback is displayed by useDeleteStore onError */
     }
   };
 
-  const activeStoreCount = stores.filter((s) => s.isActive).length;
+  const handleRestoreStore = async (store: StoreData) => {
+    try {
+      await restoreStore.mutateAsync(store.id);
+    } catch {
+      /* Error feedback is displayed by useRestoreStore onError */
+    }
+  };
+
+  const handlePermanentDeleteStore = async () => {
+    if (!permanentDeleteTarget) return;
+    try {
+      await permanentDeleteStore.mutateAsync(permanentDeleteTarget.id);
+      if (selectedStoreId === permanentDeleteTarget.id) {
+        setSelectedStoreId('');
+      }
+      setPermanentDeleteTarget(null);
+    } catch {
+      /* Error feedback is displayed by usePermanentDeleteStore onError */
+    }
+  };
+
+  const activeStoreCount = activeBranches.length;
 
   return (
     <div className="space-y-6">
@@ -511,35 +553,58 @@ export function StorePosSettingsView() {
           <div>
             <CardTitle className="text-sm sm:text-base flex items-center gap-2 whitespace-nowrap">
               <Building2 className="size-4 text-primary shrink-0" aria-hidden="true" />
-              <span>Pharmacy Branches ({stores.length})</span>
+              <span>Pharmacy Branches ({activeBranches.length})</span>
             </CardTitle>
             <CardDescription className="text-xs mt-0.5">
-              Add additional pharmacy branches to unlock inter-store transfers and Chain Operations.
+              Add additional branches to unlock inter-store transfers and Chain Operations.
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            className="h-9 sm:h-8 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
-            onClick={() => setCreateModalOpen(true)}
-          >
-            <Plus className="size-3.5" />
-            Add Branch
-          </Button>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {archivedBranches.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant={showArchived ? 'secondary' : 'outline'}
+                className="h-9 sm:h-8 text-xs gap-1.5 shrink-0 flex-1 sm:flex-none"
+                onClick={() => setShowArchived((prev) => !prev)}
+              >
+                <Archive className="size-3.5" />
+                <span>
+                  {showArchived
+                    ? `Hide Archived (${archivedBranches.length})`
+                    : `Archived (${archivedBranches.length})`}
+                </span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 sm:h-8 text-xs gap-1.5 shrink-0 flex-1 sm:flex-none"
+              onClick={() => setCreateModalOpen(true)}
+            >
+              <Plus className="size-3.5" />
+              Add Branch
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent className="p-0">
           {/* Mobile Stacked Branch Cards */}
           <div className="divide-y divide-border/60 sm:hidden">
-            {stores.map((s) => {
-              const isCurrent = activeStore?.id === s.id;
+            {displayedBranches.map((s) => {
+              const isCurrent = s.isActive && activeStore?.id === s.id;
+              const canArchive = s.isActive && activeStoreCount > 1;
+              const canHardDelete =
+                Boolean(s.canPermanentlyDelete) && (!s.isActive || activeStoreCount > 1);
               return (
                 <div
                   key={s.id}
                   className={
                     isCurrent
                       ? 'p-4 space-y-3 bg-primary/[0.06] border-l-2 border-l-primary opacity-100 transition-all'
-                      : 'p-4 space-y-3 opacity-80 hover:opacity-100 transition-opacity'
+                      : s.isActive
+                        ? 'p-4 space-y-3 opacity-80 hover:opacity-100 transition-opacity'
+                        : 'p-4 space-y-3 bg-muted/15 opacity-70 hover:opacity-100 transition-opacity'
                   }
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -571,38 +636,68 @@ export function StorePosSettingsView() {
                       {s.expiryAlertDays ?? 90}d alert
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {!isCurrent && s.isActive && (
+                      {s.isActive ? (
+                        <>
+                          {!isCurrent && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                setActiveStoreId(s.id);
+                                setSelectedStoreId(s.id);
+                                toast.success(`Switched active branch to ${s.name}`);
+                              }}
+                            >
+                              Switch
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            onClick={() => setEditTarget(s)}
+                          >
+                            Edit
+                          </Button>
+                          {canArchive && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10"
+                              title="Archive branch (can be restored later)"
+                              aria-label={`Archive ${s.name}`}
+                              onClick={() => setArchiveTarget(s)}
+                            >
+                              <Archive className="size-3.5" />
+                            </Button>
+                          )}
+                        </>
+                      ) : (
                         <Button
                           type="button"
                           size="sm"
-                          variant="ghost"
-                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                          onClick={() => {
-                            setActiveStoreId(s.id);
-                            setSelectedStoreId(s.id);
-                            toast.success(`Switched active branch to ${s.name}`);
-                          }}
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs gap-1"
+                          disabled={restoreStore.isPending}
+                          onClick={() => void handleRestoreStore(s)}
                         >
-                          Switch
+                          <RotateCcw className="size-3" />
+                          Restore
                         </Button>
                       )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() => setEditTarget(s)}
-                      >
-                        Edit
-                      </Button>
-                      {activeStoreCount > 1 && s.isActive && (
+                      {canHardDelete && (
                         <Button
                           type="button"
                           size="sm"
                           variant="ghost"
                           className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                          aria-label={`Archive ${s.name}`}
-                          onClick={() => setArchiveTarget(s)}
+                          title="Permanently delete empty branch (0 sales & 0 batches)"
+                          aria-label={`Permanently delete ${s.name}`}
+                          onClick={() => setPermanentDeleteTarget(s)}
                         >
                           <Trash2 className="size-3.5" />
                         </Button>
@@ -626,15 +721,20 @@ export function StorePosSettingsView() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {stores.map((s) => {
-                  const isCurrent = activeStore?.id === s.id;
+                {displayedBranches.map((s) => {
+                  const isCurrent = s.isActive && activeStore?.id === s.id;
+                  const canArchive = s.isActive && activeStoreCount > 1;
+                  const canHardDelete =
+                    Boolean(s.canPermanentlyDelete) && (!s.isActive || activeStoreCount > 1);
                   return (
                     <TableRow
                       key={s.id}
                       className={
                         isCurrent
                           ? 'bg-primary/[0.06] hover:bg-primary/[0.09] opacity-100 transition-all'
-                          : 'opacity-80 hover:opacity-100 transition-opacity'
+                          : s.isActive
+                            ? 'opacity-80 hover:opacity-100 transition-opacity'
+                            : 'bg-muted/15 opacity-70 hover:opacity-100 transition-opacity'
                       }
                     >
                       <TableCell
@@ -672,38 +772,68 @@ export function StorePosSettingsView() {
                       </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1.5">
-                          {!isCurrent && s.isActive && (
+                          {s.isActive ? (
+                            <>
+                              {!isCurrent && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                                  onClick={() => {
+                                    setActiveStoreId(s.id);
+                                    setSelectedStoreId(s.id);
+                                    toast.success(`Switched active branch to ${s.name}`);
+                                  }}
+                                >
+                                  Switch
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                onClick={() => setEditTarget(s)}
+                              >
+                                Edit
+                              </Button>
+                              {canArchive && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-xs text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10"
+                                  title="Archive branch (can be restored later)"
+                                  aria-label={`Archive ${s.name}`}
+                                  onClick={() => setArchiveTarget(s)}
+                                >
+                                  <Archive className="size-3.5" />
+                                </Button>
+                              )}
+                            </>
+                          ) : (
                             <Button
                               type="button"
                               size="sm"
-                              variant="ghost"
-                              className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                              onClick={() => {
-                                setActiveStoreId(s.id);
-                                setSelectedStoreId(s.id);
-                                toast.success(`Switched active branch to ${s.name}`);
-                              }}
+                              variant="outline"
+                              className="h-7 px-2.5 text-xs gap-1"
+                              disabled={restoreStore.isPending}
+                              onClick={() => void handleRestoreStore(s)}
                             >
-                              Switch
+                              <RotateCcw className="size-3" />
+                              Restore
                             </Button>
                           )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-xs"
-                            onClick={() => setEditTarget(s)}
-                          >
-                            Edit
-                          </Button>
-                          {s.isActive && activeStoreCount > 1 && (
+                          {canHardDelete && (
                             <Button
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                              aria-label={`Archive ${s.name}`}
-                              onClick={() => setArchiveTarget(s)}
+                              className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                              title="Permanently delete empty branch (0 sales & 0 batches)"
+                              aria-label={`Permanently delete ${s.name}`}
+                              onClick={() => setPermanentDeleteTarget(s)}
                             >
                               <Trash2 className="size-3.5" />
                             </Button>
@@ -731,11 +861,22 @@ export function StorePosSettingsView() {
         open={Boolean(archiveTarget)}
         onOpenChange={(open) => !open && setArchiveTarget(null)}
         title={`Archive ${archiveTarget?.name ?? 'branch'}?`}
-        description="Archived branches are hidden from active POS operations while keeping all historical sales and batch records intact."
+        description="Archived branches are hidden from POS operations while keeping all historical sales and batch records intact. You can restore this branch anytime from the Archived list."
         confirmLabel="Archive Branch"
-        variant="destructive"
+        variant="default"
         isLoading={deleteStore.isPending}
         onConfirm={handleArchiveStore}
+      />
+
+      <ConfirmDialog
+        open={Boolean(permanentDeleteTarget)}
+        onOpenChange={(open) => !open && setPermanentDeleteTarget(null)}
+        title={`Permanently delete ${permanentDeleteTarget?.name ?? 'branch'}?`}
+        description="This branch has no sales, stock batches, purchase orders, transfers, or prescriptions. Deleting it will permanently remove the branch and cannot be undone."
+        confirmLabel="Delete Permanently"
+        variant="destructive"
+        isLoading={permanentDeleteStore.isPending}
+        onConfirm={handlePermanentDeleteStore}
       />
     </div>
   );

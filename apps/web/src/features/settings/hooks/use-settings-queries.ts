@@ -62,6 +62,18 @@ export function useDeleteTaxRate() {
   });
 }
 
+export function useAllStoresWithArchived(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.stores.withArchived,
+    queryFn: async () => {
+      const res = await storesApi.getStores({ includeArchived: true });
+      return res.data ?? [];
+    },
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
 export function useUpdateStore() {
   const queryClient = useQueryClient();
   const { refreshStores } = useStore();
@@ -105,6 +117,52 @@ export function useDeleteStore() {
     },
     onError: (err) => {
       toast.error(getErrorMessage(err, 'Failed to archive store branch'));
+    },
+  });
+}
+
+export function useRestoreStore() {
+  const queryClient = useQueryClient();
+  const { refreshStores } = useStore();
+  const { refreshSession } = useAuth();
+  return useMutation({
+    mutationFn: (id: string) => storesApi.updateStore(id, { isActive: true }),
+    onSuccess: async () => {
+      toast.success('Branch restored and active again');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: ['reports'] }),
+        refreshStores(),
+        refreshSession(),
+      ]);
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to restore store branch'));
+    },
+  });
+}
+
+export function usePermanentDeleteStore() {
+  const queryClient = useQueryClient();
+  const { refreshStores } = useStore();
+  const { refreshSession } = useAuth();
+  return useMutation({
+    mutationFn: (id: string) => storesApi.deleteStore(id, { permanent: true }),
+    onSuccess: async (res) => {
+      toast.success(res?.message || 'Branch permanently deleted');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: ['reports'] }),
+        refreshStores(),
+        refreshSession(),
+      ]);
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, 'Failed to permanently delete store branch'));
     },
   });
 }

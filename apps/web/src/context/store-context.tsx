@@ -1,7 +1,9 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { storesApi, StoreData, CreateStorePayload } from '@/lib/stores-api';
+import { queryKeys } from '@/lib/query-keys';
 import { DEFAULT_STORE_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
 import { setActiveCurrency } from '@/lib/format';
 import { useAuth } from './auth-context';
@@ -28,6 +30,7 @@ const ACTIVE_STORE_STORAGE_KEY = 'dispenco_active_store_id';
 const CACHED_STORES_STORAGE_KEY = 'dispenco_cached_stores';
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useAuth();
   const [stores, setStores] = useState<StoreData[]>([]);
   const [activeStoreId, setActiveStoreIdState] = useState<string>('');
@@ -155,7 +158,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const res = await storesApi.createStore(payload);
         if (res?.data) {
           toast.success(`Store branch "${res.data.name}" created successfully!`);
-          await fetchStores();
+          await Promise.all([
+            fetchStores(),
+            queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
+          ]);
           setActiveStoreId(res.data.id);
           return res.data;
         }
@@ -166,7 +172,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [fetchStores, setActiveStoreId],
+    [fetchStores, queryClient, setActiveStoreId],
   );
 
   const activeStore = useMemo(

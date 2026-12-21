@@ -1,5 +1,14 @@
 import { apiClient } from './api';
 
+export interface StoreCounts {
+  sales: number;
+  batches: number;
+  purchaseOrders: number;
+  outgoingTransfers: number;
+  incomingTransfers: number;
+  prescriptions: number;
+}
+
 export interface StoreData {
   id: string;
   tenantId: string;
@@ -10,6 +19,8 @@ export interface StoreData {
   receiptFooter?: string | null;
   expiryAlertDays?: number | null;
   isActive: boolean;
+  canPermanentlyDelete?: boolean;
+  _count?: StoreCounts;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -88,8 +99,12 @@ export const storesApi = {
     return data;
   },
 
-  async getStores(): Promise<{ success: boolean; data: StoreData[]; total: number }> {
-    const { data } = await apiClient.get('/stores');
+  async getStores(options?: {
+    includeArchived?: boolean;
+  }): Promise<{ success: boolean; data: StoreData[]; total: number }> {
+    const { data } = await apiClient.get('/stores', {
+      params: options?.includeArchived ? { includeArchived: 'true' } : undefined,
+    });
     return data;
   },
 
@@ -101,8 +116,13 @@ export const storesApi = {
     return data;
   },
 
-  async deleteStore(id: string): Promise<{ success: boolean; message?: string }> {
-    const { data } = await apiClient.delete(`/stores/${id}`);
+  async deleteStore(
+    id: string,
+    options?: { permanent?: boolean },
+  ): Promise<{ success: boolean; message?: string }> {
+    const { data } = await apiClient.delete(`/stores/${id}`, {
+      params: options?.permanent ? { permanent: 'true' } : undefined,
+    });
     return data;
   },
 
