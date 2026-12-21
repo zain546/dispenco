@@ -36,6 +36,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CreateStoreModal } from '@/components/create-store-modal';
 import { CurrencySelect } from '@/components/currency-select';
+import { EditBranchModal } from './edit-branch-modal';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { useStore } from '@/context/store-context';
 import { useAuth } from '@/context/auth-context';
@@ -60,6 +61,7 @@ export function StorePosSettingsView() {
   const { user } = useAuth();
   const [selectedStoreId, setSelectedStoreId] = useState<string>('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<StoreData | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<StoreData | null>(null);
 
   const selectedStore = useMemo<StoreData | null>(() => {
@@ -532,13 +534,24 @@ export function StorePosSettingsView() {
             {stores.map((s) => {
               const isCurrent = activeStore?.id === s.id;
               return (
-                <div key={s.id} className="p-4 space-y-3">
+                <div
+                  key={s.id}
+                  className={
+                    isCurrent
+                      ? 'p-4 space-y-3 bg-primary/[0.06] border-l-2 border-l-primary opacity-100 transition-all'
+                      : 'p-4 space-y-3 opacity-80 hover:opacity-100 transition-opacity'
+                  }
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-medium text-xs text-foreground flex items-center gap-2 flex-wrap">
+                      <div className="font-semibold text-xs text-foreground flex items-center gap-2 flex-wrap">
                         <span className="truncate">{s.name}</span>
                         {isCurrent && (
-                          <Badge variant="secondary" className="text-[10px]">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-semibold gap-1.5 px-2 py-0.5 bg-primary/15 text-primary border-primary/35"
+                          >
+                            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                             Active Branch
                           </Badge>
                         )}
@@ -558,15 +571,27 @@ export function StorePosSettingsView() {
                       {s.expiryAlertDays ?? 90}d alert
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {!isCurrent && s.isActive && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setActiveStoreId(s.id);
+                            setSelectedStoreId(s.id);
+                            toast.success(`Switched active branch to ${s.name}`);
+                          }}
+                        >
+                          Switch
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
                         className="h-7 text-xs"
-                        onClick={() => {
-                          setSelectedStoreId(s.id);
-                          setActiveStoreId(s.id);
-                        }}
+                        onClick={() => setEditTarget(s)}
                       >
                         Edit
                       </Button>
@@ -604,12 +629,29 @@ export function StorePosSettingsView() {
                 {stores.map((s) => {
                   const isCurrent = activeStore?.id === s.id;
                   return (
-                    <TableRow key={s.id}>
-                      <TableCell className="pl-6">
-                        <div className="font-medium text-xs text-foreground flex items-center gap-2">
+                    <TableRow
+                      key={s.id}
+                      className={
+                        isCurrent
+                          ? 'bg-primary/[0.06] hover:bg-primary/[0.09] opacity-100 transition-all'
+                          : 'opacity-80 hover:opacity-100 transition-opacity'
+                      }
+                    >
+                      <TableCell
+                        className={
+                          isCurrent
+                            ? 'pl-6 border-l-2 border-l-primary'
+                            : 'pl-6'
+                        }
+                      >
+                        <div className="font-semibold text-xs text-foreground flex items-center gap-2">
                           <span>{s.name}</span>
                           {isCurrent && (
-                            <Badge variant="secondary" className="text-[10px]">
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] font-semibold gap-1.5 px-2 py-0.5 bg-primary/15 text-primary border-primary/35"
+                            >
+                              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                               Active Branch
                             </Badge>
                           )}
@@ -630,15 +672,27 @@ export function StorePosSettingsView() {
                       </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1.5">
+                          {!isCurrent && s.isActive && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                setActiveStoreId(s.id);
+                                setSelectedStoreId(s.id);
+                                toast.success(`Switched active branch to ${s.name}`);
+                              }}
+                            >
+                              Switch
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             className="h-7 text-xs"
-                            onClick={() => {
-                              setSelectedStoreId(s.id);
-                              setActiveStoreId(s.id);
-                            }}
+                            onClick={() => setEditTarget(s)}
                           >
                             Edit
                           </Button>
@@ -666,6 +720,12 @@ export function StorePosSettingsView() {
       </Card>
 
       <CreateStoreModal open={createModalOpen} onOpenChange={setCreateModalOpen} />
+
+      <EditBranchModal
+        store={editTarget}
+        open={Boolean(editTarget)}
+        onOpenChange={(open) => !open && setEditTarget(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(archiveTarget)}
