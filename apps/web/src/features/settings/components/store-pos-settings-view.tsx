@@ -87,7 +87,6 @@ export function StorePosSettingsView() {
   const [currency, setCurrency] = useState<string>(() =>
     normalizeCurrencyCode(selectedStore?.currency),
   );
-  const [taxRate, setTaxRate] = useState(() => String(Number(selectedStore?.taxRate ?? 0)));
   const [expiryAlertDays, setExpiryAlertDays] = useState(() =>
     String(selectedStore?.expiryAlertDays ?? 180),
   );
@@ -115,7 +114,6 @@ export function StorePosSettingsView() {
     setName(store.name ?? '');
     setAddress(store.address ?? '');
     setCurrency(normalizeCurrencyCode(store.currency));
-    setTaxRate(String(Number(store.taxRate ?? 0)));
     setExpiryAlertDays(String(store.expiryAlertDays ?? 180));
     setReceiptFooter(store.receiptFooter ?? '');
   }, []);
@@ -131,13 +129,11 @@ export function StorePosSettingsView() {
       name.trim() !== (selectedStore.name ?? '').trim() ||
       address.trim() !== (selectedStore.address ?? '').trim() ||
       normalizeCurrencyCode(currency) !== normalizeCurrencyCode(selectedStore.currency) ||
-      taxRate.trim() === '' ||
-      Number(taxRate) !== Number(selectedStore.taxRate ?? 0) ||
       expiryAlertDays.trim() === '' ||
       Number(expiryAlertDays) !== Number(selectedStore.expiryAlertDays ?? 180) ||
       receiptFooter.trim() !== (selectedStore.receiptFooter ?? '').trim()
     );
-  }, [selectedStore, name, address, currency, taxRate, expiryAlertDays, receiptFooter]);
+  }, [selectedStore, name, address, currency, expiryAlertDays, receiptFooter]);
 
   const handleResetStoreForm = () => {
     if (!selectedStore) return;
@@ -147,12 +143,7 @@ export function StorePosSettingsView() {
   const handleSaveStore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStore || !isStoreDirty || name.trim().length < 2) return;
-    const parsedTax = Number(taxRate);
     const parsedExpiry = Number(expiryAlertDays);
-    if (Number.isNaN(parsedTax) || parsedTax < 0 || parsedTax > 100) {
-      toast.error('Tax rate must be between 0 and 100');
-      return;
-    }
     if (!Number.isInteger(parsedExpiry) || parsedExpiry < 1 || parsedExpiry > 365) {
       toast.error('Expiry alert days must be between 1 and 365');
       return;
@@ -165,7 +156,6 @@ export function StorePosSettingsView() {
           name: name.trim(),
           address: address.trim(),
           currency: currency.trim() || DEFAULT_STORE_CURRENCY,
-          taxRate: parsedTax,
           expiryAlertDays: parsedExpiry,
           receiptFooter: receiptFooter.trim(),
         },
@@ -306,7 +296,7 @@ export function StorePosSettingsView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
               <div className="space-y-1.5">
                 <Label htmlFor="store-currency" className="text-xs">
                   Currency
@@ -316,63 +306,47 @@ export function StorePosSettingsView() {
                   value={currency}
                   onValueChange={setCurrency}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Tax rates &amp; GST profiles for each branch are configured under Tax Rates.
+                </p>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="store-tax-rate" className="text-xs">
-                  Default Store Tax Rate (%)
+                <Label htmlFor="store-expiry-days" className="text-xs">
+                  FEFO Expiry Alert Window (Days)
                 </Label>
-                <Input
-                  id="store-tax-rate"
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  className="h-9 text-xs"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Keep 0% for exempt medicines; set product-specific rates under Tax Rates.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="store-expiry-days" className="text-xs">
-                FEFO Expiry Alert Window (Days)
-              </Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/35 p-0.5">
-                  {[30, 60, 90, 180].map((preset) => {
-                    const isSelected = expiryAlertDays === String(preset);
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setExpiryAlertDays(String(preset))}
-                        className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-primary text-primary-foreground shadow-2xs'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {preset}d
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    id="store-expiry-days"
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={expiryAlertDays}
-                    onChange={(e) => setExpiryAlertDays(e.target.value)}
-                    className="h-9 text-xs w-24 tabular-nums"
-                  />
-                  <span className="text-xs text-muted-foreground">days before expiry</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center rounded-xl border border-border/80 bg-muted/35 p-0.5">
+                    {[30, 60, 90, 180].map((preset) => {
+                      const isSelected = expiryAlertDays === String(preset);
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setExpiryAlertDays(String(preset))}
+                          className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-primary text-primary-foreground shadow-2xs'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {preset}d
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      id="store-expiry-days"
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={expiryAlertDays}
+                      onChange={(e) => setExpiryAlertDays(e.target.value)}
+                      className="h-9 text-xs w-20 tabular-nums"
+                    />
+                    <span className="text-xs text-muted-foreground">days</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -632,8 +606,7 @@ export function StorePosSettingsView() {
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {normalizeCurrencyCode(s.currency)} • {Number(s.taxRate ?? 0)}% tax •{' '}
-                      {s.expiryAlertDays ?? 180}d alert
+                      {normalizeCurrencyCode(s.currency)} • {s.expiryAlertDays ?? 180}d alert
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {s.isActive ? (
@@ -763,8 +736,7 @@ export function StorePosSettingsView() {
                         </div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
-                        {normalizeCurrencyCode(s.currency)} • {Number(s.taxRate ?? 0)}% tax •{' '}
-                        {s.expiryAlertDays ?? 180}d expiry alert
+                        {normalizeCurrencyCode(s.currency)} • {s.expiryAlertDays ?? 180}d expiry alert
                       </TableCell>
                       <TableCell>
                         <StatusBadge

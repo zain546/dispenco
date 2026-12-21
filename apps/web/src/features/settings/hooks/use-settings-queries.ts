@@ -9,10 +9,11 @@ import { storesApi, type UpdateStorePayload } from '@/lib/stores-api';
 import { taxRatesApi, type TaxRateData } from '../services/tax-rates-api';
 import { useAuth } from '@/context/auth-context';
 
-export function useTaxRates(enabled = true) {
+export function useTaxRates(storeId?: string, enabled = true) {
+  const normalizedStoreId = storeId && storeId !== 'ALL' ? storeId : undefined;
   return useQuery({
-    queryKey: queryKeys.taxRates.all,
-    queryFn: () => taxRatesApi.getTaxRates(),
+    queryKey: queryKeys.taxRates.byStore(normalizedStoreId),
+    queryFn: () => taxRatesApi.getTaxRates(normalizedStoreId),
     enabled,
     staleTime: 60_000,
   });

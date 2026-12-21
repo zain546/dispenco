@@ -73,7 +73,6 @@ export function ChainManagementView() {
 
   // Broadcast Settings State
   const [broadcastTargetStores, setBroadcastTargetStores] = useState<string[]>([]);
-  const [broadcastTaxRate, setBroadcastTaxRate] = useState<string>('');
   const [broadcastReceiptFooter, setBroadcastReceiptFooter] = useState<string>('');
   const [broadcastExpiryDays, setBroadcastExpiryDays] = useState<string>('');
   const isSubmittingBroadcast = broadcastSettingMutation.isPending;
@@ -227,16 +226,12 @@ export function ChainManagementView() {
 
     const payload: {
       targetStoreIds: string[];
-      taxRate?: number;
       receiptFooter?: string;
       expiryAlertDays?: number;
     } = {
       targetStoreIds: broadcastTargetStores,
     };
 
-    if (broadcastTaxRate !== '') {
-      payload.taxRate = Number(broadcastTaxRate);
-    }
     if (broadcastReceiptFooter.trim() !== '') {
       payload.receiptFooter = broadcastReceiptFooter.trim();
     }
@@ -245,14 +240,13 @@ export function ChainManagementView() {
     }
 
     if (Object.keys(payload).length === 1) {
-      toast.error('Please fill at least one setting to broadcast (Tax Rate, Footer, or Expiry Threshold).');
+      toast.error('Please fill at least one setting to broadcast (Receipt Footer or Expiry Threshold).');
       return;
     }
 
     try {
       const res = await broadcastSettingMutation.mutateAsync(payload);
       toast.success(res.message || 'Settings broadcasted across branches successfully!');
-      setBroadcastTaxRate('');
       setBroadcastReceiptFooter('');
       setBroadcastExpiryDays('');
     } catch (err: any) {
@@ -828,19 +822,7 @@ export function ChainManagementView() {
 
             {/* TAB 2: BROADCAST SETTINGS */}
             <TabsContent value="broadcast-settings" className="space-y-4 pt-1">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Tax Rate (%)</Label>
-                  <Input
-                    type="number"
-                    placeholder="e.g. 0 or 5 or 18"
-                    value={broadcastTaxRate}
-                    onChange={(e) => setBroadcastTaxRate(e.target.value)}
-                    className="h-8.5 text-xs font-mono"
-                  />
-                  <p className="text-micro text-muted-foreground">Standard branch sales tax rate</p>
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Receipt Footer Message</Label>
                   <Input

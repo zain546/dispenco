@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { TaxRatesService } from './tax-rates.service';
@@ -32,8 +33,11 @@ export class TaxRatesController {
   }
 
   @Get()
-  findAll(@CurrentUser('tenantId') tenantId: string) {
-    return this.taxRatesService.findAll(tenantId);
+  findAll(
+    @CurrentUser('tenantId') tenantId: string,
+    @Query('storeId') storeId?: string,
+  ) {
+    return this.taxRatesService.findAll(tenantId, storeId);
   }
 
   @Get(':id')

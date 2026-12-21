@@ -130,7 +130,6 @@ export class SalesService {
 
     // Determine target store
     let targetStoreId = dto.storeId;
-    let targetStoreTaxRate = 0;
     if (targetStoreId) {
       const storeExists = await this.prisma.store.findFirst({
         where: { id: targetStoreId, tenantId, isActive: true },
@@ -138,7 +137,6 @@ export class SalesService {
       if (!storeExists) {
         throw new NotFoundException(`Active store with ID "${targetStoreId}" not found for this tenant`);
       }
-      targetStoreTaxRate = Number(storeExists.taxRate ?? 0);
     } else {
       const defaultStore = await this.prisma.store.findFirst({
         where: { tenantId, isActive: true },
@@ -148,7 +146,6 @@ export class SalesService {
         throw new NotFoundException('No active store found for this tenant');
       }
       targetStoreId = defaultStore.id;
-      targetStoreTaxRate = Number(defaultStore.taxRate ?? 0);
     }
 
     let customerCreated = false;
@@ -277,14 +274,14 @@ export class SalesService {
       });
       const productMap = new Map(productsList.map((p) => [p.id, p]));
 
-      // Pre-fetch all tenant tax rates in a single bulk query
+      // Pre-fetch all tax rates scoped to the active branch in a single bulk query
       const taxRatesList = await tx.taxRate.findMany({
-        where: { tenantId },
+        where: { tenantId, storeId: targetStoreId },
       });
       const taxRateMap = new Map(
         taxRatesList.map((tr) => [tr.code.toUpperCase().trim(), Number(tr.ratePercent)]),
       );
-      const tenantDefaultTaxRate = taxRatesList.find((tr) => tr.isDefault);
+      const branchDefaultTaxRate = taxRatesList.find((tr) => tr.isDefault);
 
       // Pre-fetch all available batches for cart products in this store (eliminates N+1 DB queries in FEFO allocation)
       const allBatches = tx.batch?.findMany
@@ -318,7 +315,7 @@ export class SalesService {
           }
         }
 
-        // Determine effective tax rate percent (preserve explicit 0 override from POS)
+        // Determine effective tax rate percent from branch-scoped Tax Rates (preserve explicit 0 override from POS)
         let effectiveTaxRatePercent = item.taxRatePercent;
         if (effectiveTaxRatePercent === undefined || effectiveTaxRatePercent === null) {
           effectiveTaxRatePercent = 0;
@@ -328,30 +325,13 @@ export class SalesService {
 
             if (rateFromDb !== undefined) {
               effectiveTaxRatePercent = rateFromDb;
-            } else {
-              switch (cleanCode) {
-                case 'EXEMPT':
-                case 'ZERO':
-                  effectiveTaxRatePercent = 0;
-                  break;
-                case 'REDUCED_5':
-                case 'REDUCED':
-                  effectiveTaxRatePercent = 5;
-                  break;
-                case 'STANDARD':
-                case 'GST_18':
-                case 'GST18':
-                case 'DEFAULT':
-                  effectiveTaxRatePercent = 18;
-                  break;
-                default:
-                  effectiveTaxRatePercent = 0;
-              }
+            } else if (cleanCode === 'EXEMPT' || cleanCode === 'ZERO') {
+              effectiveTaxRatePercent = 0;
+            } else if (branchDefaultTaxRate) {
+              effectiveTaxRatePercent = Number(branchDefaultTaxRate.ratePercent ?? 0);
             }
-          } else if (targetStoreTaxRate > 0) {
-            effectiveTaxRatePercent = targetStoreTaxRate;
-          } else if (tenantDefaultTaxRate) {
-            effectiveTaxRatePercent = Number(tenantDefaultTaxRate.ratePercent ?? 0);
+          } else if (branchDefaultTaxRate) {
+            effectiveTaxRatePercent = Number(branchDefaultTaxRate.ratePercent ?? 0);
           }
         }
 

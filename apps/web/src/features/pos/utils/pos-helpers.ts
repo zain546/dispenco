@@ -266,7 +266,6 @@ export const getKhataBalanceBadge = (creditBalance: number, currency?: string) =
 
 export interface ResolveTaxRateOptions {
   taxRates?: TaxRateData[];
-  storeTaxRate?: number | null;
 }
 
 export const resolveTaxRateFromCode = (
@@ -274,7 +273,7 @@ export const resolveTaxRateFromCode = (
   options?: ResolveTaxRateOptions,
 ): number => {
   const taxRates = options?.taxRates ?? [];
-  const storeTaxRate = Number(options?.storeTaxRate ?? 0);
+  const branchDefault = taxRates.find((tr) => tr.isDefault);
 
   if (taxCode && taxCode.trim()) {
     const clean = taxCode.toUpperCase().trim();
@@ -283,30 +282,19 @@ export const resolveTaxRateFromCode = (
       return Number(matched.ratePercent ?? 0);
     }
 
-    switch (clean) {
-      case 'EXEMPT':
-      case 'ZERO':
-        return 0;
-      case 'REDUCED_5':
-      case 'REDUCED':
-        return 5;
-      case 'STANDARD':
-      case 'GST_18':
-      case 'GST18':
-      case 'DEFAULT':
-        return 18;
-      default:
-        return 0;
+    if (clean === 'EXEMPT' || clean === 'ZERO') {
+      return 0;
     }
+
+    if (branchDefault) {
+      return Number(branchDefault.ratePercent ?? 0);
+    }
+
+    return 0;
   }
 
-  if (Number.isFinite(storeTaxRate) && storeTaxRate > 0) {
-    return storeTaxRate;
-  }
-
-  const tenantDefault = taxRates.find((tr) => tr.isDefault);
-  if (tenantDefault) {
-    return Number(tenantDefault.ratePercent ?? 0);
+  if (branchDefault) {
+    return Number(branchDefault.ratePercent ?? 0);
   }
 
   return 0;

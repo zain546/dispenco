@@ -2,6 +2,10 @@ import { IsString, IsNotEmpty, IsNumber, Min, Max, IsBoolean, IsOptional } from 
 
 export class CreateTaxRateDto {
   @IsString()
+  @IsOptional()
+  storeId?: string;
+
+  @IsString()
   @IsNotEmpty()
   code!: string;
 

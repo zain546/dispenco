@@ -87,6 +87,7 @@ export const queryKeys = {
   },
   taxRates: {
     all: ['tax-rates'] as const,
+    byStore: (storeId?: string) => ['tax-rates', { storeId: storeId ?? 'default' }] as const,
   },
   prescriptions: {
     all: (storeId?: string) => ['prescriptions', { storeId: storeId ?? 'all' }] as const,

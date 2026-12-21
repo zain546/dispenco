@@ -36,7 +36,6 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [currency, setCurrency] = useState<string>(DEFAULT_STORE_CURRENCY);
-  const [taxRate, setTaxRate] = useState('0');
   const [expiryAlertDays, setExpiryAlertDays] = useState('180');
   const [receiptFooter, setReceiptFooter] = useState('');
 
@@ -45,7 +44,6 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
     setName(store.name ?? '');
     setAddress(store.address ?? '');
     setCurrency(normalizeCurrencyCode(store.currency));
-    setTaxRate(String(Number(store.taxRate ?? 0)));
     setExpiryAlertDays(String(store.expiryAlertDays ?? 180));
     setReceiptFooter(store.receiptFooter ?? '');
   }, [open, store]);
@@ -56,24 +54,17 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
       name.trim() !== (store.name ?? '').trim() ||
       address.trim() !== (store.address ?? '').trim() ||
       normalizeCurrencyCode(currency) !== normalizeCurrencyCode(store.currency) ||
-      taxRate.trim() === '' ||
-      Number(taxRate) !== Number(store.taxRate ?? 0) ||
       expiryAlertDays.trim() === '' ||
       Number(expiryAlertDays) !== Number(store.expiryAlertDays ?? 180) ||
       receiptFooter.trim() !== (store.receiptFooter ?? '').trim()
     );
-  }, [store, name, address, currency, taxRate, expiryAlertDays, receiptFooter]);
+  }, [store, name, address, currency, expiryAlertDays, receiptFooter]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!store || !isDirty || name.trim().length < 2) return;
 
-    const parsedTax = Number(taxRate);
     const parsedExpiry = Number(expiryAlertDays);
-    if (Number.isNaN(parsedTax) || parsedTax < 0 || parsedTax > 100) {
-      toast.error('Tax rate must be between 0 and 100');
-      return;
-    }
     if (!Number.isInteger(parsedExpiry) || parsedExpiry < 1 || parsedExpiry > 365) {
       toast.error('Expiry alert days must be between 1 and 365');
       return;
@@ -86,7 +77,6 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
           name: name.trim(),
           address: address.trim(),
           currency: normalizeCurrencyCode(currency),
-          taxRate: parsedTax,
           expiryAlertDays: parsedExpiry,
           receiptFooter: receiptFooter.trim(),
         },
@@ -112,7 +102,7 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
             <span className="truncate">Edit Branch — {store?.name}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Update branch details, currency, default tax rate, expiry alert window, and receipt footer.
+            Update branch details, currency, expiry alert window, and receipt footer.
           </DialogDescription>
         </DialogHeader>
 
@@ -147,33 +137,15 @@ export function EditBranchModal({ store, open, onOpenChange }: EditBranchModalPr
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-branch-currency" className="text-xs">
-                Currency
-              </Label>
-              <CurrencySelect
-                id="edit-branch-currency"
-                value={currency}
-                onValueChange={setCurrency}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-branch-tax" className="text-xs">
-                Default Store Tax Rate (%)
-              </Label>
-              <Input
-                id="edit-branch-tax"
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                value={taxRate}
-                onChange={(e) => setTaxRate(e.target.value)}
-                className="h-9 text-xs tabular-nums"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-branch-currency" className="text-xs">
+              Currency
+            </Label>
+            <CurrencySelect
+              id="edit-branch-currency"
+              value={currency}
+              onValueChange={setCurrency}
+            />
           </div>
 
           <div className="space-y-1.5">

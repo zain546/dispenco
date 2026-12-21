@@ -129,6 +129,7 @@ model Store {
   incomingTransfers  StockTransfer[] @relation("TargetStore")
   prescriptions      Prescription[]
   anomalyFlags       AnomalyFlag[]
+  taxRates           TaxRate[]
 
   @@index([tenantId, isActive])
 }
@@ -456,6 +457,7 @@ model AuditLog {
 model TaxRate {
   id          String   @id @default(uuid())
   tenantId    String
+  storeId     String
   code        String
   name        String
   ratePercent Decimal  @db.Decimal(5, 2)
@@ -464,9 +466,10 @@ model TaxRate {
   updatedAt   DateTime @updatedAt
 
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantId, code])
-  @@index([tenantId])
+  @@unique([tenantId, storeId, code])
+  @@index([tenantId, storeId])
 }
 
 enum TransferStatus {

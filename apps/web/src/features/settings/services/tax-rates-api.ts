@@ -2,6 +2,7 @@ import { apiClient } from '@/lib/api';
 
 export interface TaxRateData {
   id?: string;
+  storeId?: string;
   code: string;
   name: string;
   ratePercent: number;
@@ -9,8 +10,10 @@ export interface TaxRateData {
 }
 
 export const taxRatesApi = {
-  getTaxRates: async (): Promise<TaxRateData[]> => {
-    const res = await apiClient.get('/tax-rates');
+  getTaxRates: async (storeId?: string): Promise<TaxRateData[]> => {
+    const res = await apiClient.get('/tax-rates', {
+      params: storeId && storeId !== 'ALL' ? { storeId } : undefined,
+    });
     return res.data;
   },
 

@@ -115,15 +115,15 @@ export function POSTerminal() {
   const { activeStoreId, activeStore, isAllStores, stores, isStoreReady, currency } = useStore();
   const { user: currentUser } = useAuth();
   const { isOwner, isManager, canManageInventory } = usePermissions();
-  const { data: tenantTaxRates = [] } = useTaxRates();
+  const activeBranchId = !isAllStores && activeStoreId ? activeStoreId : activeStore?.id;
+  const { data: branchTaxRates = [] } = useTaxRates(activeBranchId, isStoreReady);
 
   const resolveEffectiveTaxRate = useCallback(
     (taxCode?: string | null) =>
       resolveTaxRateFromCode(taxCode, {
-        taxRates: tenantTaxRates,
-        storeTaxRate: activeStore?.taxRate,
+        taxRates: branchTaxRates,
       }),
-    [tenantTaxRates, activeStore?.taxRate],
+    [branchTaxRates],
   );
 
   const resolveEffectiveTaxRateRef = useRef(resolveEffectiveTaxRate);
