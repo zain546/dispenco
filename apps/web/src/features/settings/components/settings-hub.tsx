@@ -133,7 +133,7 @@ export function SettingsHub() {
   ];
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-8">
+    <div className="space-y-6 pb-8">
       {/* Header */}
       <div className="border-b border-border/70 pb-4">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
