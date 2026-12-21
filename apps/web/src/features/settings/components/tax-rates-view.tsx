@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Percent, Plus, Pencil, Sparkles, Star, Trash2 } from 'lucide-react';
+import { Percent, Plus, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -219,8 +219,11 @@ export function TaxRatesView() {
                               {rate.code}
                             </span>
                             {rate.isDefault && (
-                              <Badge variant="secondary" className="text-[10px] gap-1">
-                                <Star className="size-2.5 fill-current" />
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] font-semibold gap-1.5 px-2 py-0.5 bg-primary/12 text-primary border-primary/30"
+                              >
+                                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                                 Default
                               </Badge>
                             )}
@@ -295,15 +298,18 @@ export function TaxRatesView() {
                         </TableCell>
                         <TableCell>
                           {rate.isDefault ? (
-                            <Badge variant="secondary" className="text-[10px] gap-1">
-                              <Star className="size-2.5 fill-current" />
+                            <Badge
+                              variant="outline"
+                              className="text-[11px] font-semibold gap-1.5 px-2.5 py-0.5 bg-primary/12 text-primary border-primary/30"
+                            >
+                              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                               Default
                             </Badge>
                           ) : (
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                              className="h-7 px-2.5 text-[11px] font-medium text-muted-foreground hover:text-primary hover:bg-primary/10"
                               disabled={isSaving}
                               onClick={() => void handleSetDefault(rate)}
                             >
