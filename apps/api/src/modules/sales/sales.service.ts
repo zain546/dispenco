@@ -39,8 +39,9 @@ export class SalesService {
         quantity: number;
         unitPrice: any;
         discount: any;
+        taxRate?: any;
         taxApplied: any;
-        product: { name: string; unit: string };
+        product: { name: string; unit: string; taxCode?: string | null };
         batch: { batchNumber: string; expiryDate?: Date | null };
       }>;
     },
@@ -95,6 +96,8 @@ export class SalesService {
           unitPrice: Number(si.unitPrice),
           discount: Number(si.discount),
           discountAmount: Number(si.discount),
+          taxRate: si.taxRate !== undefined && si.taxRate !== null ? Number(si.taxRate) : undefined,
+          taxCode: si.product.taxCode ?? null,
           taxApplied: Number(si.taxApplied),
           taxAmount: Number(si.taxApplied),
           lineTotal: Number(si.unitPrice) * si.quantity - Number(si.discount) + Number(si.taxApplied),

@@ -11,10 +11,12 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { SaleResponse, salesApi } from '@/features/sales/services/sales-api';
+import { SaleItemData, SaleResponse, salesApi } from '@/features/sales/services/sales-api';
+import type { TaxRateData } from '@/features/settings/services/tax-rates-api';
 import { formatCurrency } from '@/lib/format';
 import { useAuth } from '@/context/auth-context';
 import { useStore } from '@/context/store-context';
+import { useTaxRates } from '@/features/settings/hooks/use-settings-queries';
 import { getErrorMessage } from '@/lib/errors';
 import { getPosPreferences } from '@/lib/pos-preferences';
 import {
@@ -46,6 +48,94 @@ function WhatsAppIcon({ className = 'size-3.5' }: { className?: string }) {
   );
 }
 
+function formatTaxPercent(rate: number): string {
+  return `${Number(rate.toFixed(2))}%`;
+}
+
+function formatSingleTaxLabel(
+  item: Pick<SaleItemData, 'taxCode' | 'taxRate'>,
+  tenantTaxRates: TaxRateData[],
+  storeTaxRate: number,
+): string | null {
+  const rawCode = item.taxCode?.trim().toUpperCase();
+  const matchedProfile = rawCode
+    ? tenantTaxRates.find((tr) => tr.code.toUpperCase() === rawCode)
+    : undefined;
+  const itemRate =
+    typeof item.taxRate === 'number' && item.taxRate > 0
+      ? item.taxRate
+      : matchedProfile
+        ? Number(matchedProfile.ratePercent)
+        : undefined;
+
+  const rateStr = itemRate !== undefined ? formatTaxPercent(itemRate) : null;
+  const rateDigits = itemRate !== undefined ? String(Number(itemRate.toFixed(2))) : null;
+
+  const cleanCode = (code: string) => {
+    if (!rateDigits) return code;
+    const stripped = code.replace(new RegExp(`[_-]?${rateDigits}$`), '').replace(/[_-]+$/, '');
+    return stripped || code;
+  };
+
+  if (matchedProfile) {
+    const shortName = matchedProfile.name.replace(/\s*\([^)]*\)\s*/g, '').trim();
+    const label = shortName && shortName.length <= 22 ? shortName : cleanCode(matchedProfile.code);
+    return rateStr ? `${label}, ${rateStr}` : label;
+  }
+
+  if (rawCode) {
+    const label = cleanCode(rawCode);
+    return rateStr ? `${label}, ${rateStr}` : label;
+  }
+
+  if (itemRate !== undefined && rateStr) {
+    const defaultProfile = tenantTaxRates.find(
+      (tr) => Number(tr.ratePercent) === itemRate && tr.isDefault,
+    );
+    if (defaultProfile) {
+      const shortName = defaultProfile.name.replace(/\s*\([^)]*\)\s*/g, '').trim();
+      const label = shortName && shortName.length <= 22 ? shortName : cleanCode(defaultProfile.code);
+      return `${label}, ${rateStr}`;
+    }
+    if (storeTaxRate > 0 && Math.abs(storeTaxRate - itemRate) < 0.01) {
+      return `Store Default, ${rateStr}`;
+    }
+    return rateStr;
+  }
+
+  return null;
+}
+
+function getSaleTaxLabel(
+  sale: SaleResponse,
+  tenantTaxRates: TaxRateData[],
+  storeTaxRate: number,
+): string {
+  const taxedItems = (sale.items || []).filter((it) => Number(it.taxApplied ?? 0) > 0);
+  const descriptorSet = new Set<string>();
+
+  for (const item of taxedItems) {
+    const label = formatSingleTaxLabel(item, tenantTaxRates, storeTaxRate);
+    if (label) descriptorSet.add(label);
+  }
+
+  const descriptors = Array.from(descriptorSet);
+  if (descriptors.length === 1) return descriptors[0];
+  if (descriptors.length === 2) return descriptors.join(' · ');
+  if (descriptors.length > 2) return 'Mixed Rates';
+
+  const base = Math.max(0, Number(sale.totalAmount ?? 0) - Number(sale.taxAmount ?? 0));
+  if (base > 0) {
+    const derivedRate = (Number(sale.taxAmount) / base) * 100;
+    if (storeTaxRate > 0 && Math.abs(storeTaxRate - derivedRate) < 0.1) {
+      return `Store Default, ${formatTaxPercent(storeTaxRate)}`;
+    }
+    return `GST/VAT, ${formatTaxPercent(derivedRate)}`;
+  }
+
+  return 'GST/VAT';
+}
+
 export function ReceiptModal({
   open,
   onOpenChange,
@@ -55,6 +145,7 @@ export function ReceiptModal({
 }: ReceiptModalProps) {
   const { user: currentUser } = useAuth();
   const { activeStore } = useStore();
+  const { data: tenantTaxRates = [] } = useTaxRates();
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const lastAutoPrintedSaleIdRef = useRef<string | null>(null);
 
@@ -220,7 +311,9 @@ export function ReceiptModal({
                 )}
                 {Number(sale.taxAmount ?? 0) > 0 && (
                   <div className="flex justify-between text-muted-foreground">
-                    <span>Tax:</span>
+                    <span>
+                      Tax ({getSaleTaxLabel(sale, tenantTaxRates, Number(activeStore?.taxRate ?? 0))}):
+                    </span>
                     <span className="font-medium text-foreground tabular-nums">
                       +{formatCurrency(Number(sale.taxAmount))}
                     </span>
@@ -242,21 +335,27 @@ export function ReceiptModal({
               Purchased Items ({sale.items?.length || 0})
             </p>
             <div className="max-h-40 overflow-y-auto divide-y divide-border/60 border border-border/60 rounded-xl p-2 bg-card custom-scrollbar">
-              {(sale.items || []).map((item) => (
-                <div key={item.id} className="py-1.5 flex items-center justify-between text-xs">
-                  <div className="min-w-0 pr-2">
-                    <p className="font-semibold text-foreground leading-tight truncate">{item.productName}</p>
-                    <p className="text-micro text-muted-foreground">
-                      {item.quantity} {item.unit} x {formatCurrency(item.unitPrice)}
-                      {item.batchNumber ? ` (Batch ${item.batchNumber})` : ''}
-                      {Number(item.taxApplied ?? 0) > 0
-                        ? ` • Tax ${formatCurrency(Number(item.taxApplied))}`
-                        : ''}
-                    </p>
+              {(sale.items || []).map((item) => {
+                const itemTaxLabel =
+                  Number(item.taxApplied ?? 0) > 0
+                    ? formatSingleTaxLabel(item, tenantTaxRates, Number(activeStore?.taxRate ?? 0))
+                    : null;
+                return (
+                  <div key={item.id} className="py-1.5 flex items-center justify-between text-xs">
+                    <div className="min-w-0 pr-2">
+                      <p className="font-semibold text-foreground leading-tight truncate">{item.productName}</p>
+                      <p className="text-micro text-muted-foreground">
+                        {item.quantity} {item.unit} x {formatCurrency(item.unitPrice)}
+                        {item.batchNumber ? ` (Batch ${item.batchNumber})` : ''}
+                        {Number(item.taxApplied ?? 0) > 0
+                          ? ` • Tax${itemTaxLabel ? ` (${itemTaxLabel})` : ''} ${formatCurrency(Number(item.taxApplied))}`
+                          : ''}
+                      </p>
+                    </div>
+                    <span className="font-bold tabular-nums text-foreground shrink-0">{formatCurrency(item.lineTotal)}</span>
                   </div>
-                  <span className="font-bold tabular-nums text-foreground shrink-0">{formatCurrency(item.lineTotal)}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
