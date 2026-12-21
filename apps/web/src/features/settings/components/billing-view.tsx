@@ -207,7 +207,14 @@ export function BillingView() {
   const isExpired = subscription?.isExpired || rawStatus === 'EXPIRED';
   const isTrial = (subscription?.isTrial || rawStatus === 'TRIALING') && !isExpired;
   const isActive = (rawStatus === 'ACTIVE' || (!isTrial && !isExpired)) && !isExpired;
-  const daysLeft = subscription?.daysRemaining ?? 0;
+  const daysLeft = Math.max(0, subscription?.daysRemaining ?? 0);
+  const daysLeftLabel =
+    daysLeft === 0
+      ? 'Renews today'
+      : daysLeft === 1
+        ? '1 day left'
+        : `${daysLeft} days left`;
+  const isExpiringSoon = !isExpired && daysLeft <= 7;
   const trialProgress = isTrial ? Math.max(0, Math.min(100, Math.round(((30 - daysLeft) / 30) * 100))) : 100;
 
   // Next Renewal or Trial End Date (Never returns N/A if date exists)
@@ -298,23 +305,47 @@ export function BillingView() {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 sm:p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-2">
+        <div
+          className={`rounded-2xl border p-4 sm:p-5 shadow-xs ${
+            isExpiringSoon
+              ? 'border-warning/30 bg-warning/10'
+              : 'border-success/25 bg-success/[0.07]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="size-8 sm:size-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="size-4.5 text-emerald-400" />
+              <div
+                className={`size-8 sm:size-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  isExpiringSoon
+                    ? 'bg-warning/15 text-warning'
+                    : 'bg-success/15 text-success'
+                }`}
+              >
+                <CheckCircle2 className="size-4.5" />
               </div>
-              <h3 className="font-semibold text-foreground text-sm sm:text-base leading-snug truncate">
-                Subscription Active
-              </h3>
+              <div className="min-w-0">
+                <h3 className="font-semibold text-foreground text-sm sm:text-base leading-snug truncate">
+                  Subscription Active
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                  {effectiveDate
+                    ? `Active through ${formatDate(effectiveDate)}. All pharmacy POS, inventory, and AI features are unlocked.`
+                    : 'Your monthly subscription is active. All pharmacy POS, inventory, and AI features are unlocked.'}
+                </p>
+              </div>
             </div>
-            <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white font-semibold text-[11px] sm:text-xs px-2.5 py-0.5 rounded-lg shrink-0">
-              Active
+            <Badge
+              variant="outline"
+              className={`font-semibold text-[11px] sm:text-xs px-2.5 py-1 rounded-lg gap-1.5 tabular-nums shrink-0 ${
+                isExpiringSoon
+                  ? 'border-warning/35 bg-warning/15 text-warning'
+                  : 'border-success/30 bg-success/15 text-success'
+              }`}
+            >
+              <Clock className="size-3.5" aria-hidden="true" />
+              <span>{daysLeftLabel}</span>
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-            Your monthly subscription is active. All pharmacy point-of-sale, inventory, and AI features are fully unlocked.
-          </p>
         </div>
       )}
 
@@ -364,11 +395,25 @@ export function BillingView() {
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {/* Cycle Details - clean responsive 2-column metadata box */}
-            <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/60 divide-y sm:divide-y-0 sm:grid sm:grid-cols-2 gap-4 divide-border/40 text-xs">
+            {/* Cycle Details - clean responsive 3-column metadata box */}
+            <div className="p-3.5 sm:p-4 rounded-xl bg-muted/30 border border-border/60 divide-y sm:divide-y-0 sm:grid sm:grid-cols-3 gap-4 divide-border/40 text-xs">
               <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start pb-2.5 sm:pb-0">
                 <span className="text-muted-foreground text-[11px]">Billing Cycle</span>
                 <span className="font-semibold text-foreground sm:mt-0.5">Monthly (30 Days)</span>
+              </div>
+              <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start py-2.5 sm:py-0">
+                <span className="text-muted-foreground text-[11px]">Time Remaining</span>
+                <span
+                  className={`font-semibold tabular-nums sm:mt-0.5 ${
+                    isExpired
+                      ? 'text-destructive'
+                      : isExpiringSoon
+                        ? 'text-warning'
+                        : 'text-foreground'
+                  }`}
+                >
+                  {isExpired ? 'Expired' : daysLeftLabel}
+                </span>
               </div>
               <div className="flex sm:flex-col justify-between sm:justify-start items-center sm:items-start pt-2.5 sm:pt-0">
                 <span className="text-muted-foreground text-[11px]">
