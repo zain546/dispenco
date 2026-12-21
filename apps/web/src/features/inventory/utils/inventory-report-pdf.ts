@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import { formatCategory, formatUnitPlural } from './inventory-formatters';
 import { formatCurrency } from '@/lib/format';
+import { resolveBrandPrimaryRgb } from '@/lib/brand-colors';
 
 export interface InventoryStockReportPdfOptions {
   storeName: string;
@@ -82,7 +83,7 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
   const contentWidth = pageWidth - margin * 2; // 182
   let y = 16;
 
-  const primaryColor = [15, 118, 110]; // #0f766e Teal
+  const primaryColor = resolveBrandPrimaryRgb();
   const darkColor = [15, 23, 42]; // #0f172a Slate 900
   const mutedColor = [100, 116, 139]; // Slate 500
   const borderColor = [226, 232, 240]; // Slate 200
@@ -115,7 +116,9 @@ export async function generateInventoryStockPdfDoc(options: InventoryStockReport
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2]);
-  doc.text(storeAddress || 'Main Pharmacy Facility • Healthcare Dispensary', margin, y);
+  if (storeAddress?.trim()) {
+    doc.text(storeAddress.trim(), margin, y);
+  }
 
   const nowStr = new Date().toLocaleString('en-PK', {
     day: '2-digit',

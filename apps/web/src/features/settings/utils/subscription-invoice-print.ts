@@ -1,5 +1,6 @@
 import { STARTER_PLAN } from '@dispenco/types';
 import { marketingConfig } from '@/components/marketing/config';
+import { resolveBrandPrimaryHex } from '@/lib/brand-colors';
 import { escapeHtml, printHtmlInIframe } from '@/lib/print-html';
 import type { SubscriptionInfo } from '../services/billing-api';
 
@@ -24,6 +25,7 @@ export function buildSubscriptionInvoiceHtml(
 ): string {
   const formattedAmount = `${STARTER_PLAN.currency} ${inv.amount.toLocaleString('en-PK')}`;
   const coverage = `${formatInvoiceDate(inv.billingPeriodStart)} – ${formatInvoiceDate(inv.billingPeriodEnd)}`;
+  const brandPrimary = resolveBrandPrimaryHex();
 
   return `<!doctype html>
 <html>
@@ -32,8 +34,8 @@ export function buildSubscriptionInvoiceHtml(
     <title>Invoice ${escapeHtml(inv.invoiceNumber)} — Dispenco</title>
     <style>
       body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 32px; }
-      .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #007492; padding-bottom: 16px; margin-bottom: 24px; }
-      .brand { font-size: 22px; font-weight: 700; color: #007492; }
+      .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid ${brandPrimary}; padding-bottom: 16px; margin-bottom: 24px; }
+      .brand { font-size: 22px; font-weight: 700; color: ${brandPrimary}; }
       .muted { color: #6b7280; font-size: 12px; }
       .badge { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; border: 1px solid #059669; color: #047857; background: #ecfdf5; }
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; font-size: 13px; }

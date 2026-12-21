@@ -1,5 +1,6 @@
 import { SaleDetailResponse, SaleResponse } from '../services/sales-api';
 import { formatCurrency, formatDateTime, getActiveCurrency } from '@/lib/format';
+import { resolveBrandPrimaryRgb } from '@/lib/brand-colors';
 import { toast } from 'sonner';
 
 export interface PharmacyBrandingOptions {
@@ -31,7 +32,7 @@ export async function downloadA4TaxInvoicePdf(
       format: 'a4', // 210 x 297 mm
     });
 
-    const primaryColor = [15, 76, 129]; // Refined navy brand color
+    const primaryColor = resolveBrandPrimaryRgb();
     const darkColor = [30, 41, 59];
     const mutedColor = [100, 116, 139];
     const lightBg = [248, 250, 252];
@@ -42,9 +43,7 @@ export async function downloadA4TaxInvoicePdf(
       (sale as any).store?.name ||
       'Dispenco Pharmacy Dispensary';
     const storeAddress =
-      branding?.address ||
-      (sale as any).store?.address ||
-      'Main Commercial Area, Healthcare District';
+      (branding?.address || (sale as any).store?.address || '').trim() || null;
     const dslNo =
       branding?.dslNumber ||
       (sale as any).store?.dslNumber ||
@@ -77,8 +76,12 @@ export async function downloadA4TaxInvoicePdf(
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8.5);
     pdf.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2]);
-    const phonePart = phoneNo ? ` • Phone: ${phoneNo}` : '';
-    pdf.text(`${storeAddress}${phonePart}`, 14, currentY);
+    const headerSubline = [storeAddress, phoneNo ? `Phone: ${phoneNo}` : null]
+      .filter(Boolean)
+      .join(' • ');
+    if (headerSubline) {
+      pdf.text(headerSubline, 14, currentY);
+    }
 
     pdf.setFont('helvetica', 'bold');
     pdf.text(`ORIGINAL FOR RECIPIENT`, 196, currentY, { align: 'right' });
