@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   ShieldAlert,
@@ -260,14 +260,23 @@ function formatAuditNarrative(log: AuditLogItem): FormattedNarrative {
 }
 
 export function AuditComplianceView() {
-  const { activeStore } = useStore();
+  const { activeStore, isStoreReady } = useStore();
 
   const [preset, setPreset] = useState<PresetRange>('30d');
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const [page, setPage] = useState(1);
+  const [calendarDay, setCalendarDay] = useState(() => new Date().toISOString().split('T')[0]);
   const limit = 25;
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const today = new Date().toISOString().split('T')[0];
+      setCalendarDay((prev) => (prev !== today ? today : prev));
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -300,8 +309,12 @@ export function AuditComplianceView() {
   };
 
   const { startDate, endDate } = useMemo(
-    () => calculateDateRange(preset),
-    [preset],
+    () => {
+      // Depend on calendarDay so relative presets recalculate cleanly across midnight rollovers and manual refreshes
+      void calendarDay;
+      return calculateDateRange(preset);
+    },
+    [preset, calendarDay],
   );
 
   const summaryParams = useMemo<AuditLogFilterParams>(() => {
@@ -329,39 +342,59 @@ export function AuditComplianceView() {
 
   const {
     data: logsRes,
-    isLoading,
+    isLoading: isLogsLoading,
     isFetching: isLogsFetching,
+    isPlaceholderData: isLogsPlaceholder,
     error: logsError,
     refetch: refetchLogs,
-  } = useAuditLogs(logsParams);
+  } = useAuditLogs(logsParams, { enabled: isStoreReady });
 
   const {
     data: summary = null,
     isLoading: isSummaryLoading,
     isFetching: isSummaryFetching,
+    isPlaceholderData: isSummaryPlaceholder,
+    isError: isSummaryError,
+    error: summaryError,
     refetch: refetchSummary,
-  } = useAuditSummary(summaryParams);
+  } = useAuditSummary(summaryParams, { enabled: isStoreReady });
 
+  const isLoading = !isStoreReady || isLogsLoading;
   const items = logsRes?.items ?? [];
   const totalPages = logsRes?.pagination.totalPages || 1;
   const totalCount = logsRes?.pagination.total || 0;
   const fetchError = logsError
     ? getErrorMessage(logsError, 'Failed to load compliance audit logs')
     : null;
+  const summaryErrorMessage = isSummaryError
+    ? getErrorMessage(summaryError, 'Failed to load audit summary metrics')
+    : null;
   const isRefreshing = isLogsFetching || isSummaryFetching;
+  const isExportBlocked =
+    !isStoreReady ||
+    isLogsPlaceholder ||
+    isSummaryPlaceholder ||
+    isSummaryError ||
+    !summary ||
+    items.length === 0;
 
   const handleRefresh = () => {
+    const today = new Date().toISOString().split('T')[0];
+    if (today !== calendarDay) {
+      setCalendarDay(today);
+      return;
+    }
     void refetchLogs();
     void refetchSummary();
   };
 
   const handleExportCsv = async () => {
+    if (isExportBlocked) return;
     setIsExportingCsv(true);
     try {
-      const { startDate, endDate } = calculateDateRange(preset);
-      const params: any = { startDate, endDate };
+      const params: AuditLogFilterParams = { startDate, endDate };
       if (category !== 'all') params.category = category;
-      if (search.trim()) params.search = search.trim();
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
 
       await auditApi.downloadAuditCsv(params);
       toast.success('Inspection audit CSV downloaded');
@@ -375,6 +408,7 @@ export function AuditComplianceView() {
   };
 
   const handleExportPdf = async () => {
+    if (isExportBlocked) return;
     setIsExportingPdf(true);
     try {
       const categoryLabel =
@@ -492,7 +526,7 @@ export function AuditComplianceView() {
                 size="sm"
                 variant="outline"
                 onClick={handleExportCsv}
-                disabled={isExportingCsv || items.length === 0}
+                disabled={isExportingCsv || isExportBlocked}
                 className="h-8 px-2.5 gap-1 text-xs font-semibold cursor-pointer shadow-2xs"
                 title="Download CSV"
               >
@@ -507,7 +541,7 @@ export function AuditComplianceView() {
               <Button
                 size="sm"
                 onClick={handleExportPdf}
-                disabled={isExportingPdf || items.length === 0}
+                disabled={isExportingPdf || isExportBlocked}
                 className="h-8 px-2.5 gap-1 text-xs font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer"
                 title="Export Inspection PDF"
               >
@@ -527,7 +561,7 @@ export function AuditComplianceView() {
               size="sm"
               variant="outline"
               onClick={handleExportCsv}
-              disabled={isExportingCsv || items.length === 0}
+              disabled={isExportingCsv || isExportBlocked}
               className="h-9 px-3 gap-1.5 text-xs font-semibold cursor-pointer shadow-2xs"
             >
               {isExportingCsv ? (
@@ -541,7 +575,7 @@ export function AuditComplianceView() {
             <Button
               size="sm"
               onClick={handleExportPdf}
-              disabled={isExportingPdf || items.length === 0}
+              disabled={isExportingPdf || isExportBlocked}
               className="h-9 px-3.5 gap-1.5 text-xs font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer"
             >
               {isExportingPdf ? (
@@ -555,39 +589,58 @@ export function AuditComplianceView() {
         </CardContent>
       </Card>
 
+      {summaryErrorMessage && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-destructive font-medium">
+            <AlertTriangle className="size-4 shrink-0" />
+            <span>Audit summary unavailable ({summaryErrorMessage}). Exports are paused until metrics reload.</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refetchSummary()}
+            disabled={isSummaryFetching}
+            className="h-7 px-2.5 text-xs shrink-0 self-start sm:self-auto"
+          >
+            Retry Summary
+          </Button>
+        </div>
+      )}
+
       {/* KPI Cards: 2-column grid on mobile, 4-column on desktop */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <StatCard
           title="Total Audit Events"
-          value={summary?.totalEvents ?? totalCount}
+          value={isSummaryError ? '--' : (summary?.totalEvents ?? totalCount)}
           caption="Logged in time window"
           icon={ShieldCheck}
           variant="default"
-          isLoading={isSummaryLoading && !summary}
+          isLoading={!isStoreReady || (isSummaryLoading && !summary)}
         />
         <StatCard
           title="Sale Voids & Reversals"
-          value={summary?.voidsCount ?? 0}
+          value={isSummaryError ? '--' : (summary?.voidsCount ?? 0)}
           caption="Transaction cancellations"
           icon={AlertTriangle}
-          variant={summary && summary.voidsCount > 0 ? 'destructive' : 'default'}
-          isLoading={isSummaryLoading && !summary}
+          variant={!isSummaryError && summary && summary.voidsCount > 0 ? 'destructive' : 'default'}
+          isLoading={!isStoreReady || (isSummaryLoading && !summary)}
         />
         <StatCard
           title="Stock Adjustments"
-          value={summary?.stockAdjustmentsCount ?? 0}
+          value={isSummaryError ? '--' : (summary?.stockAdjustmentsCount ?? 0)}
           caption="Shrinkage, damage, expiry"
           icon={Package}
-          variant={summary && summary.stockAdjustmentsCount > 0 ? 'warning' : 'default'}
-          isLoading={isSummaryLoading && !summary}
+          variant={!isSummaryError && summary && summary.stockAdjustmentsCount > 0 ? 'warning' : 'default'}
+          isLoading={!isStoreReady || (isSummaryLoading && !summary)}
         />
         <StatCard
           title="Security & Permissions"
-          value={summary?.securityEventsCount ?? 0}
+          value={isSummaryError ? '--' : (summary?.securityEventsCount ?? 0)}
           caption="Roles, keys, invitations"
           icon={Key}
           variant="default"
-          isLoading={isSummaryLoading && !summary}
+          isLoading={!isStoreReady || (isSummaryLoading && !summary)}
         />
       </div>
 

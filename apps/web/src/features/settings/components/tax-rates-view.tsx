@@ -501,7 +501,7 @@ export function TaxRatesView() {
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={`Delete tax rate "${deleteTarget?.name ?? ''}"?`}
-        description="Existing historical sales are unaffected. Products referencing this tax code will fall back to this branch's default tax rate (or 0% if none is set)."
+        description="Existing historical sales are unaffected. Products referencing this tax code will fall back to this branch's default tax rate (or 0% if none is set), except products retaining EXEMPT or ZERO codes still defined in another branch which continue to resolve at 0%."
         confirmLabel="Delete Tax Rate"
         variant="destructive"
         isLoading={deleteMutation.isPending}

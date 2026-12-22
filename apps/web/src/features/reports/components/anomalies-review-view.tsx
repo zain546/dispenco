@@ -326,7 +326,7 @@ function formatVarianceMetrics(
 }
 
 export function AnomaliesReviewView() {
-  const { stores, activeStore, activeStoreId, isAllStores } = useStore();
+  const { stores, activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
 
   const [statusFilter, setStatusFilter] = useState<AnomalyStatus | 'ALL'>('ALL');
   const [typeFilter, setTypeFilter] = useState<AnomalyType | 'ALL'>('ALL');
@@ -338,17 +338,24 @@ export function AnomaliesReviewView() {
 
   const {
     data: flagsRes,
-    isLoading,
+    isLoading: isFlagsLoading,
     isFetching,
+    isPlaceholderData,
     error: flagsError,
     refetch: refetchFlags,
-  } = useAnomalies({
-    status: statusFilter !== 'ALL' ? statusFilter : undefined,
-    type: typeFilter !== 'ALL' ? typeFilter : undefined,
-    storeId: storeParam,
-    page,
-    limit,
-  });
+  } = useAnomalies(
+    {
+      status: statusFilter !== 'ALL' ? statusFilter : undefined,
+      type: typeFilter !== 'ALL' ? typeFilter : undefined,
+      storeId: storeParam,
+      page,
+      limit,
+    },
+    { enabled: isStoreReady },
+  );
+
+  const isLoading = !isStoreReady || isFlagsLoading;
+  const isReviewDisabled = isPlaceholderData || !isStoreReady;
 
   const {
     data: summary = null,
@@ -497,7 +504,7 @@ export function AnomaliesReviewView() {
               <Button
                 size="sm"
                 onClick={handleRunScan}
-                disabled={isScanning}
+                disabled={isScanning || !isStoreReady}
                 className="h-8 px-2.5 gap-1.5 text-xs font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer"
                 title="Run integrity scan"
               >
@@ -517,7 +524,7 @@ export function AnomaliesReviewView() {
               variant="outline"
               size="sm"
               onClick={handleRefresh}
-              disabled={isRefreshing || isScanning}
+              disabled={isRefreshing || isScanning || !isStoreReady}
               className="h-9 gap-1.5 text-xs font-semibold cursor-pointer"
             >
               <RefreshCw
@@ -529,7 +536,7 @@ export function AnomaliesReviewView() {
             <Button
               size="sm"
               onClick={handleRunScan}
-              disabled={isScanning}
+              disabled={isScanning || !isStoreReady}
               className="h-9 gap-2 text-xs font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer"
             >
               <Sparkles
@@ -881,6 +888,7 @@ export function AnomaliesReviewView() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleOpenReview(flag)}
+                          disabled={isReviewDisabled}
                           className="h-7 text-xs font-semibold gap-1 px-2.5 bg-card hover:bg-muted cursor-pointer shadow-2xs"
                         >
                           <Eye className="size-3 text-primary" />
@@ -1028,6 +1036,7 @@ export function AnomaliesReviewView() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleOpenReview(flag)}
+                              disabled={isReviewDisabled}
                               className="h-8 text-xs gap-1.5"
                             >
                               <Eye className="size-3.5" />

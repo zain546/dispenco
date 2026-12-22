@@ -64,10 +64,14 @@ export function TransfersManager() {
   const scopedStoreId = !isAllStores && activeStoreId ? activeStoreId : undefined;
   const {
     data: transfers = [],
-    isLoading: loading,
+    isLoading: isTransfersLoading,
+    isFetching: isTransfersFetching,
+    isPlaceholderData,
     error: transfersError,
     refetch: refetchTransfers,
   } = useTransfers(scopedStoreId, { enabled: isStoreReady });
+  const loading = !isStoreReady || isTransfersLoading;
+  const isTransferActionBlocked = !isStoreReady || isPlaceholderData;
   const cancelTransferMutation = useCancelTransfer();
   const cancelling = cancelTransferMutation.isPending;
 
@@ -80,8 +84,9 @@ export function TransfersManager() {
   }, [transfersError]);
 
   const fetchTransfers = useCallback(() => {
+    if (!isStoreReady) return;
     void refetchTransfers();
-  }, [refetchTransfers]);
+  }, [isStoreReady, refetchTransfers]);
 
   const handleOpenDispatch = (transfer: StockTransfer) => {
     setSelectedTransfer(transfer);
@@ -198,15 +203,16 @@ export function TransfersManager() {
               variant="outline"
               size="sm"
               onClick={fetchTransfers}
-              disabled={loading}
+              disabled={!isStoreReady || loading || isTransfersFetching}
               className="h-8 gap-1.5 text-xs font-medium"
             >
-              <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`size-3.5 ${loading || isTransfersFetching ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </Button>
             <Button
               size="sm"
               onClick={() => setRequestModalOpen(true)}
+              disabled={isTransferActionBlocked}
               className="gap-1.5 text-xs h-8 font-semibold shadow-xs"
             >
               <Plus className="size-3.5" />
@@ -471,24 +477,24 @@ export function TransfersManager() {
         </Card>
       </div>
 
-      {/* Modals & Drawers */}
+      {/* Modals & Drawers — mutation hooks already invalidate and refetch the transfers list */}
       <RequestTransferModal
         isOpen={requestModalOpen}
         onClose={() => setRequestModalOpen(false)}
-        onSuccess={fetchTransfers}
+        onSuccess={() => undefined}
       />
 
       <DispatchTransferModal
         isOpen={dispatchModalOpen}
         onClose={() => setDispatchModalOpen(false)}
-        onSuccess={fetchTransfers}
+        onSuccess={() => undefined}
         transfer={selectedTransfer}
       />
 
       <ReceiveTransferModal
         isOpen={receiveModalOpen}
         onClose={() => setReceiveModalOpen(false)}
-        onSuccess={fetchTransfers}
+        onSuccess={() => undefined}
         transfer={selectedTransfer}
       />
 

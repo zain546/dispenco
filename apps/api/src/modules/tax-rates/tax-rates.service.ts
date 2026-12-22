@@ -56,7 +56,11 @@ export class TaxRatesService {
 
     const created = await this.prisma.$transaction(async (tx) => {
       if (dto.isDefault) {
-        await tx.$queryRawUnsafe(`SELECT id FROM "Store" WHERE id = $1 FOR UPDATE`, targetStoreId);
+        await tx.$queryRawUnsafe(
+          `SELECT id FROM "Store" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+          targetStoreId,
+          tenantId,
+        );
         await tx.taxRate.updateMany({
           where: { tenantId, storeId: targetStoreId },
           data: { isDefault: false },
@@ -121,8 +125,31 @@ export class TaxRatesService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      if (normalizedCode && normalizedCode !== current.code) {
+        // Serialize cross-branch code renames so shared Product.taxCode references cannot race
+        await tx.$queryRawUnsafe(`SELECT id FROM "Tenant" WHERE id = $1 FOR UPDATE`, tenantId);
+        const [usedByOtherBranch, referencedProducts] = await Promise.all([
+          tx.taxRate.count({
+            where: { tenantId, code: current.code, id: { not: id } },
+          }),
+          tx.product.count({
+            where: { tenantId, taxCode: current.code },
+          }),
+        ]);
+
+        if (usedByOtherBranch > 0 && referencedProducts > 0) {
+          throw new ConflictException(
+            `Cannot rename tax code '${current.code}' because another branch also uses it and ${referencedProducts} product(s) reference it. Create a new tax code instead or reassign those products first.`,
+          );
+        }
+      }
+
       if (dto.isDefault) {
-        await tx.$queryRawUnsafe(`SELECT id FROM "Store" WHERE id = $1 FOR UPDATE`, current.storeId);
+        await tx.$queryRawUnsafe(
+          `SELECT id FROM "Store" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+          current.storeId,
+          tenantId,
+        );
         await tx.taxRate.updateMany({
           where: { tenantId, storeId: current.storeId, id: { not: id } },
           data: { isDefault: false },
@@ -164,6 +191,7 @@ export class TaxRatesService {
   async remove(tenantId: string, id: string) {
     const current = await this.findOne(tenantId, id);
     const deleted = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(`SELECT id FROM "Tenant" WHERE id = $1 FOR UPDATE`, tenantId);
       const deletedRow = await tx.taxRate.delete({
         where: { id },
       });

@@ -54,7 +54,7 @@ export function useDispatchTransfer() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root }),
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
       ]);
     },
@@ -69,7 +69,7 @@ export function useReceiveTransfer() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root }),
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
       ]);
     },
@@ -84,7 +84,7 @@ export function useCancelTransfer() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root }),
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
       ]);
     },

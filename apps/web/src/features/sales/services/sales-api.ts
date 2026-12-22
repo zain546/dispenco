@@ -106,6 +106,7 @@ export interface SaleDetailResponse {
 
 export interface SaleResponse {
   id: string;
+  storeId?: string;
   receiptNumber: string;
   totalAmount: number;
   discountAmount: number;

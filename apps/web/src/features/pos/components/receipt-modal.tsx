@@ -137,7 +137,7 @@ export function ReceiptModal({
 }: ReceiptModalProps) {
   const { user: currentUser } = useAuth();
   const { activeStore } = useStore();
-  const { data: branchTaxRates = [] } = useTaxRates(activeStore?.id);
+  const { data: branchTaxRates = [] } = useTaxRates(sale?.storeId || activeStore?.id);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const lastAutoPrintedSaleIdRef = useRef<string | null>(null);
 

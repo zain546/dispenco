@@ -29,7 +29,7 @@ export function useBulkPricePush() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root }),
       ]);
     },
   });
@@ -43,7 +43,7 @@ export function useBroadcastSetting() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root }),
       ]);
     },
   });

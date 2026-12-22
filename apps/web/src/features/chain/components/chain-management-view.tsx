@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Building2,
   Store,
@@ -83,11 +83,14 @@ export function ChainManagementView() {
     }
   }, [overviewError]);
 
+  const hasInitializedTargetsRef = useRef(false);
+
   useEffect(() => {
-    if (data?.stores && data.stores.length > 0) {
+    if (data?.stores && data.stores.length > 0 && !hasInitializedTargetsRef.current) {
+      hasInitializedTargetsRef.current = true;
       const allIds = data.stores.map((s) => s.id);
-      setSelectedTargetStores((prev) => (prev.length === 0 ? allIds : prev));
-      setBroadcastTargetStores((prev) => (prev.length === 0 ? allIds : prev));
+      setSelectedTargetStores(allIds);
+      setBroadcastTargetStores(allIds);
     }
   }, [data]);
 

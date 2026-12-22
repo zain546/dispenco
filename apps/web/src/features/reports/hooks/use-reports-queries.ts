@@ -84,7 +84,7 @@ export function useRunAnomalyScan() {
   return useMutation({
     mutationFn: (storeId?: string) => anomaliesApi.triggerScan(storeId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reports', 'anomalies'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.anomaliesRoot });
       queryClient.invalidateQueries({
         queryKey: queryKeys.reports.anomaliesSummary,
       });
@@ -104,12 +104,12 @@ export function useReviewAnomaly() {
       payload: UpdateAnomalyStatusPayload;
     }) => anomaliesApi.updateStatus(flagId, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reports', 'anomalies'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.anomaliesRoot });
       queryClient.invalidateQueries({
         queryKey: queryKeys.reports.anomaliesSummary,
       });
-      queryClient.invalidateQueries({ queryKey: ['reports', 'audit'] });
-      queryClient.invalidateQueries({ queryKey: ['reports', 'audit-summary'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.auditRoot });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.auditSummaryRoot });
     },
   });
 }

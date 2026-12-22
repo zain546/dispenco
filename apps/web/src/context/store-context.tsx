@@ -27,7 +27,25 @@ interface StoreContextType {
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 const ACTIVE_STORE_STORAGE_KEY = 'dispenco_active_store_id';
-const CACHED_STORES_STORAGE_KEY = 'dispenco_cached_stores';
+const CACHED_STORES_STORAGE_PREFIX = 'dispenco_cached_stores';
+
+function getScopedStoresCacheKey(tenantId?: string, userId?: string): string | null {
+  if (!tenantId || !userId) return null;
+  return `${CACHED_STORES_STORAGE_PREFIX}:${tenantId}:${userId}`;
+}
+
+function isConnectivityError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  if (!err || typeof err !== 'object') return false;
+  const axiosErr = err as { response?: { status?: number }; code?: string; message?: string };
+  if (axiosErr.response) return false;
+  return (
+    axiosErr.code === 'ERR_NETWORK' ||
+    axiosErr.code === 'ECONNABORTED' ||
+    axiosErr.message === 'Network Error' ||
+    !axiosErr.response
+  );
+}
 
 function readStoredActiveStoreId(): string {
   if (typeof window === 'undefined') return '';
@@ -51,10 +69,10 @@ function writeStoredActiveStoreId(storeId: string) {
   }
 }
 
-function readCachedStores(): StoreData[] {
-  if (typeof window === 'undefined') return [];
+function readCachedStores(cacheKey: string | null): StoreData[] {
+  if (typeof window === 'undefined' || !cacheKey) return [];
   try {
-    const raw = window.localStorage.getItem(CACHED_STORES_STORAGE_KEY);
+    const raw = window.localStorage.getItem(cacheKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as StoreData[]) : [];
@@ -69,7 +87,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [activeStoreId, setActiveStoreIdState] = useState<string>('');
 
   const userId = user?.id;
+  const tenantId = user?.tenantId;
   const userStoreId = user?.storeId;
+  const cacheKey = getScopedStoresCacheKey(tenantId, userId);
   const isQueryEnabled = !authLoading && Boolean(userId);
 
   const {
@@ -79,23 +99,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   } = useQuery<StoreData[]>({
     queryKey: queryKeys.stores.all,
     enabled: isQueryEnabled,
+    networkMode: 'offlineFirst',
     staleTime: 60_000,
     refetchOnReconnect: true,
     queryFn: async () => {
       try {
         const res = await storesApi.getStores();
         const activeList = (res?.data ?? []).filter((s) => s.isActive);
-        try {
-          window.localStorage.setItem(CACHED_STORES_STORAGE_KEY, JSON.stringify(activeList));
-        } catch {
-          /* Storage is optional */
+        if (cacheKey) {
+          try {
+            window.localStorage.setItem(cacheKey, JSON.stringify(activeList));
+          } catch {
+            /* Storage is optional */
+          }
         }
         return activeList;
       } catch (err) {
-        console.error('Failed to fetch stores list (attempting offline fallback):', err);
-        const cached = readCachedStores();
-        if (cached.length > 0) {
-          return cached;
+        if (isConnectivityError(err)) {
+          const cached = readCachedStores(cacheKey);
+          if (cached.length > 0) {
+            return cached;
+          }
         }
         throw err;
       }

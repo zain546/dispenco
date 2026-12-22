@@ -9,11 +9,67 @@ import { storesApi, type UpdateStorePayload } from '@/lib/stores-api';
 import { taxRatesApi, type TaxRateData } from '../services/tax-rates-api';
 import { useAuth } from '@/context/auth-context';
 
+const CACHED_TAX_RATES_PREFIX = 'dispenco_cached_tax_rates';
+
+function getTaxRatesCacheKey(tenantId?: string, storeId?: string): string | null {
+  if (!tenantId) return null;
+  return `${CACHED_TAX_RATES_PREFIX}:${tenantId}:${storeId ?? 'default'}`;
+}
+
+function isNetworkFailure(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  if (!err || typeof err !== 'object') return false;
+  const axiosErr = err as { response?: unknown; code?: string; message?: string };
+  if (axiosErr.response) return false;
+  return (
+    axiosErr.code === 'ERR_NETWORK' ||
+    axiosErr.code === 'ECONNABORTED' ||
+    axiosErr.message === 'Network Error' ||
+    !axiosErr.response
+  );
+}
+
+function readCachedTaxRates(cacheKey: string | null): TaxRateData[] | null {
+  if (typeof window === 'undefined' || !cacheKey) return null;
+  try {
+    const raw = window.localStorage.getItem(cacheKey);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TaxRateData[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useTaxRates(storeId?: string, enabled = true) {
+  const { user } = useAuth();
   const normalizedStoreId = storeId && storeId !== 'ALL' ? storeId : undefined;
+  const cacheKey = getTaxRatesCacheKey(user?.tenantId, normalizedStoreId);
+
   return useQuery({
     queryKey: queryKeys.taxRates.byStore(normalizedStoreId),
-    queryFn: () => taxRatesApi.getTaxRates(normalizedStoreId),
+    networkMode: 'offlineFirst',
+    queryFn: async () => {
+      try {
+        const rates = await taxRatesApi.getTaxRates(normalizedStoreId);
+        if (cacheKey) {
+          try {
+            window.localStorage.setItem(cacheKey, JSON.stringify(rates));
+          } catch {
+            /* Storage is optional */
+          }
+        }
+        return rates;
+      } catch (err) {
+        if (isNetworkFailure(err)) {
+          const cached = readCachedTaxRates(cacheKey);
+          if (cached !== null) {
+            return cached;
+          }
+        }
+        throw err;
+      }
+    },
     enabled,
     staleTime: 60_000,
   });
