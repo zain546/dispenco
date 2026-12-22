@@ -24,10 +24,6 @@ const createStoreSchema = z.object({
   name: z.string().min(2, 'Store name must be at least 2 characters'),
   address: z.string().optional(),
   currency: z.string().default(DEFAULT_STORE_CURRENCY),
-  taxRate: z
-    .string()
-    .optional()
-    .transform((val) => (val ? Number(val) : 0)),
   expiryAlertDays: z
     .string()
     .optional()
@@ -60,7 +56,6 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
       name: '',
       address: '',
       currency: activeCurrency || DEFAULT_STORE_CURRENCY,
-      taxRate: '0' as any,
       expiryAlertDays: '180' as any,
       receiptFooter: 'Thank you for choosing our pharmacy!',
     },
@@ -82,7 +77,6 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
         name: data.name.trim(),
         address: data.address?.trim() || undefined,
         currency: data.currency || DEFAULT_STORE_CURRENCY,
-        taxRate: Number(data.taxRate) || 0,
         expiryAlertDays: Number(data.expiryAlertDays) || 180,
         receiptFooter: data.receiptFooter?.trim() || undefined,
       });
@@ -157,24 +151,6 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
               />
             </div>
 
-            {/* Tax Rate % */}
-            <div className="space-y-1.5">
-              <Label htmlFor="taxRate" className="text-xs font-semibold">
-                Default Tax Rate (%)
-              </Label>
-              <Input
-                id="taxRate"
-                type="number"
-                step="0.01"
-                min="0"
-                max="100"
-                placeholder="0"
-                {...register('taxRate')}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
             {/* Expiry Alert Days */}
             <div className="space-y-1.5">
               <Label htmlFor="expiryAlertDays" className="text-xs font-semibold flex items-center gap-1">
@@ -190,19 +166,19 @@ export function CreateStoreModal({ open, onOpenChange, onSuccess }: CreateStoreM
                 {...register('expiryAlertDays')}
               />
             </div>
+          </div>
 
-            {/* Receipt Footer */}
-            <div className="space-y-1.5">
-              <Label htmlFor="receiptFooter" className="text-xs font-semibold flex items-center gap-1">
-                <Receipt className="size-3.5 text-muted-foreground" />
-                Receipt Footer Text
-              </Label>
-              <Input
-                id="receiptFooter"
-                placeholder="Thank you for visiting"
-                {...register('receiptFooter')}
-              />
-            </div>
+          {/* Receipt Footer */}
+          <div className="space-y-1.5">
+            <Label htmlFor="receiptFooter" className="text-xs font-semibold flex items-center gap-1">
+              <Receipt className="size-3.5 text-muted-foreground" />
+              Receipt Footer Text
+            </Label>
+            <Input
+              id="receiptFooter"
+              placeholder="Thank you for visiting"
+              {...register('receiptFooter')}
+            />
           </div>
 
           <DialogFooter className="pt-3 gap-2 sm:gap-0">

@@ -85,8 +85,9 @@ export function ProductForm({
   initialBatchNumber = null,
 }: ProductFormProps) {
   const router = useRouter();
-  const { activeStore } = useStore();
-  const { data: taxRates = [] } = useTaxRates();
+  const { activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
+  const activeBranchId = !isAllStores && activeStoreId ? activeStoreId : activeStore?.id;
+  const { data: taxRates = [] } = useTaxRates(activeBranchId, isStoreReady);
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
@@ -1262,27 +1263,20 @@ export function ProductForm({
               <Label htmlFor="taxCode" className="text-xs sm:text-sm">Tax Profile</Label>
               {(() => {
                 const currentTaxCode = watch('taxCode') || '';
-                const storeRate = Number(activeStore?.taxRate ?? 0);
-                const tenantDefaultProfile = taxRates.find((tr) => tr.isDefault);
-                const effectiveDefaultRate =
-                  storeRate > 0
-                    ? storeRate
-                    : tenantDefaultProfile
-                      ? Number(tenantDefaultProfile.ratePercent ?? 0)
-                      : 0;
-                const defaultLabel =
-                  storeRate > 0
-                    ? `Store Default (${effectiveDefaultRate}%)`
-                    : tenantDefaultProfile
-                      ? `Default — ${tenantDefaultProfile.code} (${effectiveDefaultRate}%)`
-                      : 'Store Default (0%)';
+                const branchDefaultProfile = taxRates.find((tr) => tr.isDefault);
+                const effectiveDefaultRate = branchDefaultProfile
+                  ? Number(branchDefaultProfile.ratePercent ?? 0)
+                  : 0;
+                const defaultLabel = branchDefaultProfile
+                  ? `Branch Default — ${branchDefaultProfile.code} (${effectiveDefaultRate}%)`
+                  : 'Branch Default (0% — No Tax)';
                 const selectedProfile = taxRates.find(
                   (tr) => tr.code.toUpperCase() === currentTaxCode.toUpperCase(),
                 );
                 const displayLabel = selectedProfile
                   ? `${selectedProfile.code} — ${selectedProfile.name} (${Number(selectedProfile.ratePercent)}%)`
                   : currentTaxCode
-                    ? currentTaxCode
+                    ? `${currentTaxCode} (Not defined in ${activeStore?.name ?? 'this branch'})`
                     : defaultLabel;
                 return (
                   <Select

@@ -115,15 +115,27 @@ export function POSTerminal() {
   const { activeStoreId, activeStore, isAllStores, stores, isStoreReady, currency } = useStore();
   const { user: currentUser } = useAuth();
   const { isOwner, isManager, canManageInventory } = usePermissions();
-  const { data: tenantTaxRates = [] } = useTaxRates();
+  const activeBranchId = !isAllStores && activeStoreId ? activeStoreId : activeStore?.id;
+  const {
+    data: branchTaxRatesData,
+    isPending: isTaxRatesPending,
+    isError: isTaxRatesError,
+    refetch: refetchTaxRates,
+  } = useTaxRates(activeBranchId, isStoreReady && Boolean(activeBranchId));
+  const branchTaxRates = useMemo(() => branchTaxRatesData ?? [], [branchTaxRatesData]);
+  const isTaxRatesReady =
+    isStoreReady &&
+    Boolean(activeBranchId) &&
+    !isTaxRatesPending &&
+    !isTaxRatesError &&
+    branchTaxRatesData !== undefined;
 
   const resolveEffectiveTaxRate = useCallback(
     (taxCode?: string | null) =>
       resolveTaxRateFromCode(taxCode, {
-        taxRates: tenantTaxRates,
-        storeTaxRate: activeStore?.taxRate,
+        taxRates: branchTaxRates,
       }),
-    [tenantTaxRates, activeStore?.taxRate],
+    [branchTaxRates],
   );
 
   const resolveEffectiveTaxRateRef = useRef(resolveEffectiveTaxRate);
@@ -1557,6 +1569,16 @@ export function POSTerminal() {
       return;
     }
 
+    if (!isTaxRatesReady) {
+      if (isTaxRatesError) {
+        toast.error('Branch tax rates could not be loaded. Retrying now — please try checkout again once loaded.');
+        void refetchTaxRates();
+      } else {
+        toast.info('Loading branch tax rates… please complete checkout again in a moment.');
+      }
+      return;
+    }
+
     if (paymentMethod === 'CREDIT' && !selectedCustomer) {
       toast.error('Please select a customer for Khata credit.');
       return;
@@ -1643,6 +1665,7 @@ export function POSTerminal() {
         const { sale } = await posLocalDataService.recordLocalSale(payload, totals);
         const enrichedSale: SaleResponse = {
           ...sale,
+          storeId: currentBranchId,
           cashierName: currentUser?.name || 'Staff',
           user: currentUser ? { id: currentUser.id, name: currentUser.name, email: currentUser.email } : undefined,
         };
@@ -1676,6 +1699,7 @@ export function POSTerminal() {
       if (res?.sale) {
         const enrichedSale: SaleResponse = {
           ...res.sale,
+          storeId: res.sale.storeId || currentBranchId,
           cashierName: res.sale.cashierName || res.sale.user?.name || currentUser?.name || 'Staff',
           user: res.sale.user || (currentUser ? { id: currentUser.id, name: currentUser.name, email: currentUser.email } : undefined),
         };
@@ -1740,6 +1764,7 @@ export function POSTerminal() {
           const { sale } = await posLocalDataService.recordLocalSale(payload, totals);
           const enrichedSale: SaleResponse = {
             ...sale,
+            storeId: currentBranchId,
             cashierName: currentUser?.name || 'Staff',
             user: currentUser ? { id: currentUser.id, name: currentUser.name, email: currentUser.email } : undefined,
           };

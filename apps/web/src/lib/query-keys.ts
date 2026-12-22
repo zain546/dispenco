@@ -20,6 +20,7 @@ export const queryKeys = {
     invoices: ['billing', 'invoices'] as const,
   },
   inventory: {
+    root: ['inventory'] as const,
     all: (storeId?: string) => ['inventory', { storeId: storeId ?? 'all' }] as const,
     aggregation: (storeId?: string, params?: Record<string, unknown>) =>
       [...queryKeys.inventory.all(storeId), 'aggregation', params ?? {}] as const,
@@ -45,15 +46,31 @@ export const queryKeys = {
       [...queryKeys.sales.all(storeId), 'returns', params ?? {}] as const,
   },
   reports: {
+    root: ['reports'] as const,
     sales: (storeId?: string, params?: Record<string, unknown>) =>
       ['reports', 'sales', { storeId: storeId ?? 'all', ...(params ?? {}) }] as const,
+    anomaliesRoot: ['reports', 'anomalies'] as const,
     anomalies: (storeId?: string, params?: Record<string, unknown>) =>
       ['reports', 'anomalies', { storeId: storeId ?? 'all', ...(params ?? {}) }] as const,
+    anomaliesSummary: ['reports', 'anomalies-summary'] as const,
+    auditRoot: ['reports', 'audit'] as const,
     audit: (params?: Record<string, unknown>) =>
       ['reports', 'audit', params ?? {}] as const,
-    chainOverview: ['reports', 'chain-overview'] as const,
+    auditSummaryRoot: ['reports', 'audit-summary'] as const,
+    auditSummary: (params?: Record<string, unknown>) =>
+      ['reports', 'audit-summary', params ?? {}] as const,
     orgOverview: (params?: Record<string, unknown>) =>
       ['reports', 'org-overview', params ?? {}] as const,
+  },
+  transfers: {
+    all: ['transfers'] as const,
+    list: (storeId?: string, params?: Record<string, unknown>) =>
+      ['transfers', { storeId: storeId ?? 'all', ...(params ?? {}) }] as const,
+  },
+  notifications: {
+    all: ['notifications'] as const,
+    list: (authorityKey: string | null, unreadOnly?: boolean) =>
+      ['notifications', { authority: authorityKey ?? 'anonymous', unreadOnly: Boolean(unreadOnly) }] as const,
   },
   suppliers: {
     all: ['suppliers'] as const,
@@ -77,6 +94,7 @@ export const queryKeys = {
   },
   taxRates: {
     all: ['tax-rates'] as const,
+    byStore: (storeId?: string) => ['tax-rates', { storeId: storeId ?? 'default' }] as const,
   },
   prescriptions: {
     all: (storeId?: string) => ['prescriptions', { storeId: storeId ?? 'all' }] as const,

@@ -21,7 +21,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Truck, Loader2, AlertCircle, Calendar } from 'lucide-react';
-import { StockTransfer, transfersApi } from '../services/transfers-api';
+import { StockTransfer } from '../services/transfers-api';
+import { useDispatchTransfer } from '../hooks/use-transfers-queries';
 import { productsApi, BatchData } from '@/features/inventory/services/products-api';
 import { formatDate } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
@@ -51,7 +52,8 @@ export function DispatchTransferModal({
   const [batchesByProduct, setBatchesByProduct] = useState<Record<string, BatchData[]>>({});
   const [loadingBatches, setLoadingBatches] = useState(false);
   const [dispatchNotes, setDispatchNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const dispatchTransferMutation = useDispatchTransfer();
+  const submitting = dispatchTransferMutation.isPending;
 
   useEffect(() => {
     if (isOpen && transfer) {
@@ -151,14 +153,16 @@ export function DispatchTransferModal({
     }
 
     try {
-      setSubmitting(true);
-      const res = await transfersApi.dispatchTransfer(transfer.id, {
-        items: allocations.map((a) => ({
-          itemId: a.itemId,
-          batchId: a.batchId,
-          quantitySent: Number(a.quantitySent),
-        })),
-        notes: dispatchNotes.trim() || undefined,
+      const res = await dispatchTransferMutation.mutateAsync({
+        id: transfer.id,
+        payload: {
+          items: allocations.map((a) => ({
+            itemId: a.itemId,
+            batchId: a.batchId,
+            quantitySent: Number(a.quantitySent),
+          })),
+          notes: dispatchNotes.trim() || undefined,
+        },
       });
 
       toast.success(res.message || 'Stock dispatched successfully');
@@ -168,8 +172,6 @@ export function DispatchTransferModal({
       toast.error('Failed to dispatch transfer', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 

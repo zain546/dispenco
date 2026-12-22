@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { salesApi, SaleDetailResponse, ReturnRecord } from '../services/sales-api';
+import { salesApi, ReturnRecord } from '../services/sales-api';
+import { useSaleDetail, useVoidSale } from '../hooks/use-sales-queries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -125,14 +126,28 @@ interface ReceiptViewProps {
 export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'thermal' }: ReceiptViewProps) {
   const router = useRouter();
   const { canVoidSales } = usePermissions();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saleData, setSaleData] = useState<SaleDetailResponse | null>(null);
+  const {
+    data: saleRes,
+    isLoading: loading,
+    isFetching: isRefetchingSale,
+    error: queryError,
+    refetch: refetchSale,
+  } = useSaleDetail(saleId);
+  const voidSaleMutation = useVoidSale();
+
+  const saleData = saleRes?.success ? (saleRes.sale ?? null) : null;
+  const error = queryError
+    ? getErrorMessage(queryError, 'Receipt not found or accessible.')
+    : saleRes && (!saleRes.success || !saleRes.sale)
+    ? saleRes.message || 'Failed to load receipt details.'
+    : null;
+  const isVoiding = voidSaleMutation.isPending;
+  const isReceiptBusy = isRefetchingSale || isVoiding;
+
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isVoidModalOpen, setIsVoidModalOpen] = useState(false);
   const [voidReason, setVoidReason] = useState('');
-  const [isVoiding, setIsVoiding] = useState(false);
 
   // View mode: 'a4' for Formal Tax Invoice, 'thermal' for 80mm POS Slip
   const [viewMode, setViewMode] = useState<'a4' | 'thermal'>(initialViewMode);
@@ -146,43 +161,19 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
   const [whatsAppPhone, setWhatsAppPhone] = useState('');
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
 
-  const fetchReceipt = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await salesApi.getSaleById(saleId);
-      if (res.success && res.sale) {
-        setSaleData(res.sale);
-      } else {
-        setError(res.message || 'Failed to load receipt details.');
-      }
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Receipt not found or accessible.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (saleId) {
-      fetchReceipt();
-    }
-  }, [saleId]);
-
   const handleVoidSale = async () => {
     if (!saleId) return;
-    setIsVoiding(true);
     try {
-      const res = await salesApi.voidSale(saleId, voidReason);
+      const res = await voidSaleMutation.mutateAsync({
+        saleId,
+        reason: voidReason,
+      });
       toast.success(res?.message || 'Sale voided and inventory restored successfully.');
       setIsVoidModalOpen(false);
-      fetchReceipt();
     } catch (err: unknown) {
       toast.error('Failed to void sale', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setIsVoiding(false);
     }
   };
 
@@ -219,6 +210,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
   }, [isVoidModalOpen, isWhatsAppModalOpen, isReturnModalOpen, saleData, viewMode]);
 
   const handlePrint = () => {
+    if (isReceiptBusy) return;
     if (viewMode === 'thermal' && saleData) {
       const printed = printThermalReceipt(saleData, { storeName: saleData.store?.name });
       if (printed) return;
@@ -590,6 +582,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
                 variant="outline"
                 size="sm"
                 onClick={handleDirectWhatsAppShare}
+                disabled={isReceiptBusy}
                 className="h-8.5 px-2 text-micro font-semibold text-[#25D366] hover:text-[#25D366] border-[#25D366]/40 bg-[#25D366]/5 hover:bg-[#25D366]/15 cursor-pointer w-full justify-center gap-1"
               >
                 <WhatsAppIcon className="size-3.5 shrink-0 text-[#25D366]" />
@@ -601,7 +594,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
                 variant="outline"
                 size="sm"
                 onClick={viewMode === 'a4' ? handleDownloadA4 : handleDownloadThermal}
-                disabled={isDownloading}
+                disabled={isDownloading || isReceiptBusy}
                 className="h-8.5 px-2 text-micro font-semibold cursor-pointer hover:bg-muted w-full justify-center gap-1"
               >
                 {isDownloading ? (
@@ -618,6 +611,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
               variant="default"
               size="sm"
               onClick={handlePrint}
+              disabled={isReceiptBusy}
               className="w-full h-10 text-xs font-bold gap-2 shadow-xs cursor-pointer bg-primary hover:bg-primary/95 text-primary-foreground justify-center"
             >
               <Printer className="size-4" />
@@ -717,6 +711,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
                 variant="outline"
                 size="sm"
                 onClick={handleDirectWhatsAppShare}
+                disabled={isReceiptBusy}
                 className="gap-1.5 text-xs h-8.5 px-3 font-semibold text-[#25D366] hover:text-[#25D366] border-[#25D366]/40 bg-[#25D366]/5 hover:bg-[#25D366]/15 cursor-pointer shadow-2xs"
               >
                 <WhatsAppIcon className="size-3.5 shrink-0 text-[#25D366]" />
@@ -728,7 +723,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
                 variant="outline"
                 size="sm"
                 onClick={viewMode === 'a4' ? handleDownloadA4 : handleDownloadThermal}
-                disabled={isDownloading}
+                disabled={isDownloading || isReceiptBusy}
                 className="gap-1.5 text-xs h-8.5 px-3 font-semibold cursor-pointer shadow-2xs hover:bg-muted"
               >
                 {isDownloading ? (
@@ -744,6 +739,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
                 variant="default"
                 size="sm"
                 onClick={handlePrint}
+                disabled={isReceiptBusy}
                 className="gap-1.5 text-xs h-8.5 px-3.5 font-bold shadow-xs cursor-pointer bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <Printer className="size-3.5" />
@@ -1258,7 +1254,7 @@ export function ReceiptView({ saleId, autoPrint = false, initialViewMode = 'ther
         onReturnSuccess={(newReturn) => {
           setIsReturnModalOpen(false);
           setReturnRecordForSlip(newReturn);
-          fetchReceipt();
+          void refetchSale();
         }}
       />
 

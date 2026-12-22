@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Percent, Plus, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -43,8 +50,30 @@ const STANDARD_PHARMACY_PRESETS: TaxRateData[] = [
 ];
 
 export function TaxRatesView() {
-  const { activeStore, isStoreReady } = useStore();
-  const { data: taxRates = [], isLoading, isError, refetch, isFetching } = useTaxRates();
+  const { stores, activeStore, isStoreReady } = useStore();
+  const [selectedStoreId, setSelectedStoreId] = useState<string>('');
+
+  useEffect(() => {
+    if (activeStore?.id) {
+      setSelectedStoreId(activeStore.id);
+    }
+  }, [activeStore?.id]);
+
+  const selectedStore = useMemo(() => {
+    if (selectedStoreId) {
+      const match = stores.find((s) => s.id === selectedStoreId);
+      if (match) return match;
+    }
+    return activeStore ?? stores[0] ?? null;
+  }, [selectedStoreId, stores, activeStore]);
+
+  const {
+    data: taxRates = [],
+    isLoading,
+    isError,
+    refetch,
+    isFetching,
+  } = useTaxRates(selectedStore?.id, isStoreReady && Boolean(selectedStore?.id));
   const createMutation = useCreateTaxRate();
   const updateMutation = useUpdateTaxRate();
   const deleteMutation = useDeleteTaxRate();
@@ -60,7 +89,6 @@ export function TaxRatesView() {
   const [isDefault, setIsDefault] = useState(false);
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const branchTaxRate = Number(activeStore?.taxRate ?? 0);
 
   const handleOpenCreate = () => {
     setEditing(null);
@@ -87,7 +115,10 @@ export function TaxRatesView() {
       return;
     }
 
+    if (!selectedStore?.id) return;
+
     const payload: TaxRateData = {
+      storeId: selectedStore.id,
       code: code.trim().toUpperCase(),
       name: name.trim(),
       ratePercent: parsedRate,
@@ -107,6 +138,7 @@ export function TaxRatesView() {
   };
 
   const handleAddPresets = async () => {
+    if (!selectedStore?.id) return;
     setIsAddingPresets(true);
     try {
       for (const preset of STANDARD_PHARMACY_PRESETS) {
@@ -114,7 +146,10 @@ export function TaxRatesView() {
           (t) => t.code.toUpperCase() === preset.code,
         );
         if (!alreadyExists) {
-          await createMutation.mutateAsync(preset);
+          await createMutation.mutateAsync({
+            ...preset,
+            storeId: selectedStore.id,
+          });
         }
       }
     } catch {
@@ -153,18 +188,41 @@ export function TaxRatesView() {
               Tax Rates &amp; GST Profiles
             </CardTitle>
             <CardDescription className="text-xs mt-0.5">
-              Define reusable tax codes (e.g. 0% Exempt Medicines and Standard GST/VAT for OTC items) applied across products and POS checkout.
+              {selectedStore
+                ? `Manage tax codes and the default GST/VAT rate for ${selectedStore.name}. Switching branches automatically applies that branch's tax rates at POS.`
+                : 'Define per-branch tax codes (e.g. 0% Exempt Medicines and Standard GST/VAT) applied across products and POS checkout.'}
             </CardDescription>
           </div>
-          <Button
-            size="sm"
-            className="h-9 sm:h-8.5 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
-            disabled={!isStoreReady}
-            onClick={handleOpenCreate}
-          >
-            <Plus className="size-3.5" />
-            Add Tax Rate
-          </Button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+            {stores.length > 1 && selectedStore && (
+              <Select
+                value={selectedStore.id}
+                onValueChange={(val) => setSelectedStoreId(val)}
+              >
+                <SelectTrigger className="w-full sm:w-48 h-9 sm:h-8.5 text-xs">
+                  <SelectValue placeholder="Select branch">
+                    {selectedStore.name}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {stores.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <Button
+              size="sm"
+              className="h-9 sm:h-8.5 text-xs gap-1.5 shrink-0 w-full sm:w-auto"
+              disabled={!isStoreReady || !selectedStore}
+              onClick={handleOpenCreate}
+            >
+              <Plus className="size-3.5" />
+              Add Tax Rate
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent className="p-0">
@@ -177,8 +235,8 @@ export function TaxRatesView() {
           ) : taxRates.length === 0 ? (
             <EmptyState
               icon={Percent}
-              title="No Tax Profiles Added Yet"
-              description={`Your store currently uses the branch's Default Tax Rate (${branchTaxRate}%). Add tax profiles only if you sell mixed-tax items (for example, 0% exempt medicines and 18% GST on cosmetics/OTC).`}
+              title={`No Tax Profiles for ${selectedStore?.name || 'This Branch'}`}
+              description="All sales in this branch currently default to 0% tax. Add tax profiles (for example, 0% Exempt Medicines and 18% GST/VAT) and mark one as Default for this branch."
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <Button
@@ -415,7 +473,8 @@ export function TaxRatesView() {
                   Set as Default Tax Rate
                 </Label>
                 <p className="text-[11px] text-muted-foreground">
-                  Pre-selected automatically when adding new products.
+                  Applied automatically at POS to products without a specific tax code in{' '}
+                  {selectedStore?.name || 'this branch'}.
                 </p>
               </div>
               <Switch id="tax-default" checked={isDefault} onCheckedChange={setIsDefault} />
@@ -442,7 +501,7 @@ export function TaxRatesView() {
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={`Delete tax rate "${deleteTarget?.name ?? ''}"?`}
-        description="Existing historical sales are unaffected. Products referencing this tax code will fall back to the store's default rate."
+        description="Existing historical sales are unaffected. Products referencing this tax code will fall back to this branch's default tax rate (or 0% if none is set), except products retaining EXEMPT or ZERO codes still defined in another branch which continue to resolve at 0%."
         confirmLabel="Delete Tax Rate"
         variant="destructive"
         isLoading={deleteMutation.isPending}

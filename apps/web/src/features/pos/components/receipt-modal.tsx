@@ -54,12 +54,11 @@ function formatTaxPercent(rate: number): string {
 
 function formatSingleTaxLabel(
   item: Pick<SaleItemData, 'taxCode' | 'taxRate'>,
-  tenantTaxRates: TaxRateData[],
-  storeTaxRate: number,
+  branchTaxRates: TaxRateData[],
 ): string | null {
   const rawCode = item.taxCode?.trim().toUpperCase();
   const matchedProfile = rawCode
-    ? tenantTaxRates.find((tr) => tr.code.toUpperCase() === rawCode)
+    ? branchTaxRates.find((tr) => tr.code.toUpperCase() === rawCode)
     : undefined;
   const itemRate =
     typeof item.taxRate === 'number' && item.taxRate > 0
@@ -89,16 +88,13 @@ function formatSingleTaxLabel(
   }
 
   if (itemRate !== undefined && rateStr) {
-    const defaultProfile = tenantTaxRates.find(
+    const defaultProfile = branchTaxRates.find(
       (tr) => Number(tr.ratePercent) === itemRate && tr.isDefault,
     );
     if (defaultProfile) {
       const shortName = defaultProfile.name.replace(/\s*\([^)]*\)\s*/g, '').trim();
       const label = shortName && shortName.length <= 22 ? shortName : cleanCode(defaultProfile.code);
       return `${label}, ${rateStr}`;
-    }
-    if (storeTaxRate > 0 && Math.abs(storeTaxRate - itemRate) < 0.01) {
-      return `Store Default, ${rateStr}`;
     }
     return rateStr;
   }
@@ -108,14 +104,13 @@ function formatSingleTaxLabel(
 
 function getSaleTaxLabel(
   sale: SaleResponse,
-  tenantTaxRates: TaxRateData[],
-  storeTaxRate: number,
+  branchTaxRates: TaxRateData[],
 ): string {
   const taxedItems = (sale.items || []).filter((it) => Number(it.taxApplied ?? 0) > 0);
   const descriptorSet = new Set<string>();
 
   for (const item of taxedItems) {
-    const label = formatSingleTaxLabel(item, tenantTaxRates, storeTaxRate);
+    const label = formatSingleTaxLabel(item, branchTaxRates);
     if (label) descriptorSet.add(label);
   }
 
@@ -127,9 +122,6 @@ function getSaleTaxLabel(
   const base = Math.max(0, Number(sale.totalAmount ?? 0) - Number(sale.taxAmount ?? 0));
   if (base > 0) {
     const derivedRate = (Number(sale.taxAmount) / base) * 100;
-    if (storeTaxRate > 0 && Math.abs(storeTaxRate - derivedRate) < 0.1) {
-      return `Store Default, ${formatTaxPercent(storeTaxRate)}`;
-    }
     return `GST/VAT, ${formatTaxPercent(derivedRate)}`;
   }
 
@@ -145,7 +137,7 @@ export function ReceiptModal({
 }: ReceiptModalProps) {
   const { user: currentUser } = useAuth();
   const { activeStore } = useStore();
-  const { data: tenantTaxRates = [] } = useTaxRates();
+  const { data: branchTaxRates = [] } = useTaxRates(sale?.storeId || activeStore?.id);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const lastAutoPrintedSaleIdRef = useRef<string | null>(null);
 
@@ -340,7 +332,7 @@ export function ReceiptModal({
                 {Number(sale.taxAmount ?? 0) > 0 && (
                   <div className="flex justify-between text-muted-foreground">
                     <span>
-                      Tax ({getSaleTaxLabel(sale, tenantTaxRates, Number(activeStore?.taxRate ?? 0))}):
+                      Tax ({getSaleTaxLabel(sale, branchTaxRates)}):
                     </span>
                     <span className="font-medium text-foreground tabular-nums">
                       +{formatCurrency(Number(sale.taxAmount))}
@@ -366,7 +358,7 @@ export function ReceiptModal({
               {(sale.items || []).map((item) => {
                 const itemTaxLabel =
                   Number(item.taxApplied ?? 0) > 0
-                    ? formatSingleTaxLabel(item, tenantTaxRates, Number(activeStore?.taxRate ?? 0))
+                    ? formatSingleTaxLabel(item, branchTaxRates)
                     : null;
                 return (
                   <div key={item.id} className="py-1.5 flex items-center justify-between text-xs">

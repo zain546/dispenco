@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { toast } from 'sonner';
 import {
   ShieldAlert,
@@ -58,9 +58,13 @@ import {
   AnomalyType,
   AnomalyStatus,
   AnomalySeverity,
-  AnomalyKpiSummary,
 } from '@dispenco/types';
-import { anomaliesApi } from '../services/anomalies-api';
+import {
+  useAnomalies,
+  useAnomaliesSummary,
+  useRunAnomalyScan,
+  useReviewAnomaly,
+} from '../hooks/use-reports-queries';
 import { getErrorMessage } from '@/lib/errors';
 import { formatCurrency } from '@/lib/format';
 import { useStore } from '@/context/store-context';
@@ -322,7 +326,7 @@ function formatVarianceMetrics(
 }
 
 export function AnomaliesReviewView() {
-  const { stores, activeStore, activeStoreId, isAllStores } = useStore();
+  const { stores, activeStore, activeStoreId, isAllStores, isStoreReady } = useStore();
 
   const [statusFilter, setStatusFilter] = useState<AnomalyStatus | 'ALL'>('ALL');
   const [typeFilter, setTypeFilter] = useState<AnomalyType | 'ALL'>('ALL');
@@ -330,14 +334,47 @@ export function AnomaliesReviewView() {
   const [page, setPage] = useState(1);
   const limit = 20;
 
-  const [flags, setFlags] = useState<AnomalyFlagItem[]>([]);
-  const [summary, setSummary] = useState<AnomalyKpiSummary | null>(null);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
+  const storeParam = !isAllStores && activeStoreId ? activeStoreId : undefined;
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
-  const [isScanning, setIsScanning] = useState(false);
+  const {
+    data: flagsRes,
+    isLoading: isFlagsLoading,
+    isFetching,
+    isPlaceholderData,
+    error: flagsError,
+    refetch: refetchFlags,
+  } = useAnomalies(
+    {
+      status: statusFilter !== 'ALL' ? statusFilter : undefined,
+      type: typeFilter !== 'ALL' ? typeFilter : undefined,
+      storeId: storeParam,
+      page,
+      limit,
+    },
+    { enabled: isStoreReady },
+  );
+
+  const isLoading = !isStoreReady || isFlagsLoading;
+  const isReviewDisabled = isPlaceholderData || !isStoreReady;
+
+  const {
+    data: summary = null,
+    isFetching: isSummaryFetching,
+    refetch: refetchSummary,
+  } = useAnomaliesSummary();
+
+  const runScanMutation = useRunAnomalyScan();
+  const reviewMutation = useReviewAnomaly();
+
+  const flags = flagsRes?.items ?? [];
+  const totalPages = flagsRes?.totalPages ?? 1;
+  const totalCount = flagsRes?.total ?? 0;
+  const fetchError = flagsError
+    ? getErrorMessage(flagsError, 'Failed to load discrepancy flags')
+    : null;
+  const isRefreshing = isFetching || isSummaryFetching;
+  const isScanning = runScanMutation.isPending;
+  const isSubmittingReview = reviewMutation.isPending;
 
   // Review & Resolution Dialog State
   const [selectedFlag, setSelectedFlag] = useState<AnomalyFlagItem | null>(null);
@@ -345,7 +382,6 @@ export function AnomaliesReviewView() {
     AnomalyStatus.RESOLVED,
   );
   const [resolutionNote, setResolutionNote] = useState('');
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
 
   const handleCopyReceipt = async (num: string) => {
@@ -359,61 +395,21 @@ export function AnomaliesReviewView() {
     }
   };
 
-  const fetchSummary = useCallback(async () => {
-    try {
-      const data = await anomaliesApi.getSummary();
-      setSummary(data);
-    } catch {
-      // Soft failure for summary; flags fetch will report main error
-    }
-  }, []);
-
-  const fetchFlags = useCallback(async () => {
-    setIsLoading(true);
-    setFetchError(null);
-    try {
-      const storeParam = !isAllStores && activeStoreId ? activeStoreId : undefined;
-      const res = await anomaliesApi.getAnomalies({
-        status: statusFilter !== 'ALL' ? statusFilter : undefined,
-        type: typeFilter !== 'ALL' ? typeFilter : undefined,
-        storeId: storeParam,
-        page,
-        limit,
-      });
-
-      setFlags(res.items);
-      setTotalPages(res.totalPages);
-      setTotalCount(res.total);
-    } catch (err: unknown) {
-      const msg = getErrorMessage(err, 'Failed to load discrepancy flags');
-      setFetchError(msg);
-      toast.error('Failed to load discrepancy flags', { description: msg });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [statusFilter, typeFilter, isAllStores, activeStoreId, page]);
-
-  useEffect(() => {
-    fetchSummary();
-    fetchFlags();
-  }, [fetchSummary, fetchFlags]);
+  const handleRefresh = () => {
+    void refetchSummary();
+    void refetchFlags();
+  };
 
   const handleRunScan = async () => {
-    setIsScanning(true);
     try {
-      const storeParam = !isAllStores && activeStoreId ? activeStoreId : undefined;
-      const result = await anomaliesApi.triggerScan(storeParam);
+      const result = await runScanMutation.mutateAsync(storeParam);
       toast.success('Operational integrity scan completed', {
         description: `Evaluated ${result.scannedRules} statistical rules. ${result.newFlagsCreated} variance flags generated.`,
       });
-      fetchSummary();
-      fetchFlags();
     } catch (err: unknown) {
       toast.error('Failed to execute scan', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setIsScanning(false);
     }
   };
 
@@ -429,11 +425,13 @@ export function AnomaliesReviewView() {
 
   const handleSubmitResolution = async () => {
     if (!selectedFlag) return;
-    setIsSubmittingReview(true);
     try {
-      const updated = await anomaliesApi.updateStatus(selectedFlag.id, {
-        status: resolutionStatus,
-        resolutionNote: resolutionNote.trim() || undefined,
+      const updated = await reviewMutation.mutateAsync({
+        flagId: selectedFlag.id,
+        payload: {
+          status: resolutionStatus,
+          resolutionNote: resolutionNote.trim() || undefined,
+        },
       });
 
       toast.success('Discrepancy review updated', {
@@ -441,14 +439,10 @@ export function AnomaliesReviewView() {
       });
 
       setSelectedFlag(null);
-      fetchSummary();
-      fetchFlags();
     } catch (err: unknown) {
       toast.error('Failed to update resolution', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setIsSubmittingReview(false);
     }
   };
 
@@ -496,16 +490,13 @@ export function AnomaliesReviewView() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchSummary();
-                  fetchFlags();
-                }}
-                disabled={isLoading || isScanning}
+                onClick={handleRefresh}
+                disabled={isRefreshing || isScanning}
                 className="h-8 px-2.5 gap-1 text-xs font-semibold cursor-pointer shadow-2xs"
                 title="Refresh"
               >
                 <RefreshCw
-                  className={`size-3 text-primary shrink-0 ${isLoading ? 'animate-spin' : ''}`}
+                  className={`size-3 text-primary shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
                 />
                 <span className="hidden xs:inline">Refresh</span>
               </Button>
@@ -513,7 +504,7 @@ export function AnomaliesReviewView() {
               <Button
                 size="sm"
                 onClick={handleRunScan}
-                disabled={isScanning}
+                disabled={isScanning || !isStoreReady}
                 className="h-8 px-2.5 gap-1.5 text-xs font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer"
                 title="Run integrity scan"
               >
@@ -532,15 +523,12 @@ export function AnomaliesReviewView() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                fetchSummary();
-                fetchFlags();
-              }}
-              disabled={isLoading || isScanning}
+              onClick={handleRefresh}
+              disabled={isRefreshing || isScanning || !isStoreReady}
               className="h-9 gap-1.5 text-xs font-semibold cursor-pointer"
             >
               <RefreshCw
-                className={`size-3.5 text-primary ${isLoading ? 'animate-spin' : ''}`}
+                className={`size-3.5 text-primary ${isRefreshing ? 'animate-spin' : ''}`}
               />
               Refresh
             </Button>
@@ -548,7 +536,7 @@ export function AnomaliesReviewView() {
             <Button
               size="sm"
               onClick={handleRunScan}
-              disabled={isScanning}
+              disabled={isScanning || !isStoreReady}
               className="h-9 gap-2 text-xs font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-xs cursor-pointer"
             >
               <Sparkles
@@ -765,7 +753,7 @@ export function AnomaliesReviewView() {
               <ErrorState
                 title="Failed to Load Operational Discrepancies"
                 description={fetchError}
-                onRetry={fetchFlags}
+                onRetry={handleRefresh}
               />
             </div>
           ) : filteredFlags.length === 0 ? (
@@ -900,6 +888,7 @@ export function AnomaliesReviewView() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleOpenReview(flag)}
+                          disabled={isReviewDisabled}
                           className="h-7 text-xs font-semibold gap-1 px-2.5 bg-card hover:bg-muted cursor-pointer shadow-2xs"
                         >
                           <Eye className="size-3 text-primary" />
@@ -1047,6 +1036,7 @@ export function AnomaliesReviewView() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleOpenReview(flag)}
+                              disabled={isReviewDisabled}
                               className="h-8 text-xs gap-1.5"
                             >
                               <Eye className="size-3.5" />

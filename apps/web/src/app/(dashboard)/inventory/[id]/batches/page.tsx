@@ -1,12 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import {
-  productsApi,
-  type BatchData,
-} from '@/features/inventory/services/products-api';
+import { useProductBatches } from '@/features/inventory/hooks/use-inventory-queries';
 import {
   formatCategory,
   formatDate,
@@ -39,39 +36,13 @@ export default function ProductBatchesPage() {
   const rawParam = params?.id as string;
   const productId = extractIdFromSlugParam(rawParam);
 
-  const [loading, setLoading] = useState(true);
-  const [productInfo, setProductInfo] = useState<{
-    id: string;
-    name: string;
-    category: string;
-    unit: string;
-    totalStock: number;
-  } | null>(null);
-  const [batches, setBatches] = useState<BatchData[]>([]);
-
-  const fetchBatches = () => {
-    if (productId) {
-      setLoading(true);
-      const storeScope = !isAllStores && activeStoreId ? activeStoreId : undefined;
-      productsApi
-        .getProductBatches(productId, storeScope)
-        .then((res) => {
-          setProductInfo(res.product);
-          setBatches(res.batches || []);
-        })
-        .catch(() => {
-          setProductInfo(null);
-          setBatches([]);
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    }
-  };
-
-  useEffect(() => {
-    fetchBatches();
-  }, [productId, activeStoreId, isAllStores]);
+  const storeScope = !isAllStores && activeStoreId ? activeStoreId : undefined;
+  const { data: batchesRes, isLoading: loading } = useProductBatches(
+    productId,
+    storeScope,
+  );
+  const productInfo = batchesRes?.product ?? null;
+  const batches = batchesRes?.batches ?? [];
 
   const iconConfig = productInfo
     ? getMedicineIconConfig(productInfo.category, productInfo.name, productInfo.unit)

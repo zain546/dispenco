@@ -27,10 +27,10 @@ export function useCreateSale() {
     onSuccess: (_, variables) => {
       // Invalidate sales, inventory, and reports across caches
       queryClient.invalidateQueries({ queryKey: ['sales'] });
-      queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.root });
       if (variables.customerId) {
-        queryClient.invalidateQueries({ queryKey: ['customers'] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
       }
     },
   });
@@ -40,12 +40,14 @@ export function useVoidSale() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: ({ saleId, reason }: { saleId: string; reason?: string }) =>
       salesApi.voidSale(saleId, reason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales'] });
-      queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.root });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
     },
   });
 }
@@ -66,8 +68,9 @@ export function useCreateReturn() {
     mutationFn: (payload: CreateReturnInput) => salesApi.createReturn(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales'] });
-      queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.inventory.root });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.root });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
     },
   });
 }

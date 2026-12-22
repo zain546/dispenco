@@ -27,9 +27,9 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useStore } from '@/context/store-context';
 import {
   StockTransfer,
-  transfersApi,
   TransferStatus,
 } from '../services/transfers-api';
+import { useCancelTransfer, useTransfers } from '../hooks/use-transfers-queries';
 import { RequestTransferModal } from './request-transfer-modal';
 import { DispatchTransferModal } from './dispatch-transfer-modal';
 import { ReceiveTransferModal } from './receive-transfer-modal';
@@ -47,9 +47,7 @@ type TransferFilterTab =
   | 'received';
 
 export function TransfersManager() {
-  const { activeStoreId, activeStore, isAllStores, stores } = useStore();
-  const [transfers, setTransfers] = useState<StockTransfer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { activeStoreId, activeStore, isAllStores, isStoreReady, stores } = useStore();
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<TransferFilterTab>('all');
 
@@ -62,29 +60,33 @@ export function TransfersManager() {
 
   // Cancel state
   const [transferToCancel, setTransferToCancel] = useState<StockTransfer | null>(null);
-  const [cancelling, setCancelling] = useState(false);
 
-  const fetchTransfers = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await transfersApi.getTransfers({
-        storeId: !isAllStores && activeStoreId ? activeStoreId : undefined,
-      });
-      if (res.success) {
-        setTransfers(res.data || []);
-      }
-    } catch (err) {
-      toast.error('Failed to load stock transfers', {
-        description: getErrorMessage(err),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [activeStoreId, isAllStores]);
+  const scopedStoreId = !isAllStores && activeStoreId ? activeStoreId : undefined;
+  const {
+    data: transfers = [],
+    isLoading: isTransfersLoading,
+    isFetching: isTransfersFetching,
+    isPlaceholderData,
+    error: transfersError,
+    refetch: refetchTransfers,
+  } = useTransfers(scopedStoreId, { enabled: isStoreReady });
+  const loading = !isStoreReady || isTransfersLoading;
+  const isTransferActionBlocked = !isStoreReady || isPlaceholderData;
+  const cancelTransferMutation = useCancelTransfer();
+  const cancelling = cancelTransferMutation.isPending;
 
   useEffect(() => {
-    fetchTransfers();
-  }, [fetchTransfers]);
+    if (transfersError) {
+      toast.error('Failed to load stock transfers', {
+        description: getErrorMessage(transfersError),
+      });
+    }
+  }, [transfersError]);
+
+  const fetchTransfers = useCallback(() => {
+    if (!isStoreReady) return;
+    void refetchTransfers();
+  }, [isStoreReady, refetchTransfers]);
 
   const handleOpenDispatch = (transfer: StockTransfer) => {
     setSelectedTransfer(transfer);
@@ -104,20 +106,16 @@ export function TransfersManager() {
   const handleCancelTransfer = async () => {
     if (!transferToCancel) return;
     try {
-      setCancelling(true);
-      const res = await transfersApi.cancelTransfer(
-        transferToCancel.id,
-        'Cancelled by user request'
-      );
+      const res = await cancelTransferMutation.mutateAsync({
+        id: transferToCancel.id,
+        reason: 'Cancelled by user request',
+      });
       toast.success(res.message || 'Transfer cancelled successfully');
       setTransferToCancel(null);
-      fetchTransfers();
     } catch (err) {
       toast.error('Failed to cancel transfer', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setCancelling(false);
     }
   };
 
@@ -205,15 +203,16 @@ export function TransfersManager() {
               variant="outline"
               size="sm"
               onClick={fetchTransfers}
-              disabled={loading}
+              disabled={!isStoreReady || loading || isTransfersFetching}
               className="h-8 gap-1.5 text-xs font-medium"
             >
-              <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`size-3.5 ${loading || isTransfersFetching ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </Button>
             <Button
               size="sm"
               onClick={() => setRequestModalOpen(true)}
+              disabled={isTransferActionBlocked}
               className="gap-1.5 text-xs h-8 font-semibold shadow-xs"
             >
               <Plus className="size-3.5" />
@@ -478,24 +477,24 @@ export function TransfersManager() {
         </Card>
       </div>
 
-      {/* Modals & Drawers */}
+      {/* Modals & Drawers — mutation hooks already invalidate and refetch the transfers list */}
       <RequestTransferModal
         isOpen={requestModalOpen}
         onClose={() => setRequestModalOpen(false)}
-        onSuccess={fetchTransfers}
+        onSuccess={() => undefined}
       />
 
       <DispatchTransferModal
         isOpen={dispatchModalOpen}
         onClose={() => setDispatchModalOpen(false)}
-        onSuccess={fetchTransfers}
+        onSuccess={() => undefined}
         transfer={selectedTransfer}
       />
 
       <ReceiveTransferModal
         isOpen={receiveModalOpen}
         onClose={() => setReceiveModalOpen(false)}
-        onSuccess={fetchTransfers}
+        onSuccess={() => undefined}
         transfer={selectedTransfer}
       />
 

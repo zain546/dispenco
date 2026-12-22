@@ -8,12 +8,68 @@ import { getErrorMessage } from '@/lib/errors';
 import { storesApi, type UpdateStorePayload } from '@/lib/stores-api';
 import { taxRatesApi, type TaxRateData } from '../services/tax-rates-api';
 import { useAuth } from '@/context/auth-context';
-import { useStore } from '@/context/store-context';
 
-export function useTaxRates(enabled = true) {
+const CACHED_TAX_RATES_PREFIX = 'dispenco_cached_tax_rates';
+
+function getTaxRatesCacheKey(tenantId?: string, storeId?: string): string | null {
+  if (!tenantId) return null;
+  return `${CACHED_TAX_RATES_PREFIX}:${tenantId}:${storeId ?? 'default'}`;
+}
+
+function isNetworkFailure(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  if (!err || typeof err !== 'object') return false;
+  const axiosErr = err as { response?: unknown; code?: string; message?: string };
+  if (axiosErr.response) return false;
+  return (
+    axiosErr.code === 'ERR_NETWORK' ||
+    axiosErr.code === 'ECONNABORTED' ||
+    axiosErr.message === 'Network Error' ||
+    !axiosErr.response
+  );
+}
+
+function readCachedTaxRates(cacheKey: string | null): TaxRateData[] | null {
+  if (typeof window === 'undefined' || !cacheKey) return null;
+  try {
+    const raw = window.localStorage.getItem(cacheKey);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TaxRateData[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function useTaxRates(storeId?: string, enabled = true) {
+  const { user } = useAuth();
+  const normalizedStoreId = storeId && storeId !== 'ALL' ? storeId : undefined;
+  const cacheKey = getTaxRatesCacheKey(user?.tenantId, normalizedStoreId);
+
   return useQuery({
-    queryKey: queryKeys.taxRates.all,
-    queryFn: () => taxRatesApi.getTaxRates(),
+    queryKey: queryKeys.taxRates.byStore(normalizedStoreId),
+    networkMode: 'offlineFirst',
+    queryFn: async () => {
+      try {
+        const rates = await taxRatesApi.getTaxRates(normalizedStoreId);
+        if (cacheKey) {
+          try {
+            window.localStorage.setItem(cacheKey, JSON.stringify(rates));
+          } catch {
+            /* Storage is optional */
+          }
+        }
+        return rates;
+      } catch (err) {
+        if (isNetworkFailure(err)) {
+          const cached = readCachedTaxRates(cacheKey);
+          if (cached !== null) {
+            return cached;
+          }
+        }
+        throw err;
+      }
+    },
     enabled,
     staleTime: 60_000,
   });
@@ -76,7 +132,6 @@ export function useAllStoresWithArchived(enabled = true) {
 
 export function useUpdateStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateStorePayload }) =>
@@ -88,7 +143,6 @@ export function useUpdateStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },
@@ -100,7 +154,6 @@ export function useUpdateStore() {
 
 export function useDeleteStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: (id: string) => storesApi.deleteStore(id),
@@ -111,7 +164,6 @@ export function useDeleteStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },
@@ -123,7 +175,6 @@ export function useDeleteStore() {
 
 export function useRestoreStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: (id: string) => storesApi.updateStore(id, { isActive: true }),
@@ -134,7 +185,6 @@ export function useRestoreStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },
@@ -146,7 +196,6 @@ export function useRestoreStore() {
 
 export function usePermanentDeleteStore() {
   const queryClient = useQueryClient();
-  const { refreshStores } = useStore();
   const { refreshSession } = useAuth();
   return useMutation({
     mutationFn: (id: string) => storesApi.deleteStore(id, { permanent: true }),
@@ -157,7 +206,6 @@ export function usePermanentDeleteStore() {
         queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
         queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        refreshStores(),
         refreshSession(),
       ]);
     },

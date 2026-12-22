@@ -247,6 +247,11 @@ describe('SalesService - Transactional Sale Creation (createSale)', () => {
       },
     });
 
+    // Verify tax rates were queried strictly for the target store branch
+    expect(mockTx.taxRate.findMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant-1', storeId: 'store-1' },
+    });
+
     // Verify payment record was created
     expect(mockTx.payment.create).toHaveBeenCalled();
   });

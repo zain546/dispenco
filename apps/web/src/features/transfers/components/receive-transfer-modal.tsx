@@ -14,7 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { PackageCheck, Loader2, Calendar, CheckCircle2 } from 'lucide-react';
-import { StockTransfer, transfersApi } from '../services/transfers-api';
+import { StockTransfer } from '../services/transfers-api';
+import { useReceiveTransfer } from '../hooks/use-transfers-queries';
 import { formatDate } from '@/lib/format';
 import { getErrorMessage } from '@/lib/errors';
 import { toast } from 'sonner';
@@ -39,7 +40,8 @@ export function ReceiveTransferModal({
 }: ReceiveTransferModalProps) {
   const [receiveCounts, setReceiveCounts] = useState<ItemReceiveCount[]>([]);
   const [receiveNotes, setReceiveNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const receiveTransferMutation = useReceiveTransfer();
+  const submitting = receiveTransferMutation.isPending;
 
   useEffect(() => {
     if (isOpen && transfer) {
@@ -68,10 +70,12 @@ export function ReceiveTransferModal({
     e.preventDefault();
 
     try {
-      setSubmitting(true);
-      const res = await transfersApi.receiveTransfer(transfer.id, {
-        items: receiveCounts,
-        notes: receiveNotes.trim() || undefined,
+      const res = await receiveTransferMutation.mutateAsync({
+        id: transfer.id,
+        payload: {
+          items: receiveCounts,
+          notes: receiveNotes.trim() || undefined,
+        },
       });
 
       toast.success(res.message || 'Incoming transfer received and inventory stocked successfully');
@@ -81,8 +85,6 @@ export function ReceiveTransferModal({
       toast.error('Failed to receive transfer', {
         description: getErrorMessage(err),
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 

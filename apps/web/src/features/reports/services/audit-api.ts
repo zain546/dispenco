@@ -1,6 +1,10 @@
 import { apiClient } from '@/lib/api';
 import { AuditLogItem, AuditLogQuery, AuditMetricsSummary } from '@dispenco/types';
 
+export interface AuditLogFilterParams extends AuditLogQuery {
+  category?: string;
+}
+
 export interface AuditLogsResponse {
   items: AuditLogItem[];
   pagination: {
@@ -15,7 +19,7 @@ export const auditApi = {
   /**
    * Fetch paginated audit trail logs with filtering
    */
-  async getAuditLogs(params?: AuditLogQuery): Promise<AuditLogsResponse> {
+  async getAuditLogs(params?: AuditLogFilterParams): Promise<AuditLogsResponse> {
     const res = await apiClient.get<AuditLogsResponse>('/reports/audit-logs', {
       params,
     });
@@ -25,7 +29,7 @@ export const auditApi = {
   /**
    * Fetch audit metrics summary and breakdowns
    */
-  async getAuditSummary(params?: AuditLogQuery): Promise<AuditMetricsSummary> {
+  async getAuditSummary(params?: AuditLogFilterParams): Promise<AuditMetricsSummary> {
     const res = await apiClient.get<AuditMetricsSummary>('/reports/audit-logs/summary', {
       params,
     });
@@ -35,7 +39,7 @@ export const auditApi = {
   /**
    * Export audit log report as CSV and trigger browser download
    */
-  async downloadAuditCsv(params?: AuditLogQuery): Promise<void> {
+  async downloadAuditCsv(params?: AuditLogFilterParams): Promise<void> {
     const res = await apiClient.get('/reports/audit-logs/export/csv', {
       params,
       responseType: 'blob',

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { storesApi, StoreData, CreateStorePayload } from '@/lib/stores-api';
 import { queryKeys } from '@/lib/query-keys';
 import { DEFAULT_STORE_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
@@ -27,130 +27,168 @@ interface StoreContextType {
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 const ACTIVE_STORE_STORAGE_KEY = 'dispenco_active_store_id';
-const CACHED_STORES_STORAGE_KEY = 'dispenco_cached_stores';
+const CACHED_STORES_STORAGE_PREFIX = 'dispenco_cached_stores';
+
+function getScopedStoresCacheKey(tenantId?: string, userId?: string): string | null {
+  if (!tenantId || !userId) return null;
+  return `${CACHED_STORES_STORAGE_PREFIX}:${tenantId}:${userId}`;
+}
+
+function isConnectivityError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  if (!err || typeof err !== 'object') return false;
+  const axiosErr = err as { response?: { status?: number }; code?: string; message?: string };
+  if (axiosErr.response) return false;
+  return (
+    axiosErr.code === 'ERR_NETWORK' ||
+    axiosErr.code === 'ECONNABORTED' ||
+    axiosErr.message === 'Network Error' ||
+    !axiosErr.response
+  );
+}
+
+function readStoredActiveStoreId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(ACTIVE_STORE_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredActiveStoreId(storeId: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (storeId) {
+      window.localStorage.setItem(ACTIVE_STORE_STORAGE_KEY, storeId);
+    } else {
+      window.localStorage.removeItem(ACTIVE_STORE_STORAGE_KEY);
+    }
+  } catch {
+    /* Storage is optional */
+  }
+}
+
+function readCachedStores(cacheKey: string | null): StoreData[] {
+  if (typeof window === 'undefined' || !cacheKey) return [];
+  try {
+    const raw = window.localStorage.getItem(cacheKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoreData[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useAuth();
-  const [stores, setStores] = useState<StoreData[]>([]);
   const [activeStoreId, setActiveStoreIdState] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const hasLoadedStoresRef = useRef<boolean>(false);
 
   const userId = user?.id;
+  const tenantId = user?.tenantId;
   const userStoreId = user?.storeId;
+  const cacheKey = getScopedStoresCacheKey(tenantId, userId);
+  const isQueryEnabled = !authLoading && Boolean(userId);
 
-  const fetchStores = useCallback(async () => {
+  const {
+    data: queryStores,
+    isLoading: isQueryLoading,
+    refetch: refetchStoresQuery,
+  } = useQuery<StoreData[]>({
+    queryKey: queryKeys.stores.all,
+    enabled: isQueryEnabled,
+    networkMode: 'offlineFirst',
+    staleTime: 60_000,
+    refetchOnReconnect: true,
+    queryFn: async () => {
+      try {
+        const res = await storesApi.getStores();
+        const activeList = (res?.data ?? []).filter((s) => s.isActive);
+        if (cacheKey) {
+          try {
+            window.localStorage.setItem(cacheKey, JSON.stringify(activeList));
+          } catch {
+            /* Storage is optional */
+          }
+        }
+        return activeList;
+      } catch (err) {
+        if (isConnectivityError(err)) {
+          const cached = readCachedStores(cacheKey);
+          if (cached.length > 0) {
+            return cached;
+          }
+        }
+        throw err;
+      }
+    },
+  });
+
+  const stores = useMemo<StoreData[]>(
+    () => (userId ? (queryStores ?? []) : []),
+    [userId, queryStores],
+  );
+
+  const isLoading = authLoading || (Boolean(userId) && isQueryLoading);
+
+  // Resolve and maintain activeStoreId whenever authenticated stores or user changes
+  useEffect(() => {
+    if (authLoading) return;
+
     if (!userId) {
-      hasLoadedStoresRef.current = false;
-      setStores([]);
       setActiveStoreIdState('');
-      setIsLoading(false);
       return;
     }
 
-    try {
-      if (!hasLoadedStoresRef.current) {
-        setIsLoading(true);
-      }
-      const res = await storesApi.getStores();
-      if (res && res.data) {
-        const activeList = res.data.filter((s) => s.isActive);
-        hasLoadedStoresRef.current = true;
-        setStores(activeList);
-        try {
-          localStorage.setItem(CACHED_STORES_STORAGE_KEY, JSON.stringify(activeList));
-        } catch {
-          /* Storage is optional */
-        }
+    if (isQueryLoading) return;
 
-        // Determine active store ID
-        const storedId = localStorage.getItem(ACTIVE_STORE_STORAGE_KEY);
-        if (storedId === 'all' && activeList.length > 1) {
-          setActiveStoreIdState('all');
-        } else if (storedId && activeList.some((s) => s.id === storedId)) {
-          setActiveStoreIdState(storedId);
-        } else if (userStoreId && activeList.some((s) => s.id === userStoreId)) {
-          setActiveStoreIdState(userStoreId);
-          localStorage.setItem(ACTIVE_STORE_STORAGE_KEY, userStoreId);
-        } else if (activeList.length > 0) {
-          setActiveStoreIdState(activeList[0].id);
-          localStorage.setItem(ACTIVE_STORE_STORAGE_KEY, activeList[0].id);
-        } else {
-          setActiveStoreIdState('');
-        }
-      }
-    } catch (err) {
-      console.error('Failed to fetch stores list (attempting offline fallback):', err);
-      // Offline fallback: load cached stores from localStorage
-      try {
-        const cached = localStorage.getItem(CACHED_STORES_STORAGE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached) as StoreData[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            hasLoadedStoresRef.current = true;
-            setStores(parsed);
-            const storedId = localStorage.getItem(ACTIVE_STORE_STORAGE_KEY);
-            if (storedId && (storedId === 'all' || parsed.some((s) => s.id === storedId))) {
-              setActiveStoreIdState(storedId);
-            } else if (userStoreId && parsed.some((s) => s.id === userStoreId)) {
-              setActiveStoreIdState(userStoreId);
-            } else {
-              setActiveStoreIdState(parsed[0].id);
-            }
-          }
-        }
-      } catch {
-        /* Storage is optional */
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [userId, userStoreId]);
-
-  useEffect(() => {
-    if (!authLoading) {
-      fetchStores();
-    }
-  }, [authLoading, fetchStores]);
-
-  // Re-fetch stores automatically when reconnected
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handleOnline = () => {
-      void fetchStores();
-    };
-    window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
-  }, [fetchStores]);
-
-  // Safeguard: if activeStoreId is set to an ID that no longer exists in stores, fall back
-  useEffect(() => {
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-    if (!isLoading && stores.length > 0 && activeStoreId !== 'all' && !stores.some((s) => s.id === activeStoreId)) {
+
+    if (stores.length === 0) {
+      if (!isOffline) {
+        setActiveStoreIdState('');
+        writeStoredActiveStoreId('');
+      }
+      return;
+    }
+
+    // Keep current selection if still valid
+    if (activeStoreId === 'all' && stores.length > 1) return;
+    if (activeStoreId && stores.some((s) => s.id === activeStoreId)) return;
+
+    // Otherwise resolve from persisted preference -> user's assigned store -> first active branch
+    const storedId = readStoredActiveStoreId();
+    if (storedId === 'all' && stores.length > 1) {
+      setActiveStoreIdState('all');
+    } else if (storedId && stores.some((s) => s.id === storedId)) {
+      setActiveStoreIdState(storedId);
+    } else if (userStoreId && stores.some((s) => s.id === userStoreId)) {
+      setActiveStoreIdState(userStoreId);
+      writeStoredActiveStoreId(userStoreId);
+    } else {
       const fallbackId = stores[0].id;
       setActiveStoreIdState(fallbackId);
-      localStorage.setItem(ACTIVE_STORE_STORAGE_KEY, fallbackId);
-    } else if (!isLoading && stores.length === 0 && activeStoreId !== '' && !isOffline) {
-      // Do not wipe activeStoreId when merely offline
-      setActiveStoreIdState('');
-      localStorage.removeItem(ACTIVE_STORE_STORAGE_KEY);
+      writeStoredActiveStoreId(fallbackId);
     }
-  }, [stores, activeStoreId, isLoading]);
+  }, [authLoading, userId, userStoreId, isQueryLoading, stores, activeStoreId]);
 
   const setActiveStoreId = useCallback(
     (storeId: string) => {
       if (storeId === 'all' || stores.some((s) => s.id === storeId) || !storeId) {
         setActiveStoreIdState(storeId);
-        if (storeId) {
-          localStorage.setItem(ACTIVE_STORE_STORAGE_KEY, storeId);
-        } else {
-          localStorage.removeItem(ACTIVE_STORE_STORAGE_KEY);
-        }
+        writeStoredActiveStoreId(storeId);
       }
     },
     [stores],
   );
+
+  const refreshStores = useCallback(async () => {
+    if (!userId) return;
+    await queryClient.invalidateQueries({ queryKey: queryKeys.stores.all });
+    await refetchStoresQuery();
+  }, [userId, queryClient, refetchStoresQuery]);
 
   const createStore = useCallback(
     async (payload: CreateStorePayload): Promise<StoreData | null> => {
@@ -159,10 +197,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (res?.data) {
           toast.success(`Store branch "${res.data.name}" created successfully!`);
           await Promise.all([
-            fetchStores(),
             queryClient.invalidateQueries({ queryKey: queryKeys.stores.all }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.stores.chainOverview }),
           ]);
-          setActiveStoreId(res.data.id);
+          await refetchStoresQuery();
+          setActiveStoreIdState(res.data.id);
+          writeStoredActiveStoreId(res.data.id);
           return res.data;
         }
         return null;
@@ -172,7 +212,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [fetchStores, queryClient, setActiveStoreId],
+    [queryClient, refetchStoresQuery],
   );
 
   const activeStore = useMemo(
@@ -205,7 +245,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isStoreReady,
       setActiveStoreId,
-      refreshStores: fetchStores,
+      refreshStores,
       createStore,
     }),
     [
@@ -217,7 +257,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isStoreReady,
       setActiveStoreId,
-      fetchStores,
+      refreshStores,
       createStore,
     ],
   );
